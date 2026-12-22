@@ -49,6 +49,8 @@ var moreCases = []ruleCase{
 	{name: "go cert", lang: "go", out: "Get \"https://api.example.com\": tls: failed to verify certificate: x509: certificate signed by unknown authority\n", want: "don't turn certificate checks off", fix: ""},
 	{name: "docker not running linux", lang: "", out: "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n", want: "Docker", fix: "?"},
 	{name: "docker not running windows", lang: "", out: "error during connect: Get \"http://%2F%2F.%2Fpipe%2FdockerDesktopLinuxEngine/v1.47/containers/json\": open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.\n", want: "Docker", fix: "?"},
+	{name: "crlf script", lang: "", out: "/usr/bin/env: 'bash\r': No such file or directory\n", want: "entrypoint.sh", fix: "", files: map[string]string{"entrypoint.sh": "#!/usr/bin/env bash\r\necho starting\r\n", "ok.sh": "#!/bin/sh\necho fine\n"}},
+	{name: "crlf command", lang: "", out: "./build.sh: line 2: $'\\r': command not found\n", want: "Windows line endings", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"net"
 	"os"
@@ -267,5 +268,26 @@ func dockerRules(t *Target, r *Result) *Diagnosis {
 		d.advise("start Docker Desktop (on Linux: sudo systemctl start docker), wait until it says it's running, then try again")
 		return d
 	}
+	if strings.Contains(r.out, "\r'") || strings.Contains(r.out, `$'\r'`) {
+		d := &Diagnosis{Cause: "a shell script has Windows line endings (CRLF), and Linux reads the \\r as part of each line"}
+		if fs := crlfScripts(); len(fs) > 0 {
+			d.check("these have CRLF endings: %s", strings.Join(fs, ", "))
+		}
+		d.advise("save it with LF endings (your editor's status bar can switch it), and add *.sh text eol=lf to .gitattributes so git keeps it that way")
+		return d
+	}
 	return nil
+}
+
+// crlfScripts lists up to 3 shell scripts in the project with Windows line endings.
+func crlfScripts() []string {
+	var found []string
+	walk(func(p string) bool {
+		b, err := os.ReadFile(p)
+		if err == nil && (filepath.Ext(p) == ".sh" || bytes.HasPrefix(b, []byte("#!"))) && bytes.Contains(b, []byte("\r\n")) {
+			found = append(found, filepath.ToSlash(p))
+		}
+		return len(found) < 3
+	})
+	return found
 }
