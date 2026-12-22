@@ -584,6 +584,10 @@ func scanPython(root, dir string) ([]*Part, bool) {
 			}
 		} else {
 			mod := strings.TrimSuffix(strings.ReplaceAll(strings.TrimSuffix(filepath.ToSlash(rel), ".py"), "/", "."), ".__init__")
+			if top, _, _ := grepIn(root, dir, 0, py, regexp.MustCompile(`^app\s*=\s*(?:create_app|Flask)\(`)); top != "" {
+				mod = strings.TrimSuffix(filepath.Base(top), ".py") // it builds the app, with its settings
+				f = top
+			}
 			p.Run = "flask --app " + mod + " run"
 		}
 		p.guess("run", "Flask app in "+f)

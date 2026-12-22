@@ -95,6 +95,10 @@ var scanFixes = []struct {
 			}
 			return wantField(pl, pl.Name, "needs", "")
 		}},
+	{"a top-level file builds the Flask app", map[string]string{
+		"requirements.txt": "flask\n", "flasky.py": "import os\nfrom app import create_app\n\napp = create_app(os.getenv('FLASK_CONFIG') or 'default')\n",
+		"app/__init__.py": "from flask import Flask\n\ndef create_app(config):\n    return Flask(__name__)\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "run", "flask --app flasky run") }},
 }
 
 func TestScanFixes(t *testing.T) {
