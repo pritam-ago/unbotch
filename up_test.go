@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A project whose every command would leave a file called "ran" if it ran.
@@ -91,5 +92,44 @@ func TestHowToStart(t *testing.T) {
 	}
 	if h := howToStart(t.TempDir(), "postgres"); h == "" || strings.Contains(h, "docker compose") {
 		t.Errorf("without one: %q", h)
+	}
+}
+
+func TestUpPrepare(t *testing.T) {
+	if !has("go") {
+		t.Skip("go not installed")
+	}
+	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
+	dir := setup(t, map[string]string{"go.mod": "module app\n\ngo 1.22\n", "go.sum": "",
+		"main.go":      "package main\n\nfunc main() {}\n",
+		"main_test.go": "package main\n\nimport \"testing\"\n\nfunc TestBroken(t *testing.T) { t.Fatal(\"broken\") }\n"})
+	p := &upPart{Part: &Part{Name: "app", Folder: ".", Install: "go mod download", Setup: []string{"go version"},
+		Build: "go build ./...", Test: "go test ./...", Run: "go run ."}, kind: "go", dir: dir}
+
+	if need, why := needsInstall(p); !need {
+		t.Errorf("never installed: %s", why)
+	}
+	q := withInput(t, "n\n")
+	if !preparePart(p) || len(q.asked) != 1 {
+		t.Errorf("a failing test only warns; setup is asked: %q", q.asked)
+	}
+	if need, why := needsInstall(p); need {
+		t.Errorf("just installed: %s", why)
+	}
+	q = withInput(t, "y\n")
+	preparePart(p)
+	q = withInput(t, "")
+	preparePart(p)
+	if len(q.asked) != 0 {
+		t.Errorf("a setup step done once isn't asked again: %q", q.asked)
+	}
+	later := time.Now().Add(time.Minute)
+	os.Chtimes(filepath.Join(dir, "go.sum"), later, later)
+	if need, why := needsInstall(p); !need || !strings.Contains(why, "go.sum") {
+		t.Errorf("go.sum changed: %v %s", need, why)
+	}
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {\n"), 0o644)
+	if preparePart(p) {
+		t.Error("a build error stops the part")
 	}
 }
