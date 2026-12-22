@@ -156,6 +156,9 @@ var scanFixes = []struct {
 		"manage.py": "", "requirements.txt": "Django\ncelery\n",
 		"settings/config.py": "CELERY_BROKER_URL = f\"amqp://{user}:{pw}@{host}:5672/taiga\"\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "rabbitmq") }},
+	{"comments in requirements aren't packages", map[string]string{
+		"manage.py": "", "requirements.txt": "Django==5.0\n    # via redis-py-cluster\nkombu==5.0\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
 }
 
 func TestScanFixes(t *testing.T) {

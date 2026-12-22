@@ -648,7 +648,7 @@ func scanPython(root, dir string) ([]*Part, bool) {
 			break
 		}
 	}
-	deps += strings.ToLower(readReqs(filepath.Join(root, dir, reqs), 3))
+	deps += strings.ToLower(regexp.MustCompile(`(?m)#.*$`).ReplaceAllString(readReqs(filepath.Join(root, dir, reqs), 3), "")) // "# via redis" isn't a package
 	django := existsIn(root, dir, "manage.py")
 	if deps == "" && !django {
 		return nil, false
