@@ -482,27 +482,43 @@ func scanGo(root, dir string) ([]*Part, bool) {
 
 // ---- Python ----
 
+// readReqs reads a requirements file and the files its -r lines include.
+func readReqs(path string, depth int) string {
+	b, err := os.ReadFile(path)
+	if err != nil || depth == 0 {
+		return ""
+	}
+	s := string(b)
+	for _, m := range regexp.MustCompile(`(?m)^\s*-r\s+(\S+)`).FindAllStringSubmatch(s, -1) {
+		s += "\n" + readReqs(filepath.Join(filepath.Dir(path), m[1]), depth-1)
+	}
+	return s
+}
+
 var pyServices = []struct{ pkg, svc string }{{"psycopg", "postgres"}, {"asyncpg", "postgres"}, {"mysqlclient", "mysql"},
 	{"pymysql", "mysql"}, {"mysql-connector", "mysql"}, {"pymongo", "mongodb"}, {"motor", "mongodb"}, {"mongoengine", "mongodb"},
 	{"redis", "redis"}, {"pika", "rabbitmq"}, {"kafka-python", "kafka"}, {"confluent-kafka", "kafka"}}
 
 func scanPython(root, dir string) ([]*Part, bool) {
 	deps := ""
-	for _, f := range []string{"requirements.txt", "pyproject.toml", "Pipfile", "setup.py", "setup.cfg"} {
+	for _, f := range []string{"pyproject.toml", "Pipfile", "setup.py", "setup.cfg"} {
 		deps += strings.ToLower(readIn(root, dir, f))
 	}
-	more, _ := filepath.Glob(filepath.Join(root, dir, "requirements", "*.txt")) // -r requirements/common.txt
-	for _, f := range more {
-		b, _ := os.ReadFile(f)
-		deps += strings.ToLower(string(b))
+	reqs := "requirements.txt" // often only for deployment, when a requirements folder has a development file
+	for _, f := range []string{"dev.txt", "development.txt", "local.txt", "dev-requirements.txt"} {
+		if existsIn(root, dir, filepath.Join("requirements", f)) {
+			reqs = "requirements/" + f
+			break
+		}
 	}
+	deps += strings.ToLower(readReqs(filepath.Join(root, dir, reqs), 3))
 	django := existsIn(root, dir, "manage.py")
 	if deps == "" && !django {
 		return nil, false
 	}
 	p := &Part{Name: partName(dir, filepath.Base(root)), Folder: dir}
 	for _, i := range []struct{ file, cmd string }{{"uv.lock", "uv sync"}, {"poetry.lock", "poetry install"}, {"pyproject.toml", ""},
-		{"Pipfile", "pipenv install"}, {"requirements.txt", "pip install -r requirements.txt"}} {
+		{"Pipfile", "pipenv install"}, {reqs, "pip install -r " + reqs}} {
 		if !existsIn(root, dir, i.file) && !(strings.HasSuffix(i.file, ".lock") && existsIn(root, ".", i.file)) {
 			continue // a uv or poetry workspace keeps one lockfile at the root
 		}

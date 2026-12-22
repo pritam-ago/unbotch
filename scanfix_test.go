@@ -86,6 +86,15 @@ var scanFixes = []struct {
 			}
 			return ""
 		}},
+	{"development requirements, not production", map[string]string{
+		"manage.py": "", "requirements.txt": "-r requirements/production.txt\n", "requirements/base.txt": "Django==5.0\n",
+		"requirements/production.txt": "-r base.txt\npsycopg2==2.9\nredis==5.0\n", "requirements/development.txt": "-r base.txt\ndjango-debug-toolbar\n"},
+		func(pl *Plan) string {
+			if m := wantField(pl, pl.Name, "install", "pip install -r requirements/development.txt"); m != "" {
+				return m
+			}
+			return wantField(pl, pl.Name, "needs", "")
+		}},
 }
 
 func TestScanFixes(t *testing.T) {
