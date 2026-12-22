@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -128,4 +129,22 @@ func TestUpInterrupted(t *testing.T) {
 	if left := leftovers(tree, p); left != nil || !strings.Contains(string(b), "stopped") {
 		t.Errorf("left behind: %v\n%s", left, b)
 	}
+}
+
+// newUpCmd makes an unbotch up in dir, in its own process group, writing to out.
+func newUpCmd(dir string, out *tail) *exec.Cmd {
+	c := exec.Command(bin, "up")
+	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, out, out, newGroup()
+	c.WaitDelay = 5 * time.Second
+	return c
+}
+
+// listenOn holds a port on 127.0.0.1 for the test, as another program would.
+func listenOn(t *testing.T, port int) interface{ Close() error } {
+	l, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	return l
 }

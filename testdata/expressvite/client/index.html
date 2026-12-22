@@ -1,0 +1,6 @@
+<!doctype html>
+<title>client</title>
+<p id="out">loading</p>
+<script type="module">
+  fetch('/api/hello').then(r => r.json()).then(j => (document.getElementById('out').textContent = j.hello))
+</script>
