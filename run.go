@@ -1,0 +1,254 @@
+package main
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strings"
+	"sync/atomic"
+	"syscall"
+	"time"
+)
+
+//go:embed hook.py
+var pyHook string
+
+// Target is what we are running, in a form fixes can change.
+type Target struct {
+	Lang  string
+	Cmd   []string
+	Env   []string // extra KEY=VALUE
+	Src   []string // sources we compile ourselves (C, C++, Rust)
+	Flags []string // extra compiler flags
+	Args  []string // program arguments for compiled targets
+	tmp   string
+}
+
+type Result struct {
+	exit        int
+	out         string // tail of the output, colours stripped
+	state       string // e.g. "signal: segmentation fault"
+	building    bool   // failed while compiling
+	interrupted bool
+	startErr    error
+	py          *pyCrash
+}
+
+type pyCrash struct {
+	Type, Msg, File string
+	Line            int
+	Locals          [][3]string
+}
+
+func (r *Result) ok() bool { return r.exit == 0 && r.startErr == nil }
+
+func (t *Target) String() string {
+	s := strings.Join(t.Cmd, " ")
+	if len(t.Src) > 0 {
+		s = strings.Join(append(append([]string{t.Cmd[0]}, t.Src...), t.Flags...), " ") + "  (compile, then run)"
+	}
+	var names []string
+	for _, e := range t.Env { // names only: values may be secrets
+		k, v, _ := strings.Cut(e, "=")
+		if k == "PORT" {
+			k += "=" + v
+		}
+		names = append(names, k)
+	}
+	if len(names) > 0 {
+		s = "[" + strings.Join(names, " ") + "] " + s
+	}
+	return s
+}
+
+func (t *Target) tmpDir() string {
+	if t.tmp == "" {
+		t.tmp, _ = os.MkdirTemp("", "unbotch")
+	}
+	return t.tmp
+}
+func (t *Target) cleanup() {
+	if t.tmp != "" {
+		os.RemoveAll(t.tmp)
+	}
+}
+
+// tail keeps the last part of the output; errors are nearly always at the end.
+type tail struct{ b []byte }
+
+func (t *tail) Write(p []byte) (int, error) {
+	t.b = append(t.b, p...)
+	if len(t.b) > 512<<10 {
+		t.b = append([]byte(nil), t.b[len(t.b)-256<<10:]...)
+	}
+	return len(p), nil
+}
+
+var ansi = regexp.MustCompile("\x1b\\[[0-9;?]*[A-Za-z]")
+
+func (t *Target) run() *Result {
+	if len(t.Src) > 0 {
+		bin, r := t.compile(nil)
+		if r != nil {
+			return r
+		}
+		return t.exec(append([]string{bin}, t.Args...), false)
+	}
+	// These tools print errors on stdout, so we need a copy of it. Everything else
+	// keeps the real terminal for stdout: prompts and progress bars work normally.
+	tee := false
+	switch toolName(t.Cmd[0]) {
+	case "npm", "npx", "yarn", "pnpm", "bun", "mvn", "mvnw", "gradle", "gradlew", "make":
+		tee = true
+	}
+	return t.exec(t.Cmd, tee)
+}
+
+func (t *Target) compile(extra []string) (string, *Result) {
+	bin := filepath.Join(t.tmpDir(), "app")
+	if len(extra) > 0 {
+		bin += "-check"
+	}
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	args := append([]string{"-g", "-o", bin}, extra...)
+	args = append(append(args, t.Src...), t.Flags...)
+	var buf tail
+	c := exec.Command(t.Cmd[0], args...)
+	c.Stdout, c.Stderr = &buf, &buf
+	err := c.Run()
+	if err != nil {
+		if len(extra) == 0 {
+			os.Stderr.Write(buf.b)
+		}
+		return "", finish(c, err, buf, true)
+	}
+	return bin, nil
+}
+
+func (t *Target) exec(cmd []string, tee bool) *Result {
+	c := exec.Command(cmd[0], cmd[1:]...)
+	c.Env = append(os.Environ(), t.Env...)
+	var buf tail
+	c.Stdin = os.Stdin
+	if st, err := os.Stdin.Stat(); err == nil && st.Mode().IsRegular() {
+		os.Stdin.Seek(0, io.SeekStart) // `unbotch x < input.txt`: replay input on every run
+	}
+	c.Stdout = os.Stdout
+	if tee {
+		c.Stdout = io.MultiWriter(os.Stdout, &buf)
+	}
+	c.Stderr = io.MultiWriter(os.Stderr, &buf)
+	if tee { // one writer each, but both append to buf: serialise them
+		m := &lockedWriter{ch: make(chan struct{}, 1), w: &buf}
+		c.Stdout, c.Stderr = io.MultiWriter(os.Stdout, m), io.MultiWriter(os.Stderr, m)
+	}
+	c.WaitDelay = 2 * time.Second // a leftover grandchild must not hang us
+	crash := ""
+	if t.Lang == "python" {
+		dir := filepath.Join(t.tmpDir(), "py")
+		os.MkdirAll(dir, 0o700)
+		os.WriteFile(filepath.Join(dir, "sitecustomize.py"), []byte(pyHook), 0o600)
+		crash = filepath.Join(t.tmpDir(), "crash.json")
+		os.Remove(crash)
+		pp := dir
+		if old := os.Getenv("PYTHONPATH"); old != "" {
+			pp += string(os.PathListSeparator) + old
+		}
+		c.Env = append(c.Env, "PYTHONPATH="+pp, "UNBOTCH_OUT="+crash, "PYTHONUNBUFFERED=1")
+	}
+
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sig)
+	if err := c.Start(); err != nil {
+		return &Result{exit: 127, startErr: err, out: err.Error()}
+	}
+	var stopped atomic.Bool
+	done := make(chan struct{})
+	go func() {
+		for {
+			select {
+			case s := <-sig:
+				stopped.Store(true)
+				if s != os.Interrupt { // Ctrl+C already reaches the child from the terminal
+					c.Process.Kill()
+				}
+			case <-done:
+				return
+			}
+		}
+	}()
+	err := c.Wait()
+	close(done)
+	r := finish(c, err, buf, false)
+	r.interrupted = stopped.Load()
+	if crash != "" {
+		if b, err := os.ReadFile(crash); err == nil {
+			var p pyCrash
+			if json.Unmarshal(b, &p) == nil {
+				r.py = &p
+			}
+		}
+	}
+	return r
+}
+
+type lockedWriter struct {
+	ch chan struct{}
+	w  io.Writer
+}
+
+func (l *lockedWriter) Write(p []byte) (int, error) {
+	l.ch <- struct{}{}
+	defer func() { <-l.ch }()
+	return l.w.Write(p)
+}
+
+func finish(c *exec.Cmd, err error, buf tail, building bool) *Result {
+	r := &Result{out: strings.ReplaceAll(ansi.ReplaceAllString(string(buf.b), ""), "\r\n", "\n"), building: building}
+	if c.ProcessState != nil {
+		r.exit = c.ProcessState.ExitCode()
+		r.state = c.ProcessState.String()
+		if r.exit < 0 { // killed by a signal
+			r.exit = 1
+		}
+		return r
+	}
+	if err != nil {
+		r.exit, r.startErr = 127, err
+	}
+	return r
+}
+
+// quiet runs a helper command with a time limit and returns all of its output.
+func quiet(limit time.Duration, env []string, name string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
+	defer cancel()
+	c := exec.CommandContext(ctx, name, args...)
+	c.Env = append(os.Environ(), env...)
+	c.WaitDelay = time.Second
+	b, err := c.CombinedOutput()
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		err = fmt.Errorf("stopped after %s", limit)
+	}
+	return ansi.ReplaceAllString(string(b), ""), err
+}
+
+// loud runs a fix command with its output visible.
+func loud(name string, args ...string) error {
+	say(dim("> " + name + " " + strings.Join(args, " ")))
+	c := exec.Command(name, args...)
+	c.Stdout, c.Stderr, c.Stdin = os.Stderr, os.Stderr, os.Stdin
+	return c.Run()
+}

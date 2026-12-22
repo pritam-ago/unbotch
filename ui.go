@@ -1,0 +1,114 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+func isTTY(f *os.File) bool {
+	st, err := f.Stat()
+	if err != nil || st.Mode()&os.ModeCharDevice == 0 {
+		return false
+	}
+	null, err := os.Stat(os.DevNull) // the null device looks like a terminal but isn't one
+	return err != nil || !os.SameFile(st, null)
+}
+
+var color = isTTY(os.Stderr) && os.Getenv("NO_COLOR") == ""
+
+func paint(c, s string) string {
+	if !color {
+		return s
+	}
+	return "\x1b[" + c + "m" + s + "\x1b[0m"
+}
+func red(s string) string    { return paint("31;1", s) }
+func green(s string) string  { return paint("32;1", s) }
+func yellow(s string) string { return paint("33", s) }
+func bold(s string) string   { return paint("1", s) }
+func dim(s string) string    { return paint("2", s) }
+
+// Everything unbotch says goes to stderr, so piping the program's stdout still works.
+func say(s string) { fmt.Fprintln(os.Stderr, s) }
+
+// Fix is one change unbotch can make. Safe ones may run under -y.
+type Fix struct {
+	Desc  string
+	Keep  string // how to make a this-run-only fix permanent
+	Safe  bool
+	Apply func() error
+}
+
+type Diagnosis struct {
+	Cause  string
+	File   string
+	Line   int
+	Checks []string // facts verified on this machine
+	Advice []string // things only the programmer can do
+	Fixes  []Fix
+	ok     bool
+}
+
+func (d *Diagnosis) check(f string, a ...any) { d.Checks = append(d.Checks, fmt.Sprintf(f, a...)) }
+func (d *Diagnosis) advise(f string, a ...any) {
+	d.Advice = append(d.Advice, fmt.Sprintf(f, a...))
+}
+
+func (d *Diagnosis) print(took time.Duration) {
+	head := red("\nWhy it failed: ")
+	if d.ok {
+		head = green("\nOK: ")
+	}
+	say(head + d.Cause)
+	if d.File != "" {
+		say(snippet(d.File, d.Line))
+	}
+	for _, c := range d.Checks {
+		say("  " + bold("checked") + "  " + c)
+	}
+	for _, a := range d.Advice {
+		say("  " + bold("try") + "      " + a)
+	}
+	if took > 0 {
+		if took < time.Millisecond {
+			say(dim("  diagnosed in under 1ms"))
+		} else {
+			say(dim(fmt.Sprintf("  diagnosed in %s", took.Round(time.Millisecond))))
+		}
+	}
+}
+
+func snippet(file string, line int) string {
+	name := file
+	if wd, err := os.Getwd(); err == nil {
+		if r, err := filepath.Rel(wd, file); err == nil && !strings.HasPrefix(r, "..") {
+			name = r
+		}
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "  %s:%d", name, line)
+	lines := readLines(file)
+	for i := line - 2; i <= line+1; i++ {
+		if i < 1 || i > len(lines) {
+			continue
+		}
+		s := fmt.Sprintf("%5d | %s", i, strings.ReplaceAll(lines[i-1], "\t", "    "))
+		if i == line {
+			b.WriteString("\n" + yellow("  >"+s))
+		} else {
+			b.WriteString("\n   " + dim(s))
+		}
+	}
+	return b.String()
+}
+
+func readLines(file string) []string {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return nil
+	}
+	return strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
+}
