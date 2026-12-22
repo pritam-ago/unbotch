@@ -53,6 +53,14 @@ var scanFixes = []struct {
 			}
 			return ""
 		}},
+	{"a Makefile run target in a Go project", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {}\n", "Makefile": "run:\n\tgo run .\n"},
+		func(pl *Plan) string {
+			if len(pl.Parts) != 1 {
+				return "the Makefile isn't another part"
+			}
+			return ""
+		}},
 }
 
 func TestScanFixes(t *testing.T) {

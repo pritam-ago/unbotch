@@ -698,7 +698,9 @@ func scanC(root, dir string) ([]*Part, bool) {
 		p.guess("run", "add_executable("+m[1]+") in CMakeLists.txt")
 		return []*Part{p}, false
 	}
-	if mk := readIn(root, dir, "Makefile"); mk != "" && regexp.MustCompile(`(?m)^run:`).MatchString(mk) {
+	cs, _ := filepath.Glob(filepath.Join(root, dir, "*.c"))
+	cpps, _ := filepath.Glob(filepath.Join(root, dir, "*.cpp"))
+	if mk := readIn(root, dir, "Makefile"); mk != "" && len(cs)+len(cpps) > 0 && regexp.MustCompile(`(?m)^run:`).MatchString(mk) {
 		p.Build, p.Run = "make", "make run"
 		p.guess("build", "Makefile")
 		p.guess("run", "the Makefile's run target")
