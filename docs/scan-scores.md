@@ -1,5 +1,60 @@
 # How well `unbotch plan` reads real projects
 
+**Seen and unseen.** The first set below (20 projects) is *seen*: the fixes were made for those
+projects, so their score flatters the scanner. The real measure is the *unseen* sets in the
+next section, chosen and committed before any scan.
+
+## Unseen set A: chosen before scanning
+
+Picked and committed on 2026-12-23, before any of them was cloned or scanned. They'll be
+scored with the code exactly as it is at this commit, with no changes, and that's the real
+score. Then general fixes may follow, and a third set (B) of 10 new projects is scored once,
+with no fixes after it.
+
+**How each plan is judged**, decided now, against the project's README (or its config when the
+README says nothing). A plan is **fully right** only if all of these hold:
+- every runnable part is found, and nothing extra;
+- install, run and port are right for each part;
+- the needed services are all there, and none is made up;
+- the one-time setup steps the README lists are there.
+
+A plan that misses only a setup step counts as **not** fully right. Otherwise it's **partly
+right**, or **wrong** if a part is missing or its run command is wrong.
+
+MERN or Next.js:
+1. bradtraversy/proshop-v2
+2. bradtraversy/mern-tutorial
+3. burakorkmez/mern-ecommerce
+4. piyush-eon/mern-chat-app
+5. shadcn-ui/next-template
+6. vercel/nextjs-postgres-auth-starter
+
+Go:
+7. traefik/whoami
+8. eddycjy/go-gin-example
+9. qiangxue/go-rest-api
+10. ThreeDotsLabs/wild-workouts-go-ddd-example
+11. charmbracelet/glow
+12. thangchung/go-coffeeshop
+
+Python:
+13. nsidnev/fastapi-realworld-example-app
+14. testdrivenio/django-on-docker
+15. greyli/bluelog
+16. taigaio/taiga-back
+
+Java:
+17. spring-guides/gs-rest-service
+18. jhipster/jhipster-sample-app
+19. callicoder/spring-boot-mysql-rest-api-tutorial
+20. apache/commons-lang
+
+Replaced before scanning, without looking at their contents: helloflask/bluelog (gone; its
+author's greyli/bluelog instead), square/okhttp (it now resolves to another owner's
+repository), and saleor/saleor (very large; taigaio/taiga-back instead).
+
+## Seen set: the projects the first fixes were made for
+
 20 public projects, cloned with `git clone --depth 1` into a temporary folder outside this
 repository, scanned with `unbotch plan`, and then deleted. Nothing in them was installed,
 built or run. Each plan was judged against the project's own README (or, where the README
