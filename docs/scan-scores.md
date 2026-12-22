@@ -1,0 +1,141 @@
+# How well `unbotch plan` reads real projects
+
+20 public projects, cloned with `git clone --depth 1` into a temporary folder outside this
+repository, scanned with `unbotch plan`, and then deleted. Nothing in them was installed,
+built or run. Each plan was judged against the project's own README (or, where the README
+says nothing, its config files).
+
+The scan was run twice: once to find mistakes, then again after fixing them. Every fix is
+general, never a special case for one project. Each has its own made-up test in
+`scanfix_test.go`, and was seen failing first.
+
+## Summary
+
+- **Before the fixes:** 6 of 20 plans were fully right.
+- **After:** 13 are fully right, 3 more are right except for a one-time setup step
+  (RUN.md has no key for those yet), and 4 are partly right. None is wholly wrong.
+- **What it can't do yet:** setup steps (migrations, seed data, copying `.env.example`)
+  aren't captured, and a part has only one port, so a root script that starts both a
+  frontend and a backend shows only one of them.
+
+## The 21 general fixes the scan led to
+
+1. Parts started by a root script keep their own install when there are no workspaces (proshop).
+2. A port at the end of a fallback chain, `PORT || OTHER || 8080` (hackathon-starter).
+3. The Prisma schema where package.json says it is (Node RealWorld).
+4. A `setup` script runs after the install (Remix indie stack).
+5. `bun.lock`, bun's text lockfile (FastAPI template).
+6. Test files don't give ports (gin RealWorld took one from a `_test.go`).
+7. Only direct Go requirements are needs, not `// indirect` ones (go-clean-template).
+8. Go ports kept in variables and config defaults (go-clean-arch, gin RealWorld, ardanlabs).
+9. Go programs under tools, scripts and examples folders aren't parts (ardanlabs).
+10. A Makefile `run` target is a C part only next to C or C++ sources (go-clean-template, ardanlabs).
+11. Python requirements included with `-r` (flasky).
+12. `FLASK_APP` from `.flaskenv`, and a package's `__init__` named as the package (microblog).
+13. uv and poetry lockfiles at the project root (FastAPI template).
+14. With H2 or HSQLDB in the build, database servers are optional (petclinic).
+15. A plain Maven project is a program only if its build names a main class (gson).
+16. Development requirements, not every file in `requirements/` (bakerydemo, flasky).
+17. The top-level file that builds the Flask app is what `flask --app` names (flasky).
+18. The same project always gives the same plan (Go's map order made reasons move).
+19. NATS is a known service (go-clean-template).
+20. A `sqlite:///` fallback makes PostgreSQL and MySQL drivers optional (microblog).
+21. A program's port from `HTTP_PORT`, `SERVER_PORT` and similar (go-clean-template).
+
+## Project by project
+
+### Node
+
+**bradtraversy/proshop_mern** (1d20b5b). Right. The README installs in the root and in
+`frontend`, then `npm run dev` starts both with concurrently, backend on 5000, with MongoDB.
+The plan has one part running `npm run dev`, install
+`npm install && npm install --prefix frontend` (fix 1; before, it missed the frontend
+install), port 5000 and mongodb. The frontend's port 3000 isn't shown: a part has one port.
+
+**adrianhajdin/project_mern_memories** (9c2c416). Right from the start. Client (Create React
+App, 3000) and server (5000, MongoDB), each `npm install` and `npm start`, as the README
+says. The client waits for the server, from its package.json proxy.
+
+**sahat/hackathon-starter** (45829bb). Right. `npm install`, `npm start`, MongoDB, port 8080
+as the README says. The port was missed before fix 2.
+
+**hagopj13/node-express-boilerplate** (179ae84). Right from the start. `yarn install`,
+`yarn dev`, port 3000 from `.env.example`, MongoDB, `yarn test`. The README's
+`cp .env.example .env` step isn't captured.
+
+**gothinkster/node-express-realworld-example-app** (30b68e1). Right except a setup step.
+`npm install`, `npm start` (which is `nx serve`, as the README runs), port 3000, PostgreSQL
+(found after fix 3). The README's `npx prisma migrate deploy` isn't captured.
+
+**shadcn-ui/taxonomy** (298a885). Right from the start. `pnpm install`, `pnpm dev`, Next.js
+on 3000, MySQL from the Prisma schema. The README's database is PlanetScale, a hosted
+MySQL, so "needs mysql" means a MySQL URL rather than a local server.
+
+**remix-run/indie-stack** (56abb93). Partly right. `npm install && npm run setup`, then
+`npm run dev`, which matches the README after fix 4. SQLite, so no needs. The port (5173,
+Vite's default) is a guess the README doesn't confirm, and `remix.init`, the template's own
+init script, is listed as a library, which is noise.
+
+### Go
+
+**gothinkster/golang-gin-realworld-example-app** (de2be2a). Right. `go run .` (the README
+runs `go run hello.go`, the same package), port 8080 from `hello.go`, SQLite. Before fix 6
+the port came from a test file.
+
+**bxcodec/go-clean-arch** (e06c6d0). Right except a setup step. `go run ./app`, port 9090
+(fix 8), MySQL. The README's own way is `make up` with docker compose, and it needs
+`article.sql` loaded into MySQL first, which the plan can't express.
+
+**evrone/go-clean-template** (6ec2e3e). Right. `go run ./cmd/app` (what `make run` does),
+port 8080 from `.env.example` (fix 21), PostgreSQL, RabbitMQ and NATS: the services
+`make compose-up` starts. Before fixes 7, 10 and 19 it also "needed" MongoDB and MySQL
+(indirect test dependencies), missed NATS, and listed `make run` as a second part.
+
+**spf13/cobra** (7e34714). Right from the start: a library, nothing to run.
+
+**ardanlabs/service** (1bb579c). Partly right. Services auth (6000), sales (3000) and
+metrics (4010) with PostgreSQL, and the admin frontend (pnpm, Vite), match the code's
+defaults. The tools under `api/tooling` aren't listed any more (fix 9). But the README runs
+everything in a local Kubernetes cluster (`make dev-up`), and running the services with
+`go run` also needs keys and config the plan doesn't know.
+
+### Python
+
+**wagtail/bakerydemo** (b9db427). Right except a setup step.
+`pip install -r requirements/development.txt` (the README's command, after fix 16), then
+`python manage.py runserver` on 8000, SQLite. The README's `migrate` and `load_initial_data`
+steps aren't captured. After fix 11 alone, the plan wrongly said PostgreSQL and Redis,
+from the production requirements; fix 16 corrected that.
+
+**fastapi/full-stack-fastapi-template** (7578e89). Partly right. The root part (`bun install`,
+`bun run dev`, which starts the frontend) and the backend (`uv sync`, uvicorn on 8000,
+PostgreSQL) match the development guide, after fixes 5 and 13. But:
+- the frontend's port 5173 isn't shown (it's folded into the root part);
+- the root part lists PostgreSQL, which is really the backend's;
+- Mailpit isn't known;
+- the backend's prestart (migrations) isn't captured;
+- nothing says the frontend should wait for the backend.
+
+**miguelgrinberg/microblog** (a975ef6). Partly right. The README only points to the
+tutorial. `flask run` with `FLASK_APP` from `.flaskenv` (fix 12), port 5000, and SQLite by
+default (fix 20) are right. Redis is listed because the app uses it for background jobs.
+The web pages work without it, so "needs" is too strong there.
+
+**psf/requests** (76dfda3). Right from the start: a library.
+
+**miguelgrinberg/flasky** (3beedd6). Partly right. Before the fixes it found nothing to run.
+Now: `pip install -r requirements/dev.txt`, `flask --app flasky run` on 5000 (fixes 11, 16
+and 17). The test command is wrong: flasky's own is `flask test`, a custom command; pytest
+would find its unittest tests, but that's not what the project uses.
+
+### Java
+
+**spring-projects/spring-petclinic** (3be767b). Right. `./mvnw spring-boot:run` on 8080,
+nothing needed. Before fix 14 it "needed" MySQL and PostgreSQL, which are optional profiles
+next to the default in-memory H2.
+
+**gothinkster/spring-boot-realworld-example-app** (ee17e31). Right from the start.
+`./gradlew bootRun` on 8080, SQLite, as the README says.
+
+**google/gson** (e44a74a). Right: libraries only. Before fix 15 the example and benchmark
+`main()` methods in `extras` and `metrics` made them parts.
