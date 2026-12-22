@@ -225,7 +225,7 @@ func (t *Target) hasEnv(k string) bool {
 
 var envName = regexp.MustCompile(`\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b[A-Z]{4,}\b`)
 
-// missingHint marks a line that says something is missing.
+// missingHint marks a line that says something is missing. watch uses it too.
 var missingHint = regexp.MustCompile(`(?i)not set|\bunset\b|isn't set|missing|required|undefined|must be|is empty|not configured|not found|not defined|no such`)
 
 func envRule(t *Target, r *Result) *Diagnosis {

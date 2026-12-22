@@ -395,3 +395,21 @@ func TestProgNames(t *testing.T) {
 		t.Error("sameProg")
 	}
 }
+
+// A program that keeps running with a setting missing: one hint, only if .env has a value.
+func TestEnvHintWhileRunning(t *testing.T) {
+	if !has(python()) {
+		t.Skip("python not installed")
+	}
+	app := "import sys, time\nfor i in range(2):\n    print('GOOGLE_CLIENT_ID is unset and DEV_LOGIN is off, so nobody can sign in', file=sys.stderr, flush=True)\n    time.sleep(1.5)\nprint('still serving')\n"
+	dir := setup(t, map[string]string{"app.py": app, ".env": "GOOGLE_CLIENT_ID=s3cret-value\nDEV_LOGIN=\n"})
+	out, code, _ := runIn(t, dir, "app.py")
+	if code != 0 || strings.Count(out, "hint: ") != 1 || !strings.Contains(out, "hint: .env has GOOGLE_CLIENT_ID, but the app didn't load that file") ||
+		strings.Contains(out, "s3cret-value") || strings.Contains(out, "DEV_LOGIN,") || !strings.Contains(out, "still serving") {
+		t.Errorf("with .env: exit %d\n%s", code, out)
+	}
+	dir = setup(t, map[string]string{"app.py": app, ".env": "OTHER=1\n"})
+	if out, _, _ := runIn(t, dir, "app.py"); strings.Contains(out, "hint") {
+		t.Errorf("optional setting: should stay silent\n%s", out)
+	}
+}

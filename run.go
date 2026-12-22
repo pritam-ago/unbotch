@@ -31,6 +31,7 @@ type Target struct {
 	Src   []string // sources we compile ourselves (C, C++, Rust)
 	Flags []string // extra compiler flags
 	Args  []string // program arguments for compiled targets
+	auto  bool     // unbotch picked the command itself
 	tmp   string
 }
 
@@ -189,6 +190,11 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 	}
 	var stopped atomic.Bool
 	done := make(chan struct{})
+	watched := make(chan struct{})
+	go func() {
+		t.watch(c.Process.Pid, &buf, done, os.Stderr, t.auto && isTTY(os.Stderr), 15*time.Second)
+		close(watched)
+	}()
 	go func() {
 		for {
 			select {
@@ -204,6 +210,7 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 	}()
 	err := c.Wait()
 	close(done)
+	<-watched // nothing from the watcher may appear after the program's end
 	r := finish(c, err, &buf, false)
 	r.interrupted = stopped.Load()
 	if crash != "" {

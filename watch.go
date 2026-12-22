@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -10,6 +12,74 @@ import (
 	"strings"
 	"time"
 )
+
+// watch reports on a program while it runs, and returns once done is closed.
+// With status: where it listens, or that it's still quiet after slow. Always, once:
+// a setting the program says is missing, when .env has a value for it.
+func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) {
+	env := parseEnvFile(".env")
+	start := time.Now()
+	var seen int64
+	hinted, running, quietSaid := false, false, false
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for {
+		if (hinted || len(env) == 0) && (!status || running) {
+			return // nothing left to say
+		}
+		select {
+		case <-done:
+			return
+		case <-tick.C:
+		}
+		b, n := buf.snapshot()
+		if !hinted && n != seen && len(env) > 0 {
+			from := len(b) - int(min(n-seen, int64(len(b)))) // only what's new since last time,
+			from = bytes.LastIndexByte(b[:from], '\n') + 1   // from the start of its first line
+			seen = n
+			if h := t.envHint(string(b[from:]), env); h != "" {
+				hinted = true
+				fmt.Fprintln(w, yellow("hint: ")+h)
+			}
+		}
+		if !status || running {
+			continue
+		}
+		ports := ownPorts(pid)
+		select {
+		case <-done: // it ended while we looked
+			return
+		default:
+		}
+		if len(ports) > 0 {
+			running = true
+			fmt.Fprintln(w, dim(fmt.Sprintf("running: http://localhost:%d", ports[0])))
+		} else if !quietSaid && n == 0 && time.Since(start) >= slow {
+			quietSaid = true
+			fmt.Fprintln(w, dim(fmt.Sprintf("still starting (%ds, no output yet)", int(slow.Seconds()))))
+		}
+	}
+}
+
+// envHint names settings the output says are missing that .env has a value for.
+// It never shows a value.
+func (t *Target) envHint(out string, env map[string]string) string {
+	var names []string
+	for _, l := range strings.Split(out, "\n") {
+		if !missingHint.MatchString(l) {
+			continue
+		}
+		for _, w := range envName.FindAllString(l, -1) {
+			if env[w] != "" && !t.hasEnv(w) && !contains(names, w) {
+				names = append(names, w)
+			}
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return ".env has " + strings.Join(names, ", ") + ", but the app didn't load that file. Load .env when it starts (godotenv, dotenv, python-dotenv)"
+}
 
 // ownPorts lists the TCP ports that root, or any process it started, is listening on.
 func ownPorts(root int) []int {
