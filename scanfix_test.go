@@ -152,6 +152,10 @@ var scanFixes = []struct {
 		"manage.py": "", "requirements.txt": "Django\npsycopg2-binary\n",
 		"app/settings.py": "DATABASES = {'default': {'ENGINE': os.environ.get('SQL_ENGINE', 'django.db.backends.sqlite3')}}\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
+	{"RabbitMQ from an amqp:// URL", map[string]string{
+		"manage.py": "", "requirements.txt": "Django\ncelery\n",
+		"settings/config.py": "CELERY_BROKER_URL = f\"amqp://{user}:{pw}@{host}:5672/taiga\"\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "rabbitmq") }},
 }
 
 func TestScanFixes(t *testing.T) {

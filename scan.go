@@ -764,6 +764,9 @@ func scanPython(root, dir string) ([]*Part, bool) {
 			p.needFrom(s.svc, "package "+s.pkg)
 		}
 	}
+	if f, _, _ := grepIn(root, dir, 3, py, regexp.MustCompile(`["']amqps?://`)); f != "" {
+		p.needFrom("rabbitmq", f+" uses an amqp:// broker")
+	}
 	envNeeds(root, dir, p)
 	if n, why := envPort(root, dir); n > 0 {
 		p.Port = n
