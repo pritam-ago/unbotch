@@ -86,6 +86,28 @@ Most common mistakes: ports kept in config files or flags (5 projects); needs wr
 ways (6); apps found only by a narrow pattern (2 missed entirely); setup steps only the
 README knows (4).
 
+## Unseen set B: chosen before scanning, scored once
+
+After set A's score, the scanner got 17 general fixes (each with its own made-up test in
+scanfix_test.go, seen failing first). Set A is *seen* from then on. Set B is 10 more new
+projects, listed here and committed before any of them was cloned. They'll be scanned once,
+with the code at this commit, judged by the same rule as set A, and there will be **no fixes
+after it**.
+
+**Gate for Task 9**: if fewer than 5 of these 10 are fully right (a plan missing only a setup
+step counts as not right), unbotch up won't be started.
+
+1. vercel/chatbot (Next.js; was vercel/ai-chatbot)
+2. adrianhajdin/project_3D_developer_portfolio (Vite, React)
+3. ixartz/Next-js-Boilerplate (Next.js)
+4. go-chi/chi (Go)
+5. benbjohnson/wtf (Go; instead of pocketbase/pocketbase, archived and very large)
+6. gofiber/boilerplate (Go)
+7. miguelgrinberg/flask-celery-example (Python)
+8. cookiecutter/cookiecutter (Python)
+9. khoubyari/spring-boot-rest-example (Java)
+10. spring-petclinic/spring-petclinic-rest (Java)
+
 ## Seen set: the projects the first fixes were made for
 
 20 public projects, cloned with `git clone --depth 1` into a temporary folder outside this
