@@ -109,6 +109,9 @@ var scanFixes = []struct {
 	{"HTTP_PORT in .env.example", map[string]string{
 		"go.mod": "module x\n\ngo 1.22\n", "cmd/app/main.go": "package main\n\nfunc main() {}\n", ".env.example": "PG_PORT=5432\nHTTP_PORT=8080\n"},
 		func(pl *Plan) string { return wantField(pl, "app", "port", "8080") }},
+	{"several lockfiles: npm's own wins", map[string]string{
+		"package.json": `{"name":"two","scripts":{"dev":"node s.js"}}`, "package-lock.json": "{}", "pnpm-lock.yaml": ""},
+		func(pl *Plan) string { return wantField(pl, "two", "install", "npm install") }},
 }
 
 func TestScanFixes(t *testing.T) {

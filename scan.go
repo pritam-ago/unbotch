@@ -310,10 +310,14 @@ func scanNode(root, dir string) ([]*Part, bool) {
 		return nil, false
 	}
 	tool, lock := "npm", "package.json"
-	for _, l := range []struct{ file, tool string }{{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lockb", "bun"}, {"bun.lock", "bun"}, {"package-lock.json", "npm"}} {
-		if existsIn(root, dir, l.file) || existsIn(root, ".", l.file) {
-			tool, lock = l.tool, l.file
-			break
+	if existsIn(root, dir, "package-lock.json") || existsIn(root, ".", "package-lock.json") {
+		tool, lock = "npm", "package-lock.json" // with other lockfiles too, those are usually leftovers
+	} else {
+		for _, l := range []struct{ file, tool string }{{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lockb", "bun"}, {"bun.lock", "bun"}, {"package-lock.json", "npm"}} {
+			if existsIn(root, dir, l.file) || existsIn(root, ".", l.file) {
+				tool, lock = l.tool, l.file
+				break
+			}
 		}
 	}
 	run := func(script string) string {
