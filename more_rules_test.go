@@ -147,3 +147,18 @@ func TestRuleDockerPortAllocated(t *testing.T) {
 		t.Errorf("%+v", d)
 	}
 }
+
+// A diagnosis without a fix says so, instead of leaving the user waiting for one.
+func TestRuleSaysExplainOnly(t *testing.T) {
+	if !has(python()) {
+		t.Skip("python not installed")
+	}
+	out, _, _ := runIn(t, setup(t, map[string]string{"a.py": "x = None\nprint(x.name)\n"}), "a.py")
+	if !strings.Contains(out, "I can only explain this one") {
+		t.Errorf("explain-only:\n%s", out)
+	}
+	out, _, _ = runIn(t, setup(t, map[string]string{"a.py": "import sys\nsys.exit(3)\n"}), "a.py")
+	if strings.Contains(out, "I can only explain") {
+		t.Errorf("an unknown error isn't explained at all:\n%s", out)
+	}
+}

@@ -74,6 +74,9 @@ func (d *Diagnosis) print(took time.Duration) {
 	for _, a := range d.Advice {
 		say("  " + bold("try") + "      " + a)
 	}
+	if !d.ok && len(d.Fixes) == 0 && !strings.HasPrefix(d.Cause, "I don't recognise") {
+		say(dim("  I can only explain this one: the change is yours to make"))
+	}
 	if took > 0 {
 		if took < time.Millisecond {
 			say(dim("  diagnosed in under 1ms"))
