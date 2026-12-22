@@ -12,7 +12,7 @@ import (
 var liveTrigger = regexp.MustCompile(`(?m)\[nodemon\] app crashed|\[vite\] Internal server error|^Failed to compile|^ERROR in |\berror TS\d+:|` +
 	`ECONNREFUSED|[Cc]onnection refused|actively refused|Mongo(?:ose)?ServerSelectionError|password authentication failed|` +
 	`Access denied for user|ER_ACCESS_DENIED_ERROR|Can't reach database server|database "[^"]+" does not exist|Unknown database|` +
-	`relation "[^"]+" does not exist|no such table: |Table '[^']+' doesn't exist|The table ` + "`[^`]+`" + ` does not exist`)
+	`unapplied migration|relation "[^"]+" does not exist|no such table: |Table '[^']+' doesn't exist|The table ` + "`[^`]+`" + ` does not exist`)
 
 // liveDiagnosis explains a problem in the output of a program that is still running, or
 // returns nil when there's nothing to say.

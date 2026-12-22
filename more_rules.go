@@ -343,5 +343,11 @@ func pythonMore(t *Target, r *Result) *Diagnosis {
 		d.advise("install a compiler (Windows: Microsoft C++ Build Tools; Linux: build-essential and python3-dev), or use a Python version %s has wheels for", pkg)
 		return d
 	}
+	if m := find(`You have (\d+) unapplied migration`, r.out); m != nil && exists("manage.py") {
+		d := &Diagnosis{Cause: m[1] + " migrations haven't been applied to the database"}
+		d.Fixes = []Fix{{Desc: "apply them (python manage.py migrate)",
+			Apply: func() error { return loud(python(), "manage.py", "migrate") }}}
+		return d
+	}
 	return nil
 }
