@@ -59,6 +59,8 @@ var moreCases = []ruleCase{
 	{name: "pip needs msvc", lang: "python", out: "      error: Microsoft Visual C++ 14.0 or greater is required. Get it with \"Microsoft C++ Build Tools\": https://visualstudio.microsoft.com/visual-cpp-build-tools/\n      [end of output]\n  ERROR: Failed building wheel for mysqlclient\n", want: "build mysqlclient from source", fix: ""},
 	{name: "pip needs gcc", lang: "python", out: "error: command 'gcc' failed: No such file or directory\n  ERROR: Failed building wheel for psycopg2\n", want: "needs a C compiler", fix: ""},
 	{name: "django unapplied", lang: "python", out: "You have 18 unapplied migration(s). Your project may not work properly until you apply the migrations for app(s): admin, auth, contenttypes, sessions.\nRun 'python manage.py migrate' to apply them.\n", want: "18 migrations haven't been applied", fix: "manage.py migrate", files: map[string]string{"manage.py": ""}},
+	{name: "gradle java home", lang: "java", out: "\nERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.\n\nPlease set the JAVA_HOME variable in your environment to match the\nlocation of your Java installation.\n", want: "JAVA_HOME", fix: "?"},
+	{name: "maven java home", lang: "java", out: "The JAVA_HOME environment variable is not defined correctly,\nthis environment variable is needed to run this program.\n", want: "JAVA_HOME", fix: "?"},
 }
 
 func TestMoreRules(t *testing.T) {

@@ -351,3 +351,34 @@ func pythonMore(t *Target, r *Result) *Diagnosis {
 	}
 	return nil
 }
+
+// ---- Java ----
+
+func javaMore(t *Target, r *Result) *Diagnosis {
+	if regexp.MustCompile(`JAVA_HOME is not set|JAVA_HOME environment variable is not defined correctly|JAVA_HOME is set to an invalid directory`).MatchString(r.out) {
+		d := &Diagnosis{Cause: "JAVA_HOME doesn't point at a Java installation"}
+		if home := javaHome(); home != "" {
+			d.check("java on your PATH lives in %s", home)
+			d.Fixes = []Fix{{Desc: "set JAVA_HOME to " + home + " for this run", Safe: true,
+				Keep:  "set JAVA_HOME in your system's environment variables",
+				Apply: func() error { t.setEnv("JAVA_HOME", home); return nil }}}
+			return d
+		}
+		d.check("there's no java on your PATH either")
+		d.advise("install a JDK (adoptium.net), then set JAVA_HOME to its folder")
+		return d
+	}
+	return nil
+}
+
+// javaHome asks the java on PATH where it lives. Links like Oracle's javapath hide that folder.
+func javaHome() string {
+	if !has("java") {
+		return ""
+	}
+	out, _ := quiet(10*time.Second, nil, "java", "-XshowSettings:properties", "-version")
+	if m := find(`(?m)^\s*java\.home = (.+?)\s*$`, out); m != nil && exists(m[1]) {
+		return m[1]
+	}
+	return ""
+}

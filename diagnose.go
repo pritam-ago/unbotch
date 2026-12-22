@@ -22,13 +22,13 @@ func diagnose(t *Target, r *Result) *Diagnosis {
 	case "go":
 		rules = append(rules, goMore, goRules)
 	case "java":
-		rules = append(rules, javaRules)
+		rules = append(rules, javaMore, javaRules)
 	case "c":
 		rules = append(rules, cRules)
 	case "rust":
 		rules = append(rules, rustRules)
 	default: // unknown command: let each language have a look
-		rules = append(rules, pythonMore, pythonRules, nodeMore, nodeRules, goMore, goRules, javaRules, rustRules, cRules)
+		rules = append(rules, pythonMore, pythonRules, nodeMore, nodeRules, goMore, goRules, javaMore, javaRules, rustRules, cRules)
 	}
 	rules = append(rules, missingFile, system)
 	for _, f := range rules {
