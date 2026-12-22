@@ -707,7 +707,7 @@ func scanPython(root, dir string) ([]*Part, bool) {
 		p.guess("run", "FastAPI app in "+f)
 		p.guess("port", "uvicorn's default")
 	case strings.Contains(deps, "flask"):
-		f, _, _ := grepIn(root, dir, 3, py, regexp.MustCompile(`Flask\(__name__`))
+		f, _, _ := grepIn(root, dir, 3, py, regexp.MustCompile(`\bFlask\(`))
 		if f == "" {
 			return nil, true
 		}

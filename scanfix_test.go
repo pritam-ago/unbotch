@@ -144,6 +144,10 @@ var scanFixes = []struct {
 		"pyproject.toml": "[tool.poetry]\nname = \"rw\"\n\n[tool.poetry.dependencies]\nfastapi = \"*\"\n",
 		"app/main.py":    "from fastapi import FastAPI\n\ndef get_application() -> FastAPI:\n    return FastAPI()\n\napp = get_application()\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "run", "uvicorn app.main:app --reload") }},
+	{"a Flask app not named __name__", map[string]string{
+		"requirements.txt": "Flask==3.0\n", ".flaskenv": "FLASK_APP=bluelog\n",
+		"bluelog/__init__.py": "from flask import Flask\n\ndef create_app():\n    app = Flask('bluelog')\n    return app\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "run", "flask run") }},
 }
 
 func TestScanFixes(t *testing.T) {
