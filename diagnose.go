@@ -55,10 +55,8 @@ func userFile(f string) bool {
 	if f == "" || !exists(f) {
 		return false
 	}
-	a, _ := filepath.Abs(f)
-	wd, _ := os.Getwd()
-	rel, err := filepath.Rel(wd, a)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	rel := relPath(f)
+	if rel == "" {
 		return false
 	}
 	for _, p := range strings.Split(filepath.ToSlash(rel), "/") {
@@ -67,6 +65,23 @@ func userFile(f string) bool {
 		}
 	}
 	return true
+}
+
+// relPath gives f relative to the current folder, or "" if it's outside. Links are resolved
+// on both sides first: on macOS the temp folder /var/... is a link to /private/var/....
+func relPath(f string) string {
+	a, _ := filepath.Abs(f)
+	wd, _ := os.Getwd()
+	if rw, err := filepath.EvalSymlinks(wd); err == nil {
+		if ra, err := filepath.EvalSymlinks(a); err == nil {
+			wd, a = rw, ra
+		}
+	}
+	rel, err := filepath.Rel(wd, a)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		return ""
+	}
+	return rel
 }
 
 // where finds the most relevant line of the user's own code in the output.

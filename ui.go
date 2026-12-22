@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -83,10 +82,8 @@ func (d *Diagnosis) print(took time.Duration) {
 
 func snippet(file string, line int) string {
 	name := file
-	if wd, err := os.Getwd(); err == nil {
-		if r, err := filepath.Rel(wd, file); err == nil && !strings.HasPrefix(r, "..") {
-			name = r
-		}
+	if r := relPath(file); r != "" {
+		name = r
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "  %s:%d", name, line)

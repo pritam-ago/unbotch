@@ -349,6 +349,12 @@ func goRules(t *Target, r *Result) *Diagnosis {
 		d.advise("guard the map with a sync.Mutex")
 		return d
 	}
+	if strings.Contains(r.out, "exception dispatched below goroutine stack bottom") {
+		d := &Diagnosis{Cause: "Go crashed while handling an error, which is usually a nil pointer: a variable that was never given a value"}
+		d.advise("a bug in Go on Windows hid the line it happened on: https://github.com/golang/go/issues/81238")
+		d.advise("look for a pointer used right after an ignored error. Running it on Linux or macOS shows the line")
+		return d
+	}
 	if m := find(`(?m)^panic: (.+)$`, r.out); m != nil {
 		msg := m[1]
 		d := &Diagnosis{Cause: "panic: " + msg}
@@ -460,8 +466,9 @@ var linkFlag = map[string]string{"sqrt": "-lm", "pow": "-lm", "sin": "-lm", "cos
 	"floor": "-lm", "ceil": "-lm", "fabs": "-lm", "fmod": "-lm", "pthread_create": "-pthread", "pthread_join": "-pthread"}
 
 func cRules(t *Target, r *Result) *Diagnosis {
-	if m := find("undefined (?:reference to|symbol:?) [`'\"]?_?([\\w:]+)", r.out); m != nil {
-		fn := m[1]
+	// GNU ld: undefined reference to `add'. macOS ld: Undefined symbols for architecture arm64: "_add", referenced from:
+	if m := find("undefined (?:reference to|symbol:?) [`'\"]?_?([\\w:]+)|Undefined symbols for architecture \\w+:\\s+\"_?([\\w:]+)\"", r.out); m != nil {
+		fn := m[1] + m[2]
 		d := &Diagnosis{Cause: fn + "() is declared but its code wasn't linked in"}
 		if fn == "main" || strings.HasPrefix(fn, "WinMain") {
 			d.Cause = "there's no main() function in the files being compiled"

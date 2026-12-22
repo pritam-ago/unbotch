@@ -1,14 +1,20 @@
 # Injected by unbotch: on an uncaught exception, save the local variables of the
-# frame that crashed. Runs in the user's process, so it must never raise.
+# frame that crashed. Runs in the user's process, so it must never raise errors of its own.
 import os, sys
 
 _here = os.path.dirname(os.path.abspath(__file__))
 sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != _here]
-sys.modules.pop("sitecustomize", None)
+# We are loaded as sitecustomize, so we must stay in sys.modules: run the real one, if this
+# Python has it, as a separate module. If it fails, Python is told after our hook is set.
+_err = None
 try:
-    import sitecustomize  # the real one, if this Python has it
-except ImportError:
-    pass
+    from importlib.machinery import PathFinder
+    from importlib.util import module_from_spec
+    _spec = PathFinder.find_spec("sitecustomize", sys.path)
+    if _spec is not None:
+        _spec.loader.exec_module(module_from_spec(_spec))
+except BaseException as e:
+    _err = e
 
 _prev = sys.excepthook
 
@@ -58,3 +64,5 @@ def _hook(tp, val, tb):
 
 if os.environ.get("UNBOTCH_OUT"):
     sys.excepthook = _hook
+if _err is not None:
+    raise _err

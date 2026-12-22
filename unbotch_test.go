@@ -127,6 +127,10 @@ func TestCases(t *testing.T) {
 			if code != c.exit && !(c.exit == -1 && code != 0) {
 				t.Errorf("exit code %d, want %d", code, c.exit)
 			}
+			if runtime.GOOS == "windows" && c.needs == "go" && strings.Contains(out, "golang/go/issues/81238") {
+				t.Log("Go's Windows crash bug hid the panic; accepting that diagnosis instead")
+				c.want = nil
+			}
 			for _, w := range c.want {
 				if !strings.Contains(out, w) {
 					t.Errorf("missing %q", w)
@@ -224,5 +228,80 @@ func TestCtrlC(t *testing.T) {
 	out, _ := c.CombinedOutput()
 	if time.Since(s) > 5*time.Second || strings.Contains(string(out), "Why it failed") {
 		t.Errorf("%s\n%s", time.Since(s), out)
+	}
+}
+
+// The hook is loaded as sitecustomize. Most Pythons, and every venv, have no sitecustomize
+// of their own, and the hook used to break there.
+func TestPythonHookInVenv(t *testing.T) {
+	py := python()
+	if !has(py) {
+		t.Skip("python not installed")
+	}
+	dir := setup(t, map[string]string{
+		"a.py":                  "import sys\nprint('flux capacitor', file=sys.stderr)\nsys.exit(3)\n",
+		"b.py":                  "def f(xs, i):\n    return xs[i]\nf([1, 2, 3], 7)\n",
+		"c.py":                  "print('fine')\n",
+		"site/sitecustomize.py": "import sys\nprint('real sitecustomize ran', file=sys.stderr)\n",
+	})
+	if out, err := exec.Command(py, "-m", "venv", "--without-pip", filepath.Join(dir, ".venv")).CombinedOutput(); err != nil {
+		t.Fatalf("making a venv: %v\n%s", err, out)
+	}
+	out, _, _ := runIn(t, dir, "a.py")
+	if strings.Contains(out, "sitecustomize") || !strings.Contains(out, "won't guess") {
+		t.Errorf("unknown error:\n%s", out)
+	}
+	out, _, _ = runIn(t, dir, "b.py")
+	if !strings.Contains(out, "xs was [1, 2, 3]") || !strings.Contains(out, "i was 7") {
+		t.Errorf("crash without local values:\n%s", out)
+	}
+	t.Setenv("PYTHONPATH", filepath.Join(dir, "site"))
+	out, _, _ = runIn(t, dir, "c.py")
+	if n := strings.Count(out, "real sitecustomize ran"); n != 1 || !strings.Contains(out, "fine") {
+		t.Errorf("the real sitecustomize ran %d times, want 1:\n%s", n, out)
+	}
+}
+
+// On macOS the temp folder /var/... is a link to /private/var/..., and programs report the
+// real path. The user's file must still be found through the link.
+func TestSymlinkedFolder(t *testing.T) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	real := setup(t, map[string]string{"a.js": "const user = {};\nfunction show(u) {\n  return u.profile.name;\n}\nshow(user);\n"})
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("can't create symlinks here:", err)
+	}
+	out, _, _ := runIn(t, link, "a.js")
+	if !strings.Contains(out, "u.profile is undefined") || !strings.Contains(out, ">    3 |") {
+		t.Errorf("no code snippet through the link:\n%s", out)
+	}
+}
+
+func TestMacLinkerError(t *testing.T) {
+	mac := func(sym string) *Result {
+		return &Result{exit: 1, building: true, out: "Undefined symbols for architecture arm64:\n  \"_" + sym +
+			"\", referenced from:\n      _main in m-1a2b3c.o\nld: symbol(s) not found for architecture arm64\n" +
+			"clang: error: linker command failed with exit code 1 (use -v to see invocation)\n"}
+	}
+	dir := setup(t, map[string]string{"m.c": "int add(int,int);\nint main(){return add(1,-1);}\n", "add.c": "int add(int a, int b) {\n return a+b;\n}\n"})
+	tg := &Target{Lang: "c", Cmd: []string{"cc"}, Src: []string{filepath.Join(dir, "m.c")}}
+	d := diagnose(tg, mac("add"))
+	if !strings.HasPrefix(d.Cause, "add() is declared") || len(d.Fixes) != 1 || !strings.Contains(d.Checks[0], "add.c") {
+		t.Errorf("other file: %+v", d)
+	}
+	d = diagnose(tg, mac("sqrt"))
+	if !strings.HasPrefix(d.Cause, "sqrt() is declared") || len(d.Fixes) != 1 || d.Fixes[0].Desc != "build with -lm" {
+		t.Errorf("missing flag: %+v", d)
+	}
+}
+
+func TestGoWindowsStackBug(t *testing.T) {
+	r := &Result{exit: 2, out: "Exception 0xc0000005 0x0 0x0 0x7ff6a1b2c3d4\nPC=0x7ff6a1b2c3d4\n\n" +
+		"fatal error: exception dispatched below goroutine stack bottom\n"}
+	d := diagnose(&Target{Lang: "go", Cmd: []string{"go", "run", "."}}, r)
+	if !strings.Contains(d.Cause, "nil pointer") || !strings.Contains(strings.Join(d.Advice, "\n"), "https://github.com/golang/go/issues/81238") {
+		t.Errorf("%+v", d)
 	}
 }
