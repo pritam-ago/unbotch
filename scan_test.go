@@ -154,3 +154,32 @@ func TestScanPython(t *testing.T) {
 
 // filepathBase is the name a project's root part gets: its folder's name.
 func filepathBase(pl *Plan) string { return pl.Name }
+
+func TestScanJavaRustC(t *testing.T) {
+	pl := scanProject(setup(t, map[string]string{
+		"pom.xml": "<project><modelVersion>4.0.0</modelVersion><artifactId>parent</artifactId><packaging>pom</packaging>\n" +
+			"<modules><module>api</module><module>core</module></modules></project>\n",
+		"api/pom.xml": "<project><parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId></parent>\n" +
+			"<dependencies><dependency><artifactId>spring-boot-starter-web</artifactId></dependency><dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency></dependencies></project>\n",
+		"api/src/main/resources/application.properties": "server.port=9090\nspring.datasource.url=jdbc:postgresql://localhost:5432/shop\n",
+		"api/src/main/java/shop/Api.java":               "package shop;\n@SpringBootApplication\npublic class Api { public static void main(String[] a) {} }\n",
+		"core/pom.xml":                                  "<project><artifactId>core</artifactId><packaging>jar</packaging></project>\n",
+		"core/src/main/java/shop/Money.java":            "package shop;\npublic class Money {}\n",
+		"admin/build.gradle.kts":                        "plugins {\n    id(\"org.springframework.boot\") version \"3.2.0\"\n}\ndependencies { implementation(\"org.springframework.boot:spring-boot-starter-data-redis\") }\n",
+		"admin/gradlew":                                 "#!/bin/sh\n",
+		"admin/src/main/resources/application.yml":      "server:\n  port: 8081\n",
+		"tool/Cargo.toml":                               "[package]\nname = \"tool\"\n\n[dependencies]\naxum = \"0.7\"\n",
+		"tool/src/main.rs":                              "fn main() { let addr = \"0.0.0.0:3000\"; }\n",
+		"mathlib/Cargo.toml":                            "[package]\nname = \"mathlib\"\n",
+		"mathlib/src/lib.rs":                            "pub fn add() {}\n",
+		"engine/CMakeLists.txt":                         "cmake_minimum_required(VERSION 3.10)\nproject(engine C)\nadd_executable(enginesrv main.c)\n",
+		"engine/main.c":                                 "int main(void) { return 0; }\n",
+	}))
+	wantPart(t, partOf(t, pl, "api"), Part{Folder: "api", Build: "mvn package", Test: "mvn test", Run: "mvn spring-boot:run", Port: 9090, Needs: []string{"postgres"}})
+	wantPart(t, partOf(t, pl, "admin"), Part{Folder: "admin", Build: "./gradlew build", Test: "./gradlew test", Run: "./gradlew bootRun", Port: 8081, Needs: []string{"redis"}})
+	wantPart(t, partOf(t, pl, "tool"), Part{Folder: "tool", Build: "cargo build", Test: "cargo test", Run: "cargo run", Port: 3000})
+	wantPart(t, partOf(t, pl, "engine"), Part{Folder: "engine", Build: "cmake -B build && cmake --build build", Run: "./build/enginesrv"})
+	if len(pl.Parts) != 4 || strings.Join(pl.Libraries, ",") != "core,mathlib" {
+		t.Errorf("parts and libraries:\n%s\n%v", pl.RunMD(), pl.Libraries)
+	}
+}
