@@ -148,6 +148,10 @@ var scanFixes = []struct {
 		"requirements.txt": "Flask==3.0\n", ".flaskenv": "FLASK_APP=bluelog\n",
 		"bluelog/__init__.py": "from flask import Flask\n\ndef create_app():\n    app = Flask('bluelog')\n    return app\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "run", "flask run") }},
+	{"Django falls back to SQLite", map[string]string{
+		"manage.py": "", "requirements.txt": "Django\npsycopg2-binary\n",
+		"app/settings.py": "DATABASES = {'default': {'ENGINE': os.environ.get('SQL_ENGINE', 'django.db.backends.sqlite3')}}\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
 }
 
 func TestScanFixes(t *testing.T) {

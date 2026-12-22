@@ -613,6 +613,12 @@ func scanGo(root, dir string) ([]*Part, bool) {
 
 // ---- Python ----
 
+// sqliteDefault: the app's settings fall back to SQLite, so a database server is optional.
+func sqliteDefault(root, dir string) bool {
+	f, _, _ := grepIn(root, dir, 2, []string{".py"}, regexp.MustCompile(`["']sqlite:///|["']django\.db\.backends\.sqlite3["']`))
+	return f != ""
+}
+
 // readReqs reads a requirements file and the files its -r lines include.
 func readReqs(path string, depth int) string {
 	b, err := os.ReadFile(path)
@@ -687,7 +693,7 @@ func scanPython(root, dir string) ([]*Part, bool) {
 			p.Test = "python manage.py test"
 			p.guess("test", "Django's test runner")
 		}
-		if f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`ENGINE['"]?\s*[:=]\s*['"]django\.db\.backends\.(postgresql|mysql)`)); f != "" {
+		if f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`ENGINE['"]?\s*[:=]\s*['"]django\.db\.backends\.(postgresql|mysql)`)); f != "" && !sqliteDefault(root, dir) {
 			p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql"}[m[1]], f)
 		}
 	case strings.Contains(deps, "fastapi"):
@@ -749,7 +755,7 @@ func scanPython(root, dir string) ([]*Part, bool) {
 			return nil, existsIn(root, dir, "pyproject.toml") || existsIn(root, dir, "setup.py")
 		}
 	}
-	sqlite, _, _ := grepIn(root, dir, 2, py, regexp.MustCompile(`["']sqlite:///`))
+	sqlite, _, _ := grepIn(root, dir, 2, py, regexp.MustCompile(`["']sqlite:///|["']django\.db\.backends\.sqlite3["']`))
 	for _, s := range pyServices {
 		if sqlite != "" && (s.svc == "postgres" || s.svc == "mysql") {
 			continue // it falls back to SQLite; the server's driver is for deployment
