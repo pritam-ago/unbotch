@@ -23,6 +23,10 @@ var scanFixes = []struct {
 		"package.json": `{"name":"hs","scripts":{"start":"node app.js"},"dependencies":{"express":"4"}}`,
 		"app.js":       "app.set('port', process.env.PORT || process.env.OPENSHIFT_NODEJS_PORT || 8080);\n"},
 		func(pl *Plan) string { return wantField(pl, "hs", "port", "8080") }},
+	{"prisma schema elsewhere", map[string]string{
+		"package.json":             `{"name":"rw","scripts":{"start":"node dist/main.js"},"dependencies":{"@prisma/client":"4"},"prisma":{"schema":"src/prisma/schema.prisma"}}`,
+		"src/prisma/schema.prisma": "datasource db {\n  provider = \"postgresql\"\n  url = env(\"DATABASE_URL\")\n}\n"},
+		func(pl *Plan) string { return wantField(pl, "rw", "needs", "postgres") }},
 }
 
 func TestScanFixes(t *testing.T) {

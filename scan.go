@@ -246,6 +246,9 @@ type nodePkg struct {
 	Dependencies    map[string]string `json:"dependencies"`
 	DevDependencies map[string]string `json:"devDependencies"`
 	Workspaces      json.RawMessage   `json:"workspaces"`
+	Prisma          struct {
+		Schema string `json:"schema"`
+	} `json:"prisma"`
 }
 
 func readJSONPkg(path string) *nodePkg {
@@ -321,9 +324,13 @@ func scanNode(root, dir string) ([]*Part, bool) {
 			p.needFrom(svc, "package "+dep)
 		}
 	}
-	if s := readIn(root, dir, filepath.Join("prisma", "schema.prisma")); s != "" {
+	schema := filepath.Join("prisma", "schema.prisma")
+	if pkg.Prisma.Schema != "" { // package.json can say where it is
+		schema = pkg.Prisma.Schema
+	}
+	if s := readIn(root, dir, schema); s != "" {
 		if m := find(`provider\s*=\s*"(postgresql|mysql|mongodb)"`, s); m != nil {
-			p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql", "mongodb": "mongodb"}[m[1]], "prisma/schema.prisma")
+			p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql", "mongodb": "mongodb"}[m[1]], filepath.ToSlash(schema))
 		}
 	}
 	envNeeds(root, dir, p)
