@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -59,5 +60,41 @@ func TestRedact(t *testing.T) {
 	}
 	if _, n := redact("password=hunter2 and postgres://a:b1@h/x", env); n.urls != 1 || n.secrets != 1 {
 		t.Errorf("counts: %+v", n)
+	}
+}
+
+func TestReportCommand(t *testing.T) {
+	if !has(python()) {
+		t.Skip("python not installed")
+	}
+	app := "import os, sys\nprint('connecting to postgres://shop:hunter2@db/shop from', os.getcwd(), file=sys.stderr)\n" +
+		"print('using key', os.environ.get('API_KEY', 'SEKRETVALUE123'), file=sys.stderr)\nimport cowsay\n"
+	dir := setup(t, map[string]string{"app.py": app, ".env": "API_KEY=SEKRETVALUE123\n", "requirements.txt": "cowsay==6.1\n"})
+	out, _, _ := runIn(t, dir, "report", "app.py")
+	if !strings.Contains(out, "Nothing was sent anywhere") || strings.Contains(out, "Fixing") {
+		t.Errorf("output:\n%s", out)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "unbotch-report.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep := string(b)
+	for _, w := range []string{"# unbotch report", "## System", "## Command", "## Diagnosis", "Python can't find the module", "## Output", "ModuleNotFoundError", "## Removed"} {
+		if !strings.Contains(rep, w) {
+			t.Errorf("missing %q in:\n%s", w, rep)
+		}
+	}
+	home, _ := os.UserHomeDir()
+	for _, secret := range []string{"hunter2", "SEKRETVALUE123", home, filepath.Base(home)} {
+		if strings.Contains(rep, secret) {
+			t.Errorf("%q is in the report:\n%s", secret, rep)
+		}
+	}
+
+	// A file of the same name that unbotch didn't write is left alone.
+	os.WriteFile(filepath.Join(dir, "unbotch-report.md"), []byte("my notes\n"), 0o644)
+	out, code, _ := runIn(t, dir, "report", "app.py")
+	if b, _ := os.ReadFile(filepath.Join(dir, "unbotch-report.md")); string(b) != "my notes\n" || code != 2 {
+		t.Errorf("overwrote the user's file (exit %d):\n%s", code, out)
 	}
 }

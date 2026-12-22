@@ -1,13 +1,129 @@
 package main
 
 import (
+	"bytes"
+	"fmt"
 	"net/url"
 	"os"
 	"os/user"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
+	"time"
 )
+
+const reportFile, reportHead = "unbotch-report.md", "# unbotch report"
+
+// report runs the program once, diagnoses it without fixing anything, and writes a report
+// the user can share. It never sends it anywhere.
+func (t *Target) report() int {
+	if b, err := os.ReadFile(reportFile); err == nil && !bytes.HasPrefix(b, []byte(reportHead)) {
+		say(red("unbotch: ") + reportFile + " is already here and unbotch didn't write it, so I left it alone")
+		return 2
+	}
+	say(dim("> " + t.String()))
+	r := t.run()
+	var d *Diagnosis
+	if !r.ok() {
+		d = diagnose(t, r)
+		d.print(0)
+	}
+	env := map[string]string{}
+	files, _ := filepath.Glob(".env*")
+	for _, f := range files {
+		for k, v := range parseEnvFile(f) {
+			env[k] = v
+		}
+	}
+	text, n := redact(reportText(t, r, d), env)
+	text += fmt.Sprintf("\n## Removed\n\n- %d values from .env files and secret environment variables\n- %d passwords in URLs\n"+
+		"- %d tokens, keys and other secrets\n- %d names, emails and home folders\n", n.env, n.urls, n.secrets, n.names)
+	if err := os.WriteFile(reportFile, []byte(text), 0o644); err != nil {
+		say(red("unbotch: ") + err.Error())
+		return 2
+	}
+	say(green("\nWrote ") + reportFile + ". Secrets and personal details are taken out, but read it before you share it. Nothing was sent anywhere.")
+	return r.exit
+}
+
+// Tools whose versions matter, per language.
+var langTools = map[string][]string{"node": {"node", "npm"}, "python": {"python"}, "go": {"go"}, "java": {"java", "mvn", "gradle"},
+	"c": {"gcc", "clang"}, "rust": {"rustc", "cargo"}}
+
+func toolVersion(tool string) string {
+	if tool == "python" {
+		tool = python()
+	}
+	if !has(tool) {
+		return ""
+	}
+	arg := "--version"
+	if tool == "go" {
+		arg = "version"
+	} else if tool == "java" {
+		arg = "-version"
+	}
+	out, _ := quiet(10*time.Second, nil, tool, arg)
+	for _, l := range strings.Split(out, "\n") {
+		if l = strings.TrimSpace(l); l != "" {
+			return l
+		}
+	}
+	return ""
+}
+
+func reportText(t *Target, r *Result, d *Diagnosis) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\n\nMade by unbotch %s on %s. Secrets and personal details were taken out (counted at the end).\n"+
+		"unbotch never sends this anywhere: share it yourself if you want help.\n\n## System\n\n- %s %s\n",
+		reportHead, version, time.Now().UTC().Format("2006-01-02 15:04 UTC"), runtime.GOOS, runtime.GOARCH)
+	tools := langTools[t.Lang]
+	if t.Lang == "" {
+		tools = []string{"node", "python", "go", "java", "gcc", "rustc", "docker"}
+	}
+	for _, tool := range tools {
+		if v := toolVersion(tool); v != "" {
+			fmt.Fprintf(&b, "- %s: %s\n", tool, v)
+		}
+	}
+	wd, _ := os.Getwd()
+	fmt.Fprintf(&b, "\n## Command\n\n    %s\n\nin %s\n\n## Result\n\n", t.String(), wd)
+	switch {
+	case r.startErr != nil:
+		fmt.Fprintf(&b, "It couldn't start: %v\n", r.startErr)
+	case r.ok():
+		b.WriteString("It ran and exited with 0, so there's nothing to diagnose.\n")
+	default:
+		fmt.Fprintf(&b, "Exit code %d (%s)\n", r.exit, r.state)
+	}
+	if d != nil {
+		fmt.Fprintf(&b, "\n## Diagnosis\n\n%s\n", d.Cause)
+		if d.File != "" {
+			name := d.File
+			if rel := relPath(d.File); rel != "" {
+				name = rel
+			}
+			fmt.Fprintf(&b, "\nAt %s:%d: `%s`\n", filepath.ToSlash(name), d.Line, srcLine(d.File, d.Line))
+		}
+		for _, c := range d.Checks {
+			fmt.Fprintf(&b, "- checked: %s\n", c)
+		}
+		for _, a := range d.Advice {
+			fmt.Fprintf(&b, "- try: %s\n", a)
+		}
+		for _, f := range d.Fixes {
+			fmt.Fprintf(&b, "- fix unbotch can apply (not applied for this report): %s\n", f.Desc)
+		}
+	}
+	lines := strings.Split(strings.TrimRight(r.out, "\n"), "\n")
+	if len(lines) > 80 {
+		lines = lines[len(lines)-80:]
+	}
+	fmt.Fprintf(&b, "\n## Output\n\nThe last %d lines.\n\n~~~~\n%s\n~~~~\n", len(lines), strings.Join(lines, "\n"))
+	return b.String()
+}
 
 // removed counts what redact took out, so the report can say so.
 type removed struct{ env, secrets, urls, names int }
