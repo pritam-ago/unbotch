@@ -465,7 +465,8 @@ var goServices = map[string]string{"github.com/lib/pq": "postgres", "github.com/
 	"github.com/go-sql-driver/mysql": "mysql", "gorm.io/driver/mysql": "mysql", "go.mongodb.org/mongo-driver": "mongodb",
 	"github.com/redis/go-redis": "redis", "github.com/go-redis/redis": "redis", "github.com/gomodule/redigo": "redis",
 	"github.com/rabbitmq/amqp091-go": "rabbitmq", "github.com/streadway/amqp": "rabbitmq", "github.com/segmentio/kafka-go": "kafka",
-	"github.com/IBM/sarama": "kafka", "github.com/Shopify/sarama": "kafka", "github.com/nats-io/nats.go": "nats"}
+	"github.com/IBM/sarama": "kafka", "github.com/Shopify/sarama": "kafka", "github.com/nats-io/nats.go": "nats",
+	"gorm/dialects/mysql": "mysql", "gorm/dialects/postgres": "postgres"}
 
 var goListen = regexp.MustCompile(`(?:ListenAndServe(?:TLS)?|Listen|\.Run|\.Start|Addr\s*:)\(?\s*"[^"]*:(\d{2,5})"`)
 
@@ -481,6 +482,33 @@ var (
 var goFlagPort = regexp.MustCompile(`flag\.\w+\([^\n]*"(?:port|addr|listen|http)[\w-]*"[^\n]*?"[^"\s]*?:?(\d{2,5})"`)
 
 var goPortLit = regexp.MustCompile(`(?i)(?:addr|address|host|port|listen)\w*\W[^\n]*?"(?:default:)?[\w.\[\]]*:?(\d{4,5})"`)
+
+// goImports lists the import paths in a module's Go files, up to 3 folders down.
+func goImports(root, dir string) string {
+	var b strings.Builder
+	re := regexp.MustCompile(`^\s*(?:import\s+)?(?:_\s+|\w+\s+)?"([\w./-]+)"`)
+	filepath.WalkDir(filepath.Join(root, dir), func(p string, e os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if e.IsDir() {
+			if scanSkip[e.Name()] || strings.HasPrefix(e.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
+			src, _ := os.ReadFile(p)
+			for _, l := range strings.Split(string(src), "\n") {
+				if m := re.FindStringSubmatch(l); m != nil {
+					b.WriteString(m[1] + "\n")
+				}
+			}
+		}
+		return nil
+	})
+	return b.String()
+}
 
 // Folders whose programs are helpers, not parts of the running project.
 var goNotParts = map[string]bool{"testdata": true, "tools": true, "tooling": true, "scripts": true, "hack": true,
@@ -527,6 +555,7 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		p.guess("test", "go.mod")
 		p.guess("run", "package main in "+filepath.ToSlash(filepath.Join(dir, m)))
 		direct := regexp.MustCompile(`(?m)^.*// indirect.*$`).ReplaceAllString(mod, "") // what a dependency needs, not this program
+		direct += goImports(root, dir)                                                  // unless the code imports it itself, or through gorm
 		for _, path := range sortedKeys(goServices) {
 			if strings.Contains(direct, path) {
 				p.needFrom(goServices[path], "go.mod requires "+path)

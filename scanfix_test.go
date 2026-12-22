@@ -124,6 +124,10 @@ var scanFixes = []struct {
 		"go.mod": "module x\n\ngo 1.22\n", "cmd/server/main.go": "package main\n\nfunc main() {}\n",
 		"internal/config/config.go": "package config\n\nconst defaultServerPort = 8080\n"},
 		func(pl *Plan) string { return wantField(pl, "server", "port", "8080") }},
+	{"a driver used through gorm's dialect", map[string]string{
+		"go.mod":  "module x\n\ngo 1.12\n\nrequire (\n\tgithub.com/go-sql-driver/mysql v1.4.1 // indirect\n\tgithub.com/jinzhu/gorm v1.9.0\n)\n",
+		"main.go": "package main\n\nimport _ \"github.com/jinzhu/gorm/dialects/mysql\"\n\nfunc main() {}\n"},
+		func(pl *Plan) string { return wantField(pl, "x", "needs", "mysql") }},
 }
 
 func TestScanFixes(t *testing.T) {
