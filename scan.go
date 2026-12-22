@@ -689,7 +689,7 @@ func scanPython(root, dir string) ([]*Part, bool) {
 		p.Setup = []string{"python manage.py migrate"}
 		p.guess("setup", "Django's migrations")
 		p.guess("port", "Django's default")
-		if !strings.Contains(deps, "pytest-django") {
+		if !strings.Contains(deps, "pytest-django") && !existsIn(root, dir, "pytest.ini") && !existsIn(root, dir, "conftest.py") {
 			p.Test = "python manage.py test"
 			p.guess("test", "Django's test runner")
 		}

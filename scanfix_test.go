@@ -159,6 +159,9 @@ var scanFixes = []struct {
 	{"comments in requirements aren't packages", map[string]string{
 		"manage.py": "", "requirements.txt": "Django==5.0\n    # via redis-py-cluster\nkombu==5.0\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
+	{"Django tested with pytest", map[string]string{
+		"manage.py": "", "requirements.txt": "Django\n", "pytest.ini": "[pytest]\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "test", "pytest") }},
 }
 
 func TestScanFixes(t *testing.T) {
