@@ -3,7 +3,10 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -84,4 +87,35 @@ func dockerPS(port int) string {
 
 func containerNames(out string) string {
 	return strings.Join(strings.Fields(out), ", ")
+}
+
+// Files where a port number usually means a server address.
+var configExt = map[string]bool{".js": true, ".mjs": true, ".cjs": true, ".ts": true, ".jsx": true, ".tsx": true,
+	".vue": true, ".svelte": true, ".json": true, ".py": true, ".go": true, ".java": true, ".rs": true, ".yml": true,
+	".yaml": true, ".toml": true, ".ini": true, ".properties": true, ".conf": true, ".html": true}
+
+// portMentions lists up to 3 places, outside the file skip, with an address that points at
+// port, like http://localhost:5000 in a frontend's proxy setting. Other servers that only
+// listen on the same port don't point at it, so they don't count.
+func portMentions(port int, skip string) []string {
+	re := regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s'"/]*:` + strconv.Itoa(port) + `\b`)
+	var found []string
+	walk(func(p string) bool {
+		base := filepath.Base(p)
+		env := strings.HasPrefix(base, ".env")
+		if filepath.Clean(p) == filepath.Clean(skip) || strings.HasSuffix(base, "-lock.json") || (!env && !configExt[filepath.Ext(p)]) {
+			return true
+		}
+		if st, err := os.Stat(p); err != nil || st.Size() > 1<<20 {
+			return true
+		}
+		for i, l := range readLines(p) {
+			if re.MatchString(l) {
+				found = append(found, fmt.Sprintf("%s:%d", filepath.ToSlash(p), i+1))
+				break
+			}
+		}
+		return len(found) < 3
+	})
+	return found
 }

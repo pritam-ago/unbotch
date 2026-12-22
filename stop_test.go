@@ -121,3 +121,26 @@ func TestDockerHoldsPort(t *testing.T) {
 		t.Error(n)
 	}
 }
+
+// Moving to another port is safe and comes first, unless other files still point at the old one.
+func TestPortMove(t *testing.T) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	p := strconv.Itoa(freeTestPort(t))
+	startPy(t, listenPy, p)
+	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	js := "const s=require('http').createServer().listen(process.env.PORT||" + p + ",'127.0.0.1',()=>{console.log('up on',s.address().port);s.close()})"
+	out, code, _ := runIn(t, setup(t, map[string]string{"s.js": js}), "-y", "s.js")
+	if code != 0 || !strings.Contains(out, "Working") || strings.Contains(out, "mention port") {
+		t.Errorf("alone: exit %d\n%s", code, out)
+	}
+	dir := setup(t, map[string]string{"s.js": js, "client/vite.config.js": "export default {\n  server: { proxy: { '/api': 'http://localhost:" + p + "' } },\n}\n",
+		".env": "PORT=" + p + "\n"}) // PORT itself in .env is the setting we change, not a mention
+	out, code, _ = runIn(t, dir, "-y", "s.js")
+	if code == 0 || !strings.Contains(out, "other files mention port "+p+" too: client/vite.config.js:2") || strings.Contains(out, ".env:1") || strings.Contains(out, "Fixing") {
+		t.Errorf("mentioned: exit %d\n%s", code, out)
+	}
+}

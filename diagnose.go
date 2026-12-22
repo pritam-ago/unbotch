@@ -195,9 +195,14 @@ func portRule(t *Target, r *Result) *Diagnosis {
 	if f, n, _ := grepLang(re, t.Lang); f != "" {
 		if free := freePort(port); free > 0 {
 			d.check("your code reads the PORT variable (%s:%d)", f, n)
-			d.Fixes = append(d.Fixes, Fix{Desc: fmt.Sprintf("run on port %d instead", free), Safe: true,
+			move := Fix{Desc: fmt.Sprintf("run on port %d instead", free), Safe: true,
 				Keep:  "stop whatever holds the port, or set PORT yourself",
-				Apply: func() error { t.setEnv("PORT", strconv.Itoa(free)); return nil }})
+				Apply: func() error { t.setEnv("PORT", strconv.Itoa(free)); return nil }}
+			if m := portMentions(port, f); len(m) > 0 { // a frontend proxy, say, would lose the server
+				d.check("other files mention port %d too: %s. They'd still point at the old port", port, strings.Join(m, ", "))
+				move.Safe = false
+			}
+			d.Fixes = append([]Fix{move}, d.Fixes...) // it changes nothing outside this run, so it goes first
 		}
 	}
 	return d
