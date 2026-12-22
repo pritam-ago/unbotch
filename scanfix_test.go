@@ -166,6 +166,17 @@ var scanFixes = []struct {
 		"requirements.txt": "flask\n", ".flaskenv": "FLASK_APP=blog\n", "blog/__init__.py": "from flask import Flask\napp = Flask('blog')\n",
 		"README.md": "# Blog\n\n```\n$ pip install -r requirements.txt\n$ flask forge\n$ flask run\n```\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "setup", "flask forge") }},
+	{"each Go program needs what it imports", map[string]string{
+		"go.mod":            "module shop\n\ngo 1.22\n\nrequire (\n\tgithub.com/lib/pq v1.10.0\n\tgithub.com/rabbitmq/amqp091-go v1.9.0\n)\n",
+		"cmd/api/main.go":   "package main\n\nimport _ \"shop/internal/db\"\n\nfunc main() {}\n",
+		"internal/db/db.go": "package db\n\nimport _ \"github.com/lib/pq\"\n",
+		"cmd/proxy/main.go": "package main\n\nimport \"net/http\"\n\nfunc main() { http.ListenAndServe(\":5000\", nil) }\n"},
+		func(pl *Plan) string {
+			if m := wantField(pl, "api", "needs", "postgres"); m != "" {
+				return m
+			}
+			return wantField(pl, "proxy", "needs", "")
+		}},
 }
 
 func TestScanFixes(t *testing.T) {

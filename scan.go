@@ -484,6 +484,57 @@ var goFlagPort = regexp.MustCompile(`flag\.\w+\([^\n]*"(?:port|addr|listen|http)
 
 var goPortLit = regexp.MustCompile(`(?i)(?:addr|address|host|port|listen)\w*\W[^\n]*?"(?:default:)?[\w.\[\]]*:?(\d{4,5})"`)
 
+func anyService(imports string) bool {
+	for path := range goServices {
+		if strings.Contains(imports, path) {
+			return true
+		}
+	}
+	return false
+}
+
+// mainImports follows one program's imports through the module's own packages, so programs
+// sharing a go.mod each get only what they use.
+func mainImports(root, dir, modPath, main string) string {
+	var b strings.Builder
+	seen := map[string]bool{}
+	var visit func(pkg string)
+	visit = func(pkg string) {
+		if seen[pkg] {
+			return
+		}
+		seen[pkg] = true
+		files, _ := filepath.Glob(filepath.Join(root, dir, pkg, "*.go"))
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
+				continue
+			}
+			src, _ := os.ReadFile(f)
+			for _, m := range regexp.MustCompile(`"([\w./-]+)"`).FindAllStringSubmatch(goImportBlock(string(src)), -1) {
+				if modPath != "" && strings.HasPrefix(m[1], modPath+"/") {
+					visit(strings.TrimPrefix(m[1], modPath+"/"))
+				} else {
+					b.WriteString(m[1] + "\n")
+				}
+			}
+		}
+	}
+	visit(main)
+	return b.String()
+}
+
+// goImportBlock gives the import lines of a Go file.
+func goImportBlock(src string) string {
+	if m := find(`(?s)\nimport \((.*?)\)`, "\n"+src); m != nil {
+		return m[1]
+	}
+	var b strings.Builder
+	for _, m := range regexp.MustCompile(`(?m)^import\s+.*$`).FindAllString(src, -1) {
+		b.WriteString(m + "\n")
+	}
+	return b.String()
+}
+
 // goImports lists the import paths in a module's Go files, up to 3 folders down.
 func goImports(root, dir string) string {
 	var b strings.Builder
@@ -526,8 +577,9 @@ func scanGo(root, dir string) ([]*Part, bool) {
 			return nil, false // a module of its own under tools/ or examples/ is a helper too
 		}
 	}
-	modName := ""
+	modName, modPath := "", ""
 	if m := find(`(?m)^module\s+(\S+)`, mod); m != nil {
+		modPath = m[1]
 		parts := strings.Split(m[1], "/")
 		modName = parts[len(parts)-1]
 		if len(parts) > 1 && regexp.MustCompile(`^v\d+$`).MatchString(modName) { // example.com/glow/v3 is glow
@@ -566,6 +618,9 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		p.guess("run", "package main in "+filepath.ToSlash(filepath.Join(dir, m)))
 		direct := regexp.MustCompile(`(?m)^.*// indirect.*$`).ReplaceAllString(mod, "") // what a dependency needs, not this program
 		direct += goImports(root, dir)                                                  // unless the code imports it itself, or through gorm
+		if anyService(goImports(root, dir)) {                                           // the code shows its drivers: follow this program's own imports
+			direct = mainImports(root, dir, modPath, m)
+		}
 		for _, path := range sortedKeys(goServices) {
 			if strings.Contains(direct, path) {
 				p.needFrom(goServices[path], "go.mod requires "+path)
