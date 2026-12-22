@@ -122,6 +122,17 @@ func dbRules(t *Target, r *Result) *Diagnosis {
 		d.advise("create it (PostgreSQL: createdb %s, MySQL: CREATE DATABASE %s;), or run the project's setup script if it has one", name, name)
 		return d
 	}
+	if m := find("relation \"([^\"]+)\" does not exist|no such table: (\\S+)|Table '([^']+)' doesn't exist|The table `([^`]+)` does not exist", r.out); m != nil {
+		d := &Diagnosis{Cause: "the database has no table " + m[1] + m[2] + m[3] + m[4] + " yet, so the migrations probably haven't run"}
+		if cmd := migrateCommand(); cmd != nil {
+			d.check("this project migrates with: %s", strings.Join(cmd, " "))
+			d.Fixes = []Fix{{Desc: "run the migrations (" + strings.Join(cmd, " ") + ")",
+				Apply: func() error { return loud(cmd[0], cmd[1:]...) }}}
+		} else {
+			d.advise("run the project's migration command. I couldn't find one here")
+		}
+		return d
+	}
 	return nil
 }
 
@@ -133,4 +144,29 @@ func dbURLVar() string {
 		}
 	}
 	return ""
+}
+
+// migrateCommand finds how this project creates its tables. Commands that can wipe data,
+// like prisma migrate dev, are never chosen.
+func migrateCommand() []string {
+	if p, _ := readPkg(); p != nil {
+		for _, k := range []string{"migrate", "db:migrate", "migrate:latest", "migration:run", "db:push"} {
+			if p.Scripts[k] != "" {
+				return []string{npmTool(), "run", k}
+			}
+		}
+	}
+	switch {
+	case exists("manage.py"):
+		return []string{python(), "manage.py", "migrate"}
+	case exists(filepath.Join("prisma", "schema.prisma")):
+		return []string{"npx", "--no", "prisma", "migrate", "deploy"}
+	case exists("alembic.ini"):
+		return []string{"alembic", "upgrade", "head"}
+	case exists("knexfile.js") || exists("knexfile.ts"):
+		return []string{"npx", "--no", "knex", "migrate:latest"}
+	case exists(".sequelizerc"):
+		return []string{"npx", "--no", "sequelize-cli", "db:migrate"}
+	}
+	return nil
 }

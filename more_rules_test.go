@@ -33,6 +33,10 @@ var moreCases = []ruleCase{
 	{name: "mongo password", lang: "node", out: "MongoServerError: bad auth : Authentication failed.\n    at Connection.onMessage (/app/node_modules/mongodb/lib/cmap/connection.js:202:26)\n", want: "refused the user name or password", fix: ""},
 	{name: "postgres no database", lang: "python", out: "psycopg2.OperationalError: connection to server at \"localhost\" (127.0.0.1), port 5432 failed: FATAL:  database \"shop\" does not exist\n", want: "has no database called shop", fix: ""},
 	{name: "mysql no database", lang: "node", out: "Error: Unknown database 'shop'\n    code: 'ER_BAD_DB_ERROR',\n", want: "has no database called shop", fix: ""},
+	{name: "postgres no table", lang: "node", out: "error: relation \"users\" does not exist\n    at Parser.parseErrorMessage (/app/node_modules/pg-protocol/dist/parser.js:283:98)\n", want: "no table users", fix: "npm run db:migrate", files: map[string]string{"package.json": `{"scripts":{"start":"node index.js","db:migrate":"knex migrate:latest"}}`}},
+	{name: "sqlite no table django", lang: "python", out: "django.db.utils.OperationalError: no such table: blog_post\n", want: "no table blog_post", fix: "manage.py migrate", files: map[string]string{"manage.py": ""}},
+	{name: "prisma no table", lang: "node", out: "PrismaClientKnownRequestError: \nInvalid `prisma.user.findMany()` invocation:\n\nThe table `public.User` does not exist in the current database.\n", want: "no table public.User", fix: "prisma migrate deploy", files: map[string]string{"prisma/schema.prisma": ""}},
+	{name: "mysql no table", lang: "java", out: "java.sql.SQLSyntaxErrorException: Table 'shop.orders' doesn't exist\n", want: "no table shop.orders", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {
