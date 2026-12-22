@@ -20,7 +20,13 @@ func TestMain(m *testing.M) {
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+	// UNBOTCH_TEST_RACE=1 builds unbotch with the race detector. GOFLAGS=-race would also reach
+	// the test programs' own go run, and a deadlocked program built that way never exits.
+	args := []string{"build", "-o", bin}
+	if os.Getenv("UNBOTCH_TEST_RACE") != "" {
+		args = append(args, "-race")
+	}
+	if out, err := exec.Command("go", append(args, ".")...).CombinedOutput(); err != nil {
 		panic(string(out))
 	}
 	code := m.Run()
