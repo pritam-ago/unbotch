@@ -116,6 +116,12 @@ func dbRules(t *Target, r *Result) *Diagnosis {
 		d.advise("compare the user and password with the database's own. In a URL, a password with @, # or / must be URL-encoded")
 		return d
 	}
+	if m := find(`database "([^"]+)" does not exist|Unknown database '([^']+)'`, r.out); m != nil {
+		name := m[1] + m[2]
+		d := &Diagnosis{Cause: "the database server is up, but it has no database called " + name}
+		d.advise("create it (PostgreSQL: createdb %s, MySQL: CREATE DATABASE %s;), or run the project's setup script if it has one", name, name)
+		return d
+	}
 	return nil
 }
 

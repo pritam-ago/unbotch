@@ -31,6 +31,8 @@ var moreCases = []ruleCase{
 	{name: "postgres password", lang: "node", out: "error: password authentication failed for user \"shop\"\n    at Parser.parseErrorMessage (/app/node_modules/pg-protocol/dist/parser.js:283:98)\n", want: "refused the user name or password (user shop)", fix: "", files: map[string]string{".env": "DATABASE_URL=postgres://shop:hunter2@localhost:5432/shop\n"}},
 	{name: "mysql password", lang: "python", out: "pymysql.err.OperationalError: (1045, \"Access denied for user 'root'@'localhost' (using password: YES)\")\n", want: "refused the user name or password (user root)", fix: ""},
 	{name: "mongo password", lang: "node", out: "MongoServerError: bad auth : Authentication failed.\n    at Connection.onMessage (/app/node_modules/mongodb/lib/cmap/connection.js:202:26)\n", want: "refused the user name or password", fix: ""},
+	{name: "postgres no database", lang: "python", out: "psycopg2.OperationalError: connection to server at \"localhost\" (127.0.0.1), port 5432 failed: FATAL:  database \"shop\" does not exist\n", want: "has no database called shop", fix: ""},
+	{name: "mysql no database", lang: "node", out: "Error: Unknown database 'shop'\n    code: 'ER_BAD_DB_ERROR',\n", want: "has no database called shop", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {
