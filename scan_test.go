@@ -183,3 +183,27 @@ func TestScanJavaRustC(t *testing.T) {
 		t.Errorf("parts and libraries:\n%s\n%v", pl.RunMD(), pl.Libraries)
 	}
 }
+
+// A root script that starts everything is the one way to run it: its parts aren't listed twice.
+func TestScanRootStartsAll(t *testing.T) {
+	pl := scanProject(setup(t, map[string]string{
+		"package.json": `{"name":"proshop","scripts":{"dev":"concurrently \"npm run server\" \"npm run client\"","server":"nodemon backend/server.js",
+			"client":"npm start --prefix frontend"},"dependencies":{"express":"4","mongoose":"8"},"devDependencies":{"concurrently":"8"}}`,
+		"backend/server.js":     "const PORT = process.env.PORT || 5000\napp.listen(PORT)\n",
+		"frontend/package.json": `{"name":"frontend","scripts":{"start":"react-scripts start"},"dependencies":{"react":"18","react-scripts":"5","axios":"1"}}`,
+		"frontend/src/App.js":   "export default function App() {}\n",
+	}))
+	if len(pl.Parts) != 1 || !strings.Contains(pl.Text, "frontend") {
+		t.Fatalf("want only the root part:\n%s", pl.RunMD())
+	}
+	wantPart(t, pl.Parts[0], Part{Folder: ".", Install: "npm install", Run: "npm run dev", Port: 5000, Needs: []string{"mongodb"}})
+
+	pl = scanProject(setup(t, map[string]string{
+		"package.json":          `{"name":"mono","private":true,"workspaces":["apps/*"],"scripts":{"dev":"turbo run dev","build":"turbo run build"},"devDependencies":{"turbo":"2"}}`,
+		"apps/web/package.json": `{"name":"web","scripts":{"dev":"next dev"},"dependencies":{"next":"14"}}`,
+		"apps/api/package.json": `{"name":"api","scripts":{"dev":"tsx watch src/index.ts"},"dependencies":{"fastify":"4","pg":"8"}}`,
+	}))
+	if len(pl.Parts) != 1 || pl.Parts[0].Run != "npm run dev" || !contains(pl.Parts[0].Needs, "postgres") {
+		t.Errorf("want only the root part, needing what its parts need:\n%s", pl.RunMD())
+	}
+}

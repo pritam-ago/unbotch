@@ -25,6 +25,7 @@ func scanProject(root string) *Plan {
 			pl.Libraries = append(pl.Libraries, dir)
 		}
 	}
+	rootStartsAll(root, pl)
 	uniqueNames(pl.Parts)
 	linkParts(pl)
 	for _, p := range pl.Parts {
@@ -297,7 +298,7 @@ func scanNode(root, dir string) ([]*Part, bool) {
 	p := &Part{Name: partName(dir, pkg.Name), Folder: dir}
 	for _, s := range []string{"dev", "start", "serve"} {
 		if pkg.Scripts[s] != "" {
-			p.Run = run(s)
+			p.Run, p.script = run(s), s
 			p.guess("run", fmt.Sprintf("package.json script %q", s))
 			break
 		}
@@ -342,8 +343,7 @@ func scanNode(root, dir string) ([]*Part, bool) {
 	}
 
 	// The port: the dev script, .env, the server's code, then the dev server's default.
-	script := pkg.Scripts[strings.TrimPrefix(strings.TrimPrefix(p.Run, tool+" run "), tool+" ")]
-	if m := find(`(?:--port[= ]|-p )(\d{2,5})\b`, script); m != nil {
+	if m := find(`(?:--port[= ]|-p )(\d{2,5})\b`, pkg.Scripts[p.script]); m != nil {
 		p.Port = atoi(m[1])
 		p.guess("port", "the run script")
 	} else if n, why := envPort(root, dir); n > 0 {
@@ -680,4 +680,37 @@ func scanC(root, dir string) ([]*Part, bool) {
 		return []*Part{p}, false
 	}
 	return nil, false
+}
+
+var startsAll = regexp.MustCompile(`concurrently|npm-run-all|\brun-p\b|\bturbo\b|nx run-many|lerna run|--workspaces|\s-ws\b|pnpm (?:-r|--recursive)|yarn workspaces|--prefix|--filter`)
+
+// rootStartsAll: when the root's run script starts the other Node parts itself (concurrently,
+// turbo, workspaces), that script is the way to run the project, and the parts aren't listed twice.
+func rootStartsAll(root string, pl *Plan) {
+	pkg := readJSONPkg(filepath.Join(root, "package.json"))
+	var top *Part
+	for _, p := range pl.Parts {
+		if p.Folder == "." && p.script != "" {
+			top = p
+		}
+	}
+	if pkg == nil || top == nil || !startsAll.MatchString(pkg.Scripts[top.script]) {
+		return
+	}
+	var keep []*Part
+	var folded []string
+	for _, p := range pl.Parts {
+		if p == top || p.script == "" { // only Node parts are started by a Node script
+			keep = append(keep, p)
+			continue
+		}
+		folded = append(folded, p.Folder)
+		for _, n := range p.Needs {
+			top.needFrom(n, p.Folder+" needs it")
+		}
+	}
+	if len(folded) > 0 {
+		pl.Parts = keep
+		pl.Text = fmt.Sprintf("The root script (%s) starts the parts in %s, so they aren't listed on their own.", top.Run, strings.Join(folded, ", "))
+	}
 }

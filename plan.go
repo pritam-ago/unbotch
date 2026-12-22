@@ -29,6 +29,7 @@ type Part struct {
 	role      string // "frontend" or "backend", to work out after
 	talksTo   int    // the port a frontend sends its API calls to
 	talksFrom string // where talksTo was found
+	script    string // the package.json script that runs a Node part
 }
 
 // PlanRule: when the output contains Match, say something or run a command.
