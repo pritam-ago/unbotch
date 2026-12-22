@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -138,7 +139,7 @@ var (
 		`[sr]k_(?:live|test)_[A-Za-z0-9]{10,}|sk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[\w-]{30,}|` +
 		`eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+)`)
 	authHeader = regexp.MustCompile(`(?i)\b((?:Bearer|Basic|Token)\s+)[\w.~+/=-]{6,}`)
-	keyValue   = regexp.MustCompile(`(?i)\b(password|passwd|pwd|secret|client_secret|token|access_token|refresh_token|api[_-]?key|apikey|auth_token|credentials?|private[_-]?key)(["']?\s*[:=]\s*["']?)([^\s"'&,;}]+)`)
+	keyValue   = regexp.MustCompile(`(?i)\b(\w*?(?:password|passwd|pwd|secret|token|api[_-]?key|apikey|credentials?|private[_-]?key))(["']?\s*[:=]\s*["']?)([^\s"'&,;}]+)`)
 	usersPath  = regexp.MustCompile(`(?i)\b([A-Z]:[\\/]+Users[\\/]+)([^\\/\s"'<>:]+)`)
 	unixHome   = regexp.MustCompile(`(/(?:home|Users)/)([^/\s"'<>:]+)`)
 	email      = regexp.MustCompile(`\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b`)
@@ -173,7 +174,8 @@ func redact(s string, env map[string]string) (string, removed) {
 	}
 	sort.Slice(vals, func(i, j int) bool { return len(vals[i]) > len(vals[j]) }) // longest first
 	for _, v := range vals {
-		for _, form := range []string{v, url.QueryEscape(v), url.PathEscape(v), strings.ReplaceAll(url.QueryEscape(v), "+", "%20")} {
+		quoted := strings.Trim(strconv.Quote(v), `"`) // as it looks inside JSON or a Go error
+		for _, form := range []string{v, quoted, url.QueryEscape(v), url.PathEscape(v), strings.ReplaceAll(url.QueryEscape(v), "+", "%20")} {
 			if c := strings.Count(s, form); c > 0 {
 				s = strings.ReplaceAll(s, form, "<redacted>")
 				n.env += c

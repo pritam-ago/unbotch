@@ -51,6 +51,17 @@ func TestRedact(t *testing.T) {
 			t.Errorf("%q survived in:\n%s", c.secret, out)
 		}
 	}
+	// Secrets in a JSON error escape their quotes, and command lines carry flags.
+	env["JSON_SECRET"] = `ab"cd\ef1234`
+	for _, c := range []struct{ in, secret string }{
+		{`{"error":"bad login: ab\"cd\\ef1234"}`, `cd\\ef1234`},
+		{"node server.js --password=hunter2 --port 3000", "hunter2"},
+		{"psql -h db -U shop PGPASSWORD=hunter2", "hunter2"},
+	} {
+		if out, _ := redact(c.in, env); strings.Contains(out, c.secret) {
+			t.Errorf("%q survived in:\n%s", c.secret, out)
+		}
+	}
 	// Harmless values stay, or the report loses what it's for.
 	kept, _ := redact("listening on port 5000 in development mode, debug=true, xyz", env)
 	for _, w := range []string{"5000", "development", "true", "xyz"} {
