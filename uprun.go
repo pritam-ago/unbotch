@@ -27,7 +27,7 @@ func childUnbotch(p *upPart, o options) *exec.Cmd {
 	}
 	c := exec.Command(self, args...)
 	c.Dir = p.dir
-	c.Env = append(os.Environ(), "UNBOTCH_PART="+p.Name)
+	c.Env = append(append(os.Environ(), p.Env...), "UNBOTCH_PART="+p.Name) // RUN.md's env lines win
 	return c
 }
 

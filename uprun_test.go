@@ -31,6 +31,11 @@ func goServer(t *testing.T, p int) string {
 
 // startUp starts unbotch up in dir and waits until out says ready.
 func startUp(t *testing.T, dir string, attr *syscall.SysProcAttr, args ...string) (*exec.Cmd, *tail) {
+	return startUpUntil(t, dir, attr, " ready ", args...)
+}
+
+// startUpUntil starts unbotch up in dir and waits until out has until.
+func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until string, args ...string) (*exec.Cmd, *tail) {
 	var out tail
 	c := exec.Command(bin, append([]string{"up"}, args...)...)
 	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, &out, &out, attr
@@ -40,7 +45,7 @@ func startUp(t *testing.T, dir string, attr *syscall.SysProcAttr, args ...string
 	}
 	t.Cleanup(func() { stopTree(c.Process.Pid) })
 	for i := 0; i < 900; i++ {
-		if b, _ := out.snapshot(); strings.Contains(string(b), " ready ") {
+		if b, _ := out.snapshot(); strings.Contains(string(b), until) {
 			tree := procTree(c.Process.Pid) // whatever happens next, these are this test's to stop
 			t.Cleanup(func() {
 				for pid := range tree {
@@ -54,7 +59,7 @@ func startUp(t *testing.T, dir string, attr *syscall.SysProcAttr, args ...string
 		time.Sleep(100 * time.Millisecond)
 	}
 	b, _ := out.snapshot()
-	t.Fatalf("not ready after 90s:\n%s", b)
+	t.Fatalf("no %q after 90s:\n%s", until, b)
 	return nil, nil
 }
 
