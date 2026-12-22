@@ -162,6 +162,10 @@ var scanFixes = []struct {
 	{"Django tested with pytest", map[string]string{
 		"manage.py": "", "requirements.txt": "Django\n", "pytest.ini": "[pytest]\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "test", "pytest") }},
+	{"setup steps the README names", map[string]string{
+		"requirements.txt": "flask\n", ".flaskenv": "FLASK_APP=blog\n", "blog/__init__.py": "from flask import Flask\napp = Flask('blog')\n",
+		"README.md": "# Blog\n\n```\n$ pip install -r requirements.txt\n$ flask forge\n$ flask run\n```\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "setup", "flask forge") }},
 }
 
 func TestScanFixes(t *testing.T) {

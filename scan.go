@@ -25,6 +25,7 @@ func scanProject(root string) *Plan {
 			pl.Libraries = append(pl.Libraries, dir)
 		}
 	}
+	readmeSetup(root, pl)
 	rootStartsAll(root, pl)
 	uniqueNames(pl.Parts)
 	linkParts(pl)
@@ -910,6 +911,38 @@ func installIn(install, folder string) string {
 }
 
 var startsAll = regexp.MustCompile(`concurrently|npm-run-all|\brun-p\b|\bturbo\b|nx run-many|lerna run|--workspaces|\s-ws\b|pnpm (?:-r|--recursive)|yarn workspaces|--prefix|--filter`)
+
+// Setup words in a README's commands: migrations, seed data, test data.
+var setupWord = regexp.MustCompile(`(?i)\b(?:migrate|migrations?|seed|forge|testdata|initdb|init-db|load_initial_data|loaddata|data:import|db:setup|db upgrade|db init)\b`)
+
+// readmeSetup adds the setup commands a part's README shows, as commands in code blocks.
+// Some only the README knows, like flask forge.
+func readmeSetup(root string, pl *Plan) {
+	for _, p := range pl.Parts {
+		for _, name := range []string{"README.md", "readme.md", "README.rst", "README"} {
+			text := readIn(root, p.Folder, name)
+			if text == "" {
+				continue
+			}
+			inCode := false
+			for _, l := range strings.Split(text, "\n") {
+				t := strings.TrimSpace(l)
+				if strings.HasPrefix(t, "```") {
+					inCode = !inCode
+					continue
+				}
+				cmd := strings.TrimSpace(strings.TrimPrefix(t, "$"))
+				if !(inCode || strings.HasPrefix(t, "$ ")) || !setupWord.MatchString(cmd) || strings.ContainsAny(cmd, "#<>") ||
+					regexp.MustCompile(`(?i)docker|compose|kubectl|makemigrations`).MatchString(cmd) || contains(p.Setup, cmd) {
+					continue
+				}
+				p.Setup = append(p.Setup, cmd)
+				p.guess("setup", strings.TrimPrefix(p.Why["setup"]+"; ", "; ")+filepath.ToSlash(filepath.Join(p.Folder, name)))
+			}
+			break
+		}
+	}
+}
 
 // rootStartsAll: when the root's run script starts the other Node parts itself (concurrently,
 // turbo, workspaces), that script is the way to run the project, and the parts aren't listed twice.
