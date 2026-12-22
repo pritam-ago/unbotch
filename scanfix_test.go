@@ -65,6 +65,10 @@ var scanFixes = []struct {
 		"requirements.txt": "-r requirements/common.txt\n", "requirements/common.txt": "flask==3.0\npsycopg2==2.9\n",
 		"flasky.py": "from app import create_app\napp = create_app()\n", "app/__init__.py": "from flask import Flask\ndef create_app():\n    return Flask(__name__)\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "postgres") }},
+	{"FLASK_APP and packages", map[string]string{
+		"requirements.txt": "flask\n", ".flaskenv": "FLASK_APP=microblog.py\n", "microblog.py": "from app import app\n",
+		"app/__init__.py": "from flask import Flask\napp = Flask(__name__)\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "run", "flask run") }},
 }
 
 func TestScanFixes(t *testing.T) {

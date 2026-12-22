@@ -567,9 +567,17 @@ func scanPython(root, dir string) ([]*Part, bool) {
 				p.guess("port", f)
 			}
 		} else {
-			p.Run = "flask --app " + strings.ReplaceAll(strings.TrimSuffix(filepath.ToSlash(rel), ".py"), "/", ".") + " run"
+			mod := strings.TrimSuffix(strings.ReplaceAll(strings.TrimSuffix(filepath.ToSlash(rel), ".py"), "/", "."), ".__init__")
+			p.Run = "flask --app " + mod + " run"
 		}
 		p.guess("run", "Flask app in "+f)
+		for _, e := range []string{".flaskenv", ".env"} { // flask run reads FLASK_APP from these itself
+			if app := parseEnvFile(filepath.Join(root, dir, e))["FLASK_APP"]; app != "" {
+				p.Run = "flask run"
+				p.guess("run", e+" FLASK_APP="+app)
+				break
+			}
+		}
 	default:
 		for _, f := range []string{"main.py", "app.py", "run.py", "__main__.py"} {
 			if strings.Contains(readIn(root, dir, f), "__main__") {
