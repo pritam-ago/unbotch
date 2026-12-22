@@ -308,11 +308,14 @@ func planCommand(cmd string, args []string) int {
 
 // closestKey finds the key a typo meant. The keys are few and short, so two slips
 // (like "rnu" for run) still count.
-func closestKey(k string) string {
-	best, bd := "", 3
-	for _, key := range planKeys {
-		if d := distance(k, key); d < bd {
-			best, bd = key, d
+func closestKey(k string) string { return closestWithin(k, planKeys, 2) }
+
+// closestWithin finds the name in have closest to want, at most max edits away.
+func closestWithin(want string, have []string, max int) string {
+	best, bd := "", max+1
+	for _, h := range have {
+		if d := distance(want, h); d < bd && h != want {
+			best, bd = h, d
 		}
 	}
 	return best
