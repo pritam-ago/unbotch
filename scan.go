@@ -692,6 +692,12 @@ func scanPython(root, dir string) ([]*Part, bool) {
 		}
 	case strings.Contains(deps, "fastapi"):
 		f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`^(\w+)\s*=\s*FastAPI\(`))
+		if f == "" { // built by a function: app = get_application(), in a file that imports FastAPI
+			f, _, m = grepIn(root, dir, 3, py, regexp.MustCompile(`^(app|application)\s*=\s*\w+\(`))
+			if f != "" && !strings.Contains(readIn(root, ".", f), "FastAPI") {
+				f = ""
+			}
+		}
 		if f == "" {
 			return nil, true
 		}

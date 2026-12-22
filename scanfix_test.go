@@ -140,6 +140,10 @@ var scanFixes = []struct {
 	{"a module's major version isn't its name", map[string]string{
 		"go.mod": "module charm.land/glow/v3\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {}\n"},
 		func(pl *Plan) string { return wantField(pl, "glow", "run", "go run .") }},
+	{"a FastAPI app built by a function", map[string]string{
+		"pyproject.toml": "[tool.poetry]\nname = \"rw\"\n\n[tool.poetry.dependencies]\nfastapi = \"*\"\n",
+		"app/main.py":    "from fastapi import FastAPI\n\ndef get_application() -> FastAPI:\n    return FastAPI()\n\napp = get_application()\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "run", "uvicorn app.main:app --reload") }},
 }
 
 func TestScanFixes(t *testing.T) {
