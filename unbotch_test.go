@@ -45,7 +45,9 @@ var cases = []tcase{
 	{"py typo of stdlib", "python3", map[string]string{"app.py": "import jsn\n"}, "-y app.py", -1, []string{"did you mean json"}, []string{"pip install"}},
 	{"py env from .env", "python3", map[string]string{"app.py": "import os\nprint('db', os.environ['DATABASE_URL'])\n", ".env": "DATABASE_URL=\"pg://x\" # local\nOTHER=1\n"}, "-y app.py", 0, []string{"nothing loaded that file", "db pg://x", "Working"}, nil},
 	{"node env message", "node", map[string]string{"app.js": "if(!process.env.API_TOKEN) throw new Error('API_TOKEN is required');console.log('up')", ".env": "API_TOKEN=abc\n"}, "-y app.js", 0, []string{"up", "Working"}, []string{"abc"}},
-	{"node deps not installed", "npm", map[string]string{"package.json": `{"scripts":{"start":"node index.js"},"dependencies":{"ms":"2.1.3"}}`, "index.js": "console.log('ms', require('ms')('1m'))"}, "-y", 0, []string{"in package.json but isn't installed", "ms 60000", "Working"}, nil},
+	// A local package with a name nobody has, so no node_modules in a parent folder can provide it.
+	{"node deps not installed", "npm", map[string]string{"package.json": `{"scripts":{"start":"node index.js"},"dependencies":{"unbotch-test-dep":"file:./dep"}}`, "index.js": "console.log('dep', require('unbotch-test-dep')('1m'))",
+		"dep/package.json": `{"name":"unbotch-test-dep","version":"1.0.0","main":"index.js"}`, "dep/index.js": "module.exports = s => s === '1m' ? 60000 : 0\n"}, "-y", 0, []string{"unbotch-test-dep is in package.json but isn't installed", "dep 60000", "Working"}, nil},
 	{"go one file of a package", "go", map[string]string{"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() { hello() }\n", "h.go": "package main\n\nfunc hello() { println(\"hi there\") }\n"}, "-y main.go", 0, []string{"defined in h.go", "hi there", "Working"}, nil},
 	{"c needs -lm", "gcc", map[string]string{"m.c": "#include <stdio.h>\n#include <math.h>\nint main(int c,char**v){printf(\"%.1f\\n\",sqrt(c+15.0));}\n"}, "-y m.c", 0, []string{"-lm", "4.0", "Working"}, nil},
 	{"c other file not compiled", "gcc", map[string]string{"m.c": "int add(int,int);\nint main(){return add(1,-1);}\n", "add.c": "int add(int a, int b) {\n return a+b;\n}\n"}, "-y m.c", 0, []string{"isn't being compiled", "Working"}, nil},
@@ -72,7 +74,6 @@ var cases = []tcase{
 	{"cpp missing include", "g++", map[string]string{"a.cpp": "int main() {\n  std::vector<int> v;\n}\n"}, "a.cpp", 1, []string{"#include <vector>", "a.cpp:2"}, nil},
 	{"rust panic", "rustc", map[string]string{"a.rs": "fn main() {\n    let v: Vec<i32> = vec![];\n    println!(\"{}\", v[3]);\n}\n"}, "a.rs", 101, []string{"panic: index out of bounds", "a.rs:3"}, nil},
 	// Everything else.
-	{"service not running", "python3", map[string]string{"a.py": "import socket\ntry:\n    socket.create_connection(('localhost', 27017))\nexcept OSError as e:\n    raise SystemExit('connect to localhost:27017 failed: Connection refused')\n"}, "a.py", 1, []string{"MongoDB", "no server is running"}, nil},
 	{"unknown error is not guessed", "python3", map[string]string{"a.py": "import sys\nprint('flux capacitor', file=sys.stderr)\nsys.exit(3)\n"}, "a.py", 3, []string{"won't guess"}, nil},
 	{"command missing", "", nil, "nosuchtool --x", 127, []string{"isn't installed"}, nil},
 	{"file name typo", "", map[string]string{"server.py": ""}, "sever.py", 2, []string{"Did you mean server.py"}, nil},
@@ -302,6 +303,30 @@ func TestGoWindowsStackBug(t *testing.T) {
 		"fatal error: exception dispatched below goroutine stack bottom\n"}
 	d := diagnose(&Target{Lang: "go", Cmd: []string{"go", "run", "."}}, r)
 	if !strings.Contains(d.Cause, "nil pointer") || !strings.Contains(strings.Join(d.Advice, "\n"), "https://github.com/golang/go/issues/81238") {
+		t.Errorf("%+v", d)
+	}
+}
+
+// Uses a port this test has just found free, so a real server on this machine can't answer.
+func TestServiceNotRunning(t *testing.T) {
+	py := python()
+	if !has(py) {
+		t.Skip("python not installed")
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	l.Close()
+	dir := setup(t, map[string]string{"a.py": "import socket\ntry:\n    socket.create_connection(('127.0.0.1', " + p + "))\nexcept OSError as e:\n    raise SystemExit('connect to 127.0.0.1:" + p + " failed: Connection refused')\n"})
+	out, code, _ := runIn(t, dir, "a.py")
+	if code == 0 || !strings.Contains(out, "couldn't connect to 127.0.0.1:"+p) || !strings.Contains(out, "no server is running") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	// The name comes from the port number alone, whether or not something is running there.
+	d := diagnose(&Target{Lang: "python"}, &Result{exit: 1, out: "connect to localhost:27017 failed: Connection refused\n"})
+	if !strings.Contains(d.Cause, "localhost:27017 (MongoDB's usual port)") {
 		t.Errorf("%+v", d)
 	}
 }
