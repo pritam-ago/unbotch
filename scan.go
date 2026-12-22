@@ -350,7 +350,7 @@ func scanNode(root, dir string) ([]*Part, bool) {
 		p.Port = n
 		p.guess("port", why)
 	} else if f, l, m := grepIn(root, dir, 2, []string{".js", ".ts", ".mjs", ".cjs"},
-		regexp.MustCompile(`(?:\.listen\(\s*(?:process\.env\.PORT\s*(?:\|\||\?\?)\s*)?|\bPORT\s*(?:\|\||\?\?|=)\s*)(\d{4,5})\b`)); f != "" {
+		regexp.MustCompile(`(?:\.listen\(\s*(?:process\.env\.PORT\s*(?:\|\||\?\?)\s*)?|\bPORT\b[^\n;]*?(?:\|\||\?\?|=)\s*)['"]?(\d{4,5})\b`)); f != "" {
 		p.Port = atoi(m[1])
 		p.guess("port", fmt.Sprintf("%s:%d", f, l))
 	} else {

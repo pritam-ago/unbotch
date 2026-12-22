@@ -19,6 +19,10 @@ var scanFixes = []struct {
 		func(pl *Plan) string {
 			return wantField(pl, "shop", "install", "npm install && npm install --prefix frontend")
 		}},
+	{"port at the end of a chain", map[string]string{
+		"package.json": `{"name":"hs","scripts":{"start":"node app.js"},"dependencies":{"express":"4"}}`,
+		"app.js":       "app.set('port', process.env.PORT || process.env.OPENSHIFT_NODEJS_PORT || 8080);\n"},
+		func(pl *Plan) string { return wantField(pl, "hs", "port", "8080") }},
 }
 
 func TestScanFixes(t *testing.T) {
