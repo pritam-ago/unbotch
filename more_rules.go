@@ -251,3 +251,21 @@ func composeService(name string) (file, port string) {
 	}
 	return "", ""
 }
+
+// ---- Docker ----
+
+func dockerRules(t *Target, r *Result) *Diagnosis {
+	if regexp.MustCompile(`Cannot connect to the Docker daemon|pipe[/\\]docker\w*Engine|docker daemon is not running`).MatchString(r.out) {
+		if _, err := quiet(10*time.Second, nil, "docker", "info"); err == nil {
+			d := &Diagnosis{Cause: "Docker wasn't answering, but it is now: it was probably still starting"}
+			d.check("docker info works now")
+			d.Fixes = []Fix{{Desc: "run it again", Safe: true, Apply: func() error { return nil }}}
+			return d
+		}
+		d := &Diagnosis{Cause: "Docker isn't running"}
+		d.check("docker info doesn't get an answer either")
+		d.advise("start Docker Desktop (on Linux: sudo systemctl start docker), wait until it says it's running, then try again")
+		return d
+	}
+	return nil
+}

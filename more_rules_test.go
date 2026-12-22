@@ -47,6 +47,8 @@ var moreCases = []ruleCase{
 	{name: "node self-signed", lang: "node", out: "Error: self-signed certificate in certificate chain\n    at TLSSocket.onConnectSecure (node:_tls_wrap:1674:34) {\n  code: 'SELF_SIGNED_CERT_IN_CHAIN'\n}\n", want: "NODE_EXTRA_CA_CERTS", fix: ""},
 	{name: "python cert", lang: "python", out: "requests.exceptions.SSLError: HTTPSConnectionPool(host='api.example.com', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1006)')))\n", want: "REQUESTS_CA_BUNDLE", fix: ""},
 	{name: "go cert", lang: "go", out: "Get \"https://api.example.com\": tls: failed to verify certificate: x509: certificate signed by unknown authority\n", want: "don't turn certificate checks off", fix: ""},
+	{name: "docker not running linux", lang: "", out: "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?\n", want: "Docker", fix: "?"},
+	{name: "docker not running windows", lang: "", out: "error during connect: Get \"http://%2F%2F.%2Fpipe%2FdockerDesktopLinuxEngine/v1.47/containers/json\": open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.\n", want: "Docker", fix: "?"},
 }
 
 func TestMoreRules(t *testing.T) {
