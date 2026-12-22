@@ -163,7 +163,7 @@ func uniqueNames(parts []*Part) {
 
 // Services by the name plans use, with their usual port.
 var servicePort = map[string]string{"postgres": "5432", "mysql": "3306", "redis": "6379", "mongodb": "27017",
-	"rabbitmq": "5672", "kafka": "9092", "elasticsearch": "9200"}
+	"rabbitmq": "5672", "kafka": "9092", "elasticsearch": "9200", "nats": "4222"}
 
 // needFrom adds a service the part needs, with why.
 func (p *Part) needFrom(service, why string) {
@@ -281,7 +281,7 @@ func (p *nodePkg) has(dep string) bool {
 
 var nodeServices = map[string]string{"mongoose": "mongodb", "mongodb": "mongodb", "pg": "postgres", "pg-promise": "postgres",
 	"postgres": "postgres", "mysql": "mysql", "mysql2": "mysql", "redis": "redis", "ioredis": "redis", "amqplib": "rabbitmq",
-	"kafkajs": "kafka", "@elastic/elasticsearch": "elasticsearch"}
+	"kafkajs": "kafka", "@elastic/elasticsearch": "elasticsearch", "nats": "nats"}
 
 // Dev servers and their usual ports.
 var nodeDevPorts = []struct {
@@ -410,7 +410,7 @@ var goServices = map[string]string{"github.com/lib/pq": "postgres", "github.com/
 	"github.com/go-sql-driver/mysql": "mysql", "gorm.io/driver/mysql": "mysql", "go.mongodb.org/mongo-driver": "mongodb",
 	"github.com/redis/go-redis": "redis", "github.com/go-redis/redis": "redis", "github.com/gomodule/redigo": "redis",
 	"github.com/rabbitmq/amqp091-go": "rabbitmq", "github.com/streadway/amqp": "rabbitmq", "github.com/segmentio/kafka-go": "kafka",
-	"github.com/IBM/sarama": "kafka", "github.com/Shopify/sarama": "kafka"}
+	"github.com/IBM/sarama": "kafka", "github.com/Shopify/sarama": "kafka", "github.com/nats-io/nats.go": "nats"}
 
 var goListen = regexp.MustCompile(`(?:ListenAndServe(?:TLS)?|Listen|\.Run|\.Start|Addr\s*:)\(?\s*"[^"]*:(\d{2,5})"`)
 
@@ -508,7 +508,7 @@ func readReqs(path string, depth int) string {
 
 var pyServices = []struct{ pkg, svc string }{{"psycopg", "postgres"}, {"asyncpg", "postgres"}, {"mysqlclient", "mysql"},
 	{"pymysql", "mysql"}, {"mysql-connector", "mysql"}, {"pymongo", "mongodb"}, {"motor", "mongodb"}, {"mongoengine", "mongodb"},
-	{"redis", "redis"}, {"pika", "rabbitmq"}, {"kafka-python", "kafka"}, {"confluent-kafka", "kafka"}}
+	{"redis", "redis"}, {"pika", "rabbitmq"}, {"kafka-python", "kafka"}, {"confluent-kafka", "kafka"}, {"nats-py", "nats"}}
 
 func scanPython(root, dir string) ([]*Part, bool) {
 	deps := ""
