@@ -92,17 +92,32 @@ func checkRule(t *testing.T, c ruleCase) {
 	}
 }
 
-// Node finds packages in parent folders too, so a stray node_modules can hide a missing install.
+// Node finds packages in parent folders too, so a stray node_modules above the project can hide
+// a missing install. Global packages and npx's cache are outside too, but normal: no warning.
 func TestRuleOutsideNodeModules(t *testing.T) {
-	far := filepath.Join(t.TempDir(), "node_modules", "ms", "index.js")
-	out := "TypeError: ms is not a function\n    at Object.<anonymous> (" + far + ":3:1)\n"
-	d := diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{exit: 1, out: out})
-	if !strings.Contains(strings.Join(d.Checks, "\n"), "Node loaded ms from "+filepath.Dir(filepath.Dir(far))+", outside this project") {
-		t.Errorf("%+v", d)
+	parent := t.TempDir()
+	project := filepath.Join(parent, "shop")
+	os.MkdirAll(project, 0o755)
+	wd, _ := os.Getwd()
+	os.Chdir(project)
+	defer os.Chdir(wd)
+	stack := func(f string) string {
+		return "TypeError: ms is not a function\n    at Object.<anonymous> (" + f + ":3:1)\n"
 	}
-	near := strings.Replace(out, far, filepath.Join("node_modules", "ms", "index.js"), 1)
-	if d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: near}); strings.Contains(strings.Join(d.Checks, "\n"), "outside") {
-		t.Errorf("inside the project: %+v", d)
+	checks := func(out string) string {
+		d := diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{exit: 1, out: out})
+		return strings.Join(d.Checks, "\n")
+	}
+	above := filepath.Join(parent, "node_modules", "ms", "index.js")
+	if c := checks(stack(above)); !strings.Contains(c, "Node loaded ms from "+filepath.Join(parent, "node_modules")+", outside this project") {
+		t.Errorf("a parent's node_modules: %s", c)
+	}
+	global := filepath.Join(t.TempDir(), "npm", "node_modules", "nodemon", "bin", "nodemon.js")
+	if c := checks(stack(global)); strings.Contains(c, "outside") {
+		t.Errorf("a global package isn't a stray one: %s", c)
+	}
+	if c := checks(stack(filepath.Join("node_modules", "ms", "index.js"))); strings.Contains(c, "outside") {
+		t.Errorf("inside the project: %s", c)
 	}
 }
 
