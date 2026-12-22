@@ -90,6 +90,17 @@ func (t *Target) cleanup() {
 	}
 }
 
+// parentPipe is set when unbotch up started this unbotch: it closes when unbotch up ends.
+// The variable is cleared from the environment, so the program doesn't inherit it.
+var parentPipe = func() *os.File {
+	fd := os.Getenv("UNBOTCH_PARENT_FD")
+	os.Unsetenv("UNBOTCH_PARENT_FD")
+	if fd != "3" || runtime.GOOS == "windows" {
+		return nil
+	}
+	return os.NewFile(3, "unbotch up")
+}()
+
 // tail keeps the last part of the output; errors are nearly always at the end.
 // It is read while the program writes to it, so every access holds the lock.
 type tail struct {
@@ -208,6 +219,13 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 		return &Result{exit: 127, startErr: err, out: err.Error()}
 	}
 	var stopped atomic.Bool
+	if parentPipe != nil { // started by unbotch up: when it ends, so does this program
+		go func() {
+			io.Copy(io.Discard, parentPipe)
+			stopped.Store(true)
+			stopTree(c.Process.Pid)
+		}()
+	}
 	done := make(chan struct{})
 	watched := make(chan struct{})
 	var live *Diagnosis
@@ -222,7 +240,7 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 			case s := <-sig:
 				stopped.Store(true)
 				if s != os.Interrupt { // Ctrl+C already reaches the child from the terminal
-					c.Process.Kill()
+					stopTree(c.Process.Pid)
 				}
 			case <-done:
 				return

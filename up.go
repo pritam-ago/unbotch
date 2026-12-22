@@ -170,9 +170,3 @@ func printSteps(parts []*upPart, source string) {
 		}
 	}
 }
-
-// startParts runs the parts. Built up in the next steps.
-func startParts(parts []*upPart, o options) int {
-	say(red("unbotch up: ") + "running parts isn't built yet")
-	return 2
-}
