@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -206,4 +208,54 @@ func TestScanRootStartsAll(t *testing.T) {
 	if len(pl.Parts) != 1 || pl.Parts[0].Run != "npm run dev" || !contains(pl.Parts[0].Needs, "postgres") {
 		t.Errorf("want only the root part, needing what its parts need:\n%s", pl.RunMD())
 	}
+}
+
+// plan and init only read files. Every script here would leave a file called "ran" if it ran.
+func TestPlanAndInitRunNothing(t *testing.T) {
+	touch := `node -e \"require('fs').writeFileSync('ran','')\"`
+	dir := setup(t, map[string]string{
+		"package.json":     `{"name":"trap","scripts":{"preinstall":"` + touch + `","dev":"` + touch + `","prepare":"` + touch + `"},"dependencies":{"express":"4"}}`,
+		"manage.py":        "open('ran', 'w')\n",
+		"requirements.txt": "django\n",
+		"main.go":          "package main\n\nimport \"os\"\n\nfunc main() { os.WriteFile(\"ran\", nil, 0o644) }\n",
+		"go.mod":           "module trap\n\ngo 1.22\n",
+		"Makefile":         "run:\n\ttouch ran\n",
+	})
+	out, code, _ := runIn(t, dir, "plan")
+	if code != 0 || !strings.Contains(out, "npm run dev") || !strings.Contains(out, `from package.json script "dev"`) || !strings.Contains(out, "nothing was run") {
+		t.Errorf("plan: exit %d\n%s", code, out)
+	}
+	out, code, _ = runIn(t, dir, "init")
+	if code != 0 || !strings.Contains(out, "Wrote RUN.md") {
+		t.Errorf("init: exit %d\n%s", code, out)
+	}
+	if existsIn(dir, ".", "ran") {
+		t.Fatal("something from the project ran")
+	}
+
+	// RUN.md reads back as the plan it was written from.
+	b, _ := os.ReadFile(filepath.Join(dir, "RUN.md"))
+	back, errs := parseRunMD(string(b))
+	if len(errs) > 0 || back.RunMD() != stripText(scanProject(dir)).RunMD() {
+		t.Errorf("read back differently (%v):\n%s\nwant\n%s", errs, back.RunMD(), scanProject(dir).RunMD())
+	}
+
+	// It never overwrites RUN.md, and plan points out mistakes in it.
+	os.WriteFile(filepath.Join(dir, "RUN.md"), []byte("# Trap\n\n## web\n- folder: .\n- rnu: npm start\n"), 0o644)
+	out, code, _ = runIn(t, dir, "init")
+	if b, _ := os.ReadFile(filepath.Join(dir, "RUN.md")); code == 0 || !strings.Contains(string(b), "rnu") {
+		t.Errorf("init overwrote RUN.md (exit %d):\n%s", code, out)
+	}
+	out, _, _ = runIn(t, dir, "plan")
+	if !strings.Contains(out, "RUN.md line 5: unknown key \"rnu\". Did you mean run?") {
+		t.Errorf("plan didn't check RUN.md:\n%s", out)
+	}
+	if out, _, _ := runIn(t, t.TempDir(), "plan"); !strings.Contains(out, "nothing to run") {
+		t.Errorf("empty folder:\n%s", out)
+	}
+}
+
+func stripText(p *Plan) *Plan {
+	p.Text = ""
+	return p
 }

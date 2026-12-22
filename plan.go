@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -190,7 +192,7 @@ func (p *Part) set(k, v string) string {
 		p.After = append(p.After, list()...)
 	default:
 		msg := fmt.Sprintf("unknown key %q", k)
-		if c := closest(k, planKeys); c != "" {
+		if c := closestKey(k); c != "" {
 			msg += ". Did you mean " + c + "?"
 		} else {
 			msg += ". Keys are: " + strings.Join(planKeys, ", ")
@@ -198,4 +200,94 @@ func (p *Part) set(k, v string) string {
 		return msg
 	}
 	return ""
+}
+
+// Explain prints the plan with where each guess came from.
+func (pl *Plan) Explain() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Plan for %s (worked out by reading files; nothing was run)\n", pl.Name)
+	if pl.Text != "" {
+		fmt.Fprintf(&b, "%s\n", pl.Text)
+	}
+	for _, p := range pl.Parts {
+		fmt.Fprintf(&b, "\n%s\n", bold(p.Name))
+		for _, f := range p.fields() {
+			line := fmt.Sprintf("  %-8s %s", f[0], f[1])
+			if why := p.Why[f[0]]; why != "" {
+				line = fmt.Sprintf("%-40s %s", line, dim("from "+why))
+			}
+			b.WriteString(line + "\n")
+		}
+	}
+	if len(pl.Libraries) > 0 && len(pl.Parts) > 0 {
+		fmt.Fprintf(&b, "\nLibraries, nothing to run: %s\n", strings.Join(pl.Libraries, ", "))
+	}
+	if len(pl.Rules) > 0 {
+		b.WriteString("\nWhen it fails:\n")
+		for _, r := range pl.Rules {
+			fmt.Fprintf(&b, "  %q -> say: %s\n", r.Match, r.Say)
+		}
+	}
+	return b.String()
+}
+
+// planCommand: unbotch plan [folder] prints the plan, and checks RUN.md if there is one.
+// unbotch init [folder] writes the plan as RUN.md, but never over an existing one.
+func planCommand(cmd string, args []string) int {
+	dir := "."
+	if len(args) > 0 {
+		dir = args[0]
+	}
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		say(red("unbotch: ") + "no folder called " + dir)
+		return 2
+	}
+	abs, _ := filepath.Abs(dir)
+	pl := scanProject(abs)
+	runmd := filepath.Join(dir, "RUN.md")
+	if cmd == "plan" {
+		fmt.Print(pl.Explain())
+		if b, err := os.ReadFile(runmd); err == nil {
+			_, errs := parseRunMD(string(b))
+			if len(errs) == 0 {
+				say(dim("\nRUN.md is here and reads fine."))
+				return 0
+			}
+			say(yellow("\nRUN.md has mistakes:"))
+			for _, e := range errs {
+				say("  RUN.md " + e.Error())
+			}
+			return 1
+		}
+		say(dim("\nunbotch init writes this as RUN.md."))
+		return 0
+	}
+	if _, err := os.Stat(runmd); err == nil {
+		say(red("unbotch: ") + "RUN.md is already here, and I never overwrite it. unbotch plan shows what I'd write")
+		return 1
+	}
+	text := "How to run this project. unbotch init wrote it by reading the project's files; nothing was run.\n" +
+		"Check the guesses (unbotch plan says where each came from), then edit freely: text like this is for people."
+	if pl.Text != "" {
+		text += "\n" + pl.Text
+	}
+	pl.Text = text
+	if err := os.WriteFile(runmd, []byte(pl.RunMD()), 0o644); err != nil {
+		say(red("unbotch: ") + err.Error())
+		return 2
+	}
+	say(green("Wrote RUN.md") + fmt.Sprintf(" with %d parts. unbotch plan shows where each guess came from.", len(pl.Parts)))
+	return 0
+}
+
+// closestKey finds the key a typo meant. The keys are few and short, so two slips
+// (like "rnu" for run) still count.
+func closestKey(k string) string {
+	best, bd := "", 3
+	for _, key := range planKeys {
+		if d := distance(k, key); d < bd {
+			best, bd = key, d
+		}
+	}
+	return best
 }

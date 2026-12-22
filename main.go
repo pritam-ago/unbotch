@@ -21,6 +21,8 @@ const usage = `unbotch - run it, find out why it failed, fix the setup, run it a
   unbotch npm run dev         run any command
   unbotch PORT=3000 go run .  bash-style variables work on Windows too
   unbotch port 8080           explain what is blocking a port
+  unbotch plan [folder]       show how to run this project, worked out from its files
+  unbotch init [folder]       write that as RUN.md (never over an existing one)
   unbotch report app.py       run it once, fix nothing, and write unbotch-report.md
                               to share (secrets removed, never sent anywhere)
 
@@ -73,6 +75,9 @@ func main() {
 			return
 		}
 		os.Exit(1)
+	}
+	if len(args) > 0 && (args[0] == "plan" || args[0] == "init") {
+		os.Exit(planCommand(args[0], args[1:]))
 	}
 	if len(args) > 0 && args[0] == "report" {
 		t, err := resolve(args[1:])
