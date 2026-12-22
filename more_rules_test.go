@@ -44,6 +44,9 @@ var moreCases = []ruleCase{
 	{name: "go dns", lang: "go", out: "dial tcp: lookup api.nosuchplace.invalid: no such host\n", want: "api.nosuchplace.invalid doesn't resolve", fix: ""},
 	{name: "postgres dns", lang: "python", out: "psycopg2.OperationalError: could not translate host name \"dbhost.nosuchplace.invalid\" to address: Name or service not known\n", want: "dbhost.nosuchplace.invalid doesn't resolve", fix: ""},
 	{name: "docker-only host", lang: "node", out: "Error: getaddrinfo ENOTFOUND db\n    at GetAddrInfoReqWrap.onlookup [as oncomplete] (node:dns:107:26)\n", want: "db is a service in docker-compose.yml", fix: "", files: map[string]string{"docker-compose.yml": "services:\n  db:\n    image: postgres:16\n    ports:\n      - \"5432:5432\"\n  web:\n    build: .\nvolumes:\n  data:\n"}},
+	{name: "node self-signed", lang: "node", out: "Error: self-signed certificate in certificate chain\n    at TLSSocket.onConnectSecure (node:_tls_wrap:1674:34) {\n  code: 'SELF_SIGNED_CERT_IN_CHAIN'\n}\n", want: "NODE_EXTRA_CA_CERTS", fix: ""},
+	{name: "python cert", lang: "python", out: "requests.exceptions.SSLError: HTTPSConnectionPool(host='api.example.com', port=443): Max retries exceeded with url: / (Caused by SSLError(SSLCertVerificationError(1, '[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1006)')))\n", want: "REQUESTS_CA_BUNDLE", fix: ""},
+	{name: "go cert", lang: "go", out: "Get \"https://api.example.com\": tls: failed to verify certificate: x509: certificate signed by unknown authority\n", want: "don't turn certificate checks off", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {

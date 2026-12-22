@@ -215,6 +215,13 @@ func netRules(t *Target, r *Result) *Diagnosis {
 		d.advise("check the spelling, and that you're online (and on the VPN, if it's a company address)")
 		return d
 	}
+	if regexp.MustCompile(`SELF_SIGNED_CERT_IN_CHAIN|self[- ]signed certificate|unable to get local issuer certificate|UNABLE_TO_VERIFY_LEAF_SIGNATURE|CERTIFICATE_VERIFY_FAILED|certificate signed by unknown authority|PKIX path building failed`).MatchString(r.out) {
+		d := &Diagnosis{Cause: "the server's HTTPS certificate isn't signed by an authority this program trusts"}
+		d.check("a company proxy or antivirus that inspects HTTPS, or a server with its own certificate, does this")
+		d.advise("get that root certificate and point the program at it: NODE_EXTRA_CA_CERTS (Node), REQUESTS_CA_BUNDLE or SSL_CERT_FILE (Python), SSL_CERT_FILE (Go on Linux), the JDK truststore (Java)")
+		d.advise("don't turn certificate checks off: that lets anyone in between read and change the traffic")
+		return d
+	}
 	return nil
 }
 
