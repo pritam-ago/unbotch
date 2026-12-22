@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -158,5 +159,19 @@ func TestAskInstall(t *testing.T) {
 				t.Errorf("installed: %v, want %v", err == nil, c.installed)
 			}
 		})
+	}
+}
+
+// A child unbotch run by unbotch up asks through it: a marked line on stderr, the answer on stdin.
+func TestParentAsker(t *testing.T) {
+	var sent strings.Builder
+	a := &parentAsker{r: bufio.NewReader(strings.NewReader("y\nn\n-\n")), w: &sent}
+	for i, want := range []answer{yes, no, noOne, noOne} {
+		if got := a.confirm("Apply it?"); got != want {
+			t.Errorf("answer %d: got %v, want %v", i+1, got, want)
+		}
+	}
+	if !strings.HasPrefix(sent.String(), askMark+"Apply it?\n") {
+		t.Errorf("sent %q", sent.String())
 	}
 }

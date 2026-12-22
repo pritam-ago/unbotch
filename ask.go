@@ -22,7 +22,44 @@ type asker interface {
 	confirm(question string) answer
 }
 
-var questions asker = &terminal{in: os.Stdin, tty: isTTY(os.Stdin)}
+// askParent: run by unbotch up, which asks for us, one part at a time. Read once and cleared,
+// so the program doesn't inherit it.
+var askParent = func() bool {
+	v := os.Getenv("UNBOTCH_ASK")
+	os.Unsetenv("UNBOTCH_ASK")
+	return v == "parent"
+}()
+
+var questions asker = func() asker {
+	if askParent {
+		return &parentAsker{r: bufio.NewReader(os.Stdin), w: os.Stderr}
+	}
+	return &terminal{in: os.Stdin, tty: isTTY(os.Stdin)}
+}()
+
+// askMark starts a line that carries a question to unbotch up.
+const askMark = "\x1fASK "
+
+// parentAsker sends questions to unbotch up, which asks the user and writes back y, n, or - for
+// nobody there.
+type parentAsker struct {
+	r *bufio.Reader
+	w io.Writer
+}
+
+func (a *parentAsker) confirm(q string) answer {
+	fmt.Fprintf(a.w, "%s%s\n", askMark, q)
+	s, err := a.r.ReadString('\n')
+	switch {
+	case err != nil:
+		return noOne
+	case strings.TrimSpace(s) == "y":
+		return yes
+	case strings.TrimSpace(s) == "n":
+		return no
+	}
+	return noOne
+}
 
 // terminal reads answers typed at a terminal. One reader for every question, so a line
 // typed ahead isn't lost between them.
