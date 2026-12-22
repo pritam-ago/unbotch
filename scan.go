@@ -311,6 +311,10 @@ func scanNode(root, dir string) ([]*Part, bool) {
 	}
 	p.Install = tool + " install"
 	p.guess("install", lock)
+	if pkg.Scripts["setup"] != "" { // a project's own first-time step, like creating its database
+		p.Install += " && " + run("setup")
+		p.guess("install", lock+`, then package.json script "setup"`)
+	}
 	if pkg.Scripts["build"] != "" {
 		p.Build = run("build")
 		p.guess("build", `package.json script "build"`)

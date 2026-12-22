@@ -27,6 +27,9 @@ var scanFixes = []struct {
 		"package.json":             `{"name":"rw","scripts":{"start":"node dist/main.js"},"dependencies":{"@prisma/client":"4"},"prisma":{"schema":"src/prisma/schema.prisma"}}`,
 		"src/prisma/schema.prisma": "datasource db {\n  provider = \"postgresql\"\n  url = env(\"DATABASE_URL\")\n}\n"},
 		func(pl *Plan) string { return wantField(pl, "rw", "needs", "postgres") }},
+	{"setup script before the first run", map[string]string{
+		"package.json": `{"name":"remix","scripts":{"setup":"prisma generate && prisma migrate deploy","dev":"remix vite:dev"},"dependencies":{"@remix-run/node":"2"}}`},
+		func(pl *Plan) string { return wantField(pl, "remix", "install", "npm install && npm run setup") }},
 }
 
 func TestScanFixes(t *testing.T) {
