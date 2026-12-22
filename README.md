@@ -36,6 +36,7 @@ issue with the error it missed.
     unbotch port 8080           what is blocking this port?
     unbotch plan [folder]       how to run this project, worked out from its files
     unbotch init [folder]       write that as RUN.md
+    unbotch up [part]           start the project's Node and Go parts, in order
     unbotch report app.py       run it once and write unbotch-report.md to share
 
     -y   apply safe fixes without asking
@@ -48,6 +49,9 @@ issue with the error it missed.
 - the wrong Python, missing linker flags, C or Go files left out of the build
 - a few setup steps with one clear fix: `npm rebuild` after a Node upgrade,
   `prisma generate`, JAVA_HOME for one run, Node's `--openssl-legacy-provider`
+
+When a fix is offered and you say no, the next one is offered; it stops when
+you've refused them all.
 
 ## What it asks about first, even with -y
 - Stopping the program that holds a port, with everything it started. It checks
@@ -81,11 +85,38 @@ When it can only explain, it says so.
 
 ## plan and init
 `unbotch plan` reads a project (up to 3 folders deep) and works out each part
-that can run: install, build, test, run, port, what it needs (databases, from
-packages and .env) and what it waits for. It says where each guess came from.
-`unbotch init` writes that as RUN.md, and never overwrites one. Neither runs
-anything from the project. See [docs/scan-scores.md](docs/scan-scores.md) for how
-it did on 20 public projects.
+that can run: install, one-time setup steps (migrations, seed data), build, test,
+run, its ports, what it needs (databases, from packages and .env) and what it
+waits for. It says where each guess came from. `unbotch init` writes that as
+RUN.md, and never overwrites one. Neither runs anything from the project.
+
+How good are the guesses? On 30 public projects it had never seen, a plan was
+fully right for 13 (7 of 20, then 6 of 10 after fixes). Check what it writes.
+[docs/scan-scores.md](docs/scan-scores.md) has every project and what went wrong.
+
+## up
+`unbotch up` starts a project's Node and Go parts from RUN.md (or from a scan when
+there's none). For each part, one short line per step: check, install, setup,
+build, test, run, ready.
+
+- **Trust first.** The first time, and whenever RUN.md changes, it shows every
+  command and asks. The answer is kept in your config folder, never in the
+  project. -y doesn't skip this.
+- **Checks.** Tools on PATH, ports free (and who holds them), two parts on one
+  port, a missing .env when there's a .env.example (offered, never overwritten),
+  databases answering (it says how to start one; it doesn't start it).
+- **Steps.** Install only when the lock file changed since the last install.
+  Setup steps are asked about once each. A build error stops that part; a test
+  failure only warns.
+- **Running.** Each part runs as its own unbotch, so crashes are diagnosed as
+  usual; output is labelled `server | `, and questions name their part. A part
+  with `after` waits until the other part's port answers (up to 60 seconds). If
+  one part fails, the others keep running.
+- **Stopping.** Ctrl+C stops every part and everything they started. If unbotch
+  itself is killed, its programs stop too (a job object on Windows; elsewhere a
+  pipe each child watches, plus Linux's parent-death signal).
+
+`unbotch up api` starts one part; `unbotch up -n` prints the steps and runs nothing.
 
 ## report
 `unbotch report` runs the program once, fixes nothing, and writes
@@ -113,6 +144,11 @@ name in paths). Read it before you share it. unbotch never sends it anywhere.
 To include unbotch itself in a race-detector run (it needs a C compiler):
 
     UNBOTCH_TEST_RACE=1 go test -race ./...
+
+The Express + Vite test project installs packages from npm, so it runs only when
+asked, and so does starting and stopping each test project 20 times:
+
+    UNBOTCH_TEST_NODE=1 UNBOTCH_SOAK=20 go test -run TestProve ./...
 
 New to the code? [docs/how-it-works.md](docs/how-it-works.md) walks through it.
 
