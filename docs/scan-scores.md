@@ -108,6 +108,43 @@ step counts as not right), unbotch up won't be started.
 9. khoubyari/spring-boot-rest-example (Java)
 10. spring-petclinic/spring-petclinic-rest (Java)
 
+### Set B result: 6 of 10 fully right (unseen, scanned once, no fixes after)
+
+Scanned once with the code at commit c56d795. **6 fully right, 4 partly right, 0 wrong.** The
+gate for unbotch up (5 of 10) is passed.
+
+**One judgement decides the gate, so it's stated here.** Creating a `.env` file is counted as
+configuration, not as a setup step: Task 7 defined setup as one-time steps like migrations and
+seed data, unbotch up checks `.env` on its own, and set A was judged the same way. If a
+README's "create a .env file" counted as a setup step, the chatbot and the 3D portfolio would
+fail, and set B would score **4 of 10, under the gate**.
+
+| # | Project (commit) | Verdict | What's wrong |
+|---|------------------|---------|--------------|
+| 1 | vercel/chatbot (a8989b5) | right | pnpm install, db:migrate as setup, dev on 3000, PostgreSQL and Redis as .env.example lists (the port came from playwright.config.ts, which happens to agree) |
+| 2 | 3D developer portfolio (9985e4b) | right | its README also has you create a .env (see above) |
+| 3 | Next-js-Boilerplate (bdb82ed) | partly | port 3008 from playwright.config.ts (README: 3000); "needs" PostgreSQL though its dev script starts a file-based database itself |
+| 4 | go-chi/chi (7a71d40) | right | a library; its _examples left out |
+| 5 | benbjohnson/wtf (05bc90c) | partly | wtfd, the server, has no port; wtf (a client) and wtf-storybook (a dev tool) are listed as parts |
+| 6 | gofiber/boilerplate (c1d7e56) | right | port 3000 from a flag default |
+| 7 | flask-celery-example (76f785e) | partly | the Celery worker, a second process in the README, is missing |
+| 8 | cookiecutter (c88fbe9) | partly | a command-line tool and library: `python __main__.py` works, but it's used as `cookiecutter <template>` |
+| 9 | spring-boot-rest-example (c10defe) | right | port 8090, in-memory H2 |
+| 10 | spring-petclinic-rest (476026a) | right | port 9966, in-memory H2 |
+
+Still wrong most often: ports taken from test configs (playwright), helper programs (clients,
+dev tools, workers) told apart from the main one, and background workers that need their
+own process.
+
+### All three scores
+
+| Set | Seen or unseen | Fully right |
+|-----|----------------|-------------|
+| First 20 (below), after the fixes made for them | seen | 13 of 20 |
+| Set A, before any fix for it | **unseen** | **7 of 20** |
+| Set A, after its 17 fixes (re-judged quickly) | seen | about 12 of 20 |
+| Set B, scanned once, no fixes after | **unseen** | **6 of 10** (4 of 10 if creating .env counted as setup) |
+
 ## Seen set: the projects the first fixes were made for
 
 20 public projects, cloned with `git clone --depth 1` into a temporary folder outside this
