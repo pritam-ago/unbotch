@@ -621,7 +621,11 @@ func scanPython(root, dir string) ([]*Part, bool) {
 			return nil, existsIn(root, dir, "pyproject.toml") || existsIn(root, dir, "setup.py")
 		}
 	}
+	sqlite, _, _ := grepIn(root, dir, 2, py, regexp.MustCompile(`["']sqlite:///`))
 	for _, s := range pyServices {
+		if sqlite != "" && (s.svc == "postgres" || s.svc == "mysql") {
+			continue // it falls back to SQLite; the server's driver is for deployment
+		}
 		if strings.Contains(deps, s.pkg) {
 			p.needFrom(s.svc, "package "+s.pkg)
 		}

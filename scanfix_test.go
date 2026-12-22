@@ -102,6 +102,10 @@ var scanFixes = []struct {
 	{"nats is a service", map[string]string{
 		"go.mod": "module x\n\ngo 1.22\n\nrequire github.com/nats-io/nats.go v1.56.0\n", "main.go": "package main\n\nfunc main() {}\n"},
 		func(pl *Plan) string { return wantField(pl, "x", "needs", "nats") }},
+	{"SQLite by default", map[string]string{
+		"requirements.txt": "flask\npsycopg2\n", "app.py": "from flask import Flask\napp = Flask(__name__)\n",
+		"config.py": "import os\nSQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or 'sqlite:///app.db'\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
 }
 
 func TestScanFixes(t *testing.T) {
