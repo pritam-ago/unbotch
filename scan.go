@@ -403,6 +403,10 @@ var goServices = map[string]string{"github.com/lib/pq": "postgres", "github.com/
 
 var goListen = regexp.MustCompile(`(?:ListenAndServe(?:TLS)?|Listen|\.Run|\.Start|Addr\s*:)\(?\s*"[^"]*:(\d{2,5})"`)
 
+// goPortLit: an address or port kept in a variable or a config default, like
+// defaultAddress = ":9090", port = "8080" or `conf:"default:0.0.0.0:3000"`.
+var goPortLit = regexp.MustCompile(`(?i)(?:addr|address|host|port|listen)\w*\W[^\n]*?"(?:default:)?[\w.\[\]]*:?(\d{4,5})"`)
+
 // scanGo makes a part of every main package in the module in dir. go run names it after its folder.
 func scanGo(root, dir string) ([]*Part, bool) {
 	mod := readIn(root, dir, "go.mod")
@@ -452,6 +456,9 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		envNeeds(root, dir, p)
 		mainDir := filepath.ToSlash(filepath.Join(dir, m))
 		if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goListen); f != "" {
+			p.Port = atoi(sub[1])
+			p.guess("port", fmt.Sprintf("%s:%d", f, l))
+		} else if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goPortLit); f != "" {
 			p.Port = atoi(sub[1])
 			p.guess("port", fmt.Sprintf("%s:%d", f, l))
 		} else if f, l, _ := grepIn(root, mainDir, 1, []string{".go"}, regexp.MustCompile(`\.Run\(\s*\)`)); f != "" && strings.Contains(mod+readIn(root, mainDir, filepath.Base(f)), "gin-gonic/gin") {

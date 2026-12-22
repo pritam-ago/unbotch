@@ -41,6 +41,9 @@ var scanFixes = []struct {
 		"go.mod":  "module x\n\ngo 1.22\n\nrequire (\n\tgithub.com/jackc/pgx/v5 v5.5.0\n\tgithub.com/go-sql-driver/mysql v1.7.1 // indirect\n)\n",
 		"main.go": "package main\n\nfunc main() {}\n"},
 		func(pl *Plan) string { return wantField(pl, "x", "needs", "postgres") }},
+	{"go port in a variable", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nconst defaultAddress = \":9090\"\n\nfunc main() {}\n"},
+		func(pl *Plan) string { return wantField(pl, "x", "port", "9090") }},
 }
 
 func TestScanFixes(t *testing.T) {
