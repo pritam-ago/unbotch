@@ -243,6 +243,12 @@ func linkParts(pl *Plan) {
 			backends = append(backends, p)
 		}
 	}
+	for _, p := range pl.Parts { // a backend that only reads its port from the environment: where its frontend sends calls
+		if p.role == "frontend" && p.talksTo > 0 && len(backends) == 1 && backends[0].Port == 0 {
+			backends[0].Port = p.talksTo
+			backends[0].guess("port", p.talksFrom+" sends API calls there")
+		}
+	}
 	for _, p := range pl.Parts {
 		if p.role != "frontend" || len(backends) == 0 {
 			continue

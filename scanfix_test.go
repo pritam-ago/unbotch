@@ -112,6 +112,11 @@ var scanFixes = []struct {
 	{"several lockfiles: npm's own wins", map[string]string{
 		"package.json": `{"name":"two","scripts":{"dev":"node s.js"}}`, "package-lock.json": "{}", "pnpm-lock.yaml": ""},
 		func(pl *Plan) string { return wantField(pl, "two", "install", "npm install") }},
+	{"a backend's port from its frontend's proxy", map[string]string{
+		"package.json":          `{"name":"chat","scripts":{"start":"node server.js"},"dependencies":{"express":"4"}}`,
+		"server.js":             "app.listen(process.env.PORT)\n",
+		"frontend/package.json": `{"scripts":{"start":"react-scripts start"},"proxy":"http://127.0.0.1:5000","dependencies":{"react":"18","react-scripts":"5"}}`},
+		func(pl *Plan) string { return wantField(pl, "chat", "port", "5000") }},
 }
 
 func TestScanFixes(t *testing.T) {
