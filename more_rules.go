@@ -105,6 +105,11 @@ func outsideModule(out string) (pkg, dir string) {
 // ---- databases, for every language ----
 
 func dbRules(t *Target, r *Result) *Diagnosis {
+	if strings.Contains(r.out, "MongoDB Atlas cluster") && strings.Contains(r.out, "IP") {
+		d := &Diagnosis{Cause: "MongoDB Atlas refused this computer: its IP address isn't on the cluster's access list"}
+		d.advise("in Atlas: Network Access, Add IP Address, Add Current IP Address. A home IP can change, so this comes back")
+		return d
+	}
 	if m := find(`password authentication failed for user "([^"]+)"|Access denied for user '([^']+)'@|bad auth|Authentication failed\.|SQLSTATE\[28000\]`, r.out); m != nil {
 		d := &Diagnosis{Cause: "the database is running, but it refused the user name or password"}
 		if u := m[1] + m[2]; u != "" {

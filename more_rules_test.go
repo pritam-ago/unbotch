@@ -37,6 +37,7 @@ var moreCases = []ruleCase{
 	{name: "sqlite no table django", lang: "python", out: "django.db.utils.OperationalError: no such table: blog_post\n", want: "no table blog_post", fix: "manage.py migrate", files: map[string]string{"manage.py": ""}},
 	{name: "prisma no table", lang: "node", out: "PrismaClientKnownRequestError: \nInvalid `prisma.user.findMany()` invocation:\n\nThe table `public.User` does not exist in the current database.\n", want: "no table public.User", fix: "prisma migrate deploy", files: map[string]string{"prisma/schema.prisma": ""}},
 	{name: "mysql no table", lang: "java", out: "java.sql.SQLSyntaxErrorException: Table 'shop.orders' doesn't exist\n", want: "no table shop.orders", fix: ""},
+	{name: "atlas ip", lang: "node", out: "MongooseServerSelectionError: Could not connect to any servers in your MongoDB Atlas cluster. One common reason is that you're trying to access the database from an IP that isn't whitelisted. Make sure your current IP address is on your Atlas cluster's IP whitelist: https://www.mongodb.com/docs/atlas/security-whitelist/\n", want: "isn't on the cluster's access list", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {
