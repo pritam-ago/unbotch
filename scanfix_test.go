@@ -37,6 +37,10 @@ var scanFixes = []struct {
 		"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {}\n",
 		"main_test.go": "package main\n\nimport \"net/http\"\n\nfunc TestX() { http.ListenAndServe(\":4444\", nil) }\n"},
 		func(pl *Plan) string { return wantField(pl, "x", "port", "") }},
+	{"indirect requirements aren't needs", map[string]string{
+		"go.mod":  "module x\n\ngo 1.22\n\nrequire (\n\tgithub.com/jackc/pgx/v5 v5.5.0\n\tgithub.com/go-sql-driver/mysql v1.7.1 // indirect\n)\n",
+		"main.go": "package main\n\nfunc main() {}\n"},
+		func(pl *Plan) string { return wantField(pl, "x", "needs", "postgres") }},
 }
 
 func TestScanFixes(t *testing.T) {

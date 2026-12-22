@@ -443,8 +443,9 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		p.guess("build", "go.mod")
 		p.guess("test", "go.mod")
 		p.guess("run", "package main in "+filepath.ToSlash(filepath.Join(dir, m)))
+		direct := regexp.MustCompile(`(?m)^.*// indirect.*$`).ReplaceAllString(mod, "") // what a dependency needs, not this program
 		for path, svc := range goServices {
-			if strings.Contains(mod, path) {
+			if strings.Contains(direct, path) {
 				p.needFrom(svc, "go.mod requires "+path)
 			}
 		}
