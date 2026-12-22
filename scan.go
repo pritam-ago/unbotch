@@ -67,7 +67,7 @@ var scanSkip = map[string]bool{"node_modules": true, "vendor": true, "venv": tru
 func scanDir(root, dir string) ([]*Part, bool) {
 	var parts []*Part
 	lib := false
-	for _, f := range []func(string, string) ([]*Part, bool){scanNode, scanGo} {
+	for _, f := range []func(string, string) ([]*Part, bool){scanNode, scanGo, scanPython} {
 		ps, l := f(root, dir)
 		parts, lib = append(parts, ps...), lib || l
 	}
@@ -453,4 +453,114 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		parts = append(parts, p)
 	}
 	return parts, false
+}
+
+// ---- Python ----
+
+var pyServices = []struct{ pkg, svc string }{{"psycopg", "postgres"}, {"asyncpg", "postgres"}, {"mysqlclient", "mysql"},
+	{"pymysql", "mysql"}, {"mysql-connector", "mysql"}, {"pymongo", "mongodb"}, {"motor", "mongodb"}, {"mongoengine", "mongodb"},
+	{"redis", "redis"}, {"pika", "rabbitmq"}, {"kafka-python", "kafka"}, {"confluent-kafka", "kafka"}}
+
+func scanPython(root, dir string) ([]*Part, bool) {
+	deps := ""
+	for _, f := range []string{"requirements.txt", "pyproject.toml", "Pipfile", "setup.py", "setup.cfg"} {
+		deps += strings.ToLower(readIn(root, dir, f))
+	}
+	django := existsIn(root, dir, "manage.py")
+	if deps == "" && !django {
+		return nil, false
+	}
+	p := &Part{Name: partName(dir, filepath.Base(root)), Folder: dir}
+	for _, i := range []struct{ file, cmd string }{{"uv.lock", "uv sync"}, {"poetry.lock", "poetry install"}, {"pyproject.toml", ""},
+		{"Pipfile", "pipenv install"}, {"requirements.txt", "pip install -r requirements.txt"}} {
+		if !existsIn(root, dir, i.file) {
+			continue
+		}
+		cmd := i.cmd
+		if i.file == "pyproject.toml" {
+			if !strings.Contains(readIn(root, dir, i.file), "[tool.poetry]") {
+				continue // plain pyproject: requirements.txt, if there is one, says more
+			}
+			cmd = "poetry install"
+		}
+		p.Install = cmd
+		p.guess("install", i.file)
+		break
+	}
+	if p.Install == "" && existsIn(root, dir, "pyproject.toml") {
+		p.Install = "pip install -e ."
+		p.guess("install", "pyproject.toml")
+	}
+	if strings.Contains(deps, "pytest") || existsIn(root, dir, "pytest.ini") || existsIn(root, dir, "conftest.py") {
+		p.Test = "pytest"
+		p.guess("test", "pytest is a dependency or configured")
+	} else if existsIn(root, dir, "tests") {
+		p.Test = "pytest"
+		p.guess("test", "a tests folder")
+	}
+	py := []string{".py"}
+	switch {
+	case django:
+		p.Run, p.Port, p.role = "python manage.py runserver", 8000, "backend"
+		p.guess("run", "manage.py: a Django project")
+		p.guess("port", "Django's default")
+		if !strings.Contains(deps, "pytest-django") {
+			p.Test = "python manage.py test"
+			p.guess("test", "Django's test runner")
+		}
+		if f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`ENGINE['"]?\s*[:=]\s*['"]django\.db\.backends\.(postgresql|mysql)`)); f != "" {
+			p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql"}[m[1]], f)
+		}
+	case strings.Contains(deps, "fastapi"):
+		f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`^(\w+)\s*=\s*FastAPI\(`))
+		if f == "" {
+			return nil, true
+		}
+		rel, _ := filepath.Rel(dir, f)
+		mod := strings.ReplaceAll(strings.TrimSuffix(filepath.ToSlash(rel), ".py"), "/", ".")
+		p.Run, p.Port, p.role = "uvicorn "+mod+":"+m[1]+" --reload", 8000, "backend"
+		p.guess("run", "FastAPI app in "+f)
+		p.guess("port", "uvicorn's default")
+	case strings.Contains(deps, "flask"):
+		f, _, _ := grepIn(root, dir, 3, py, regexp.MustCompile(`Flask\(__name__`))
+		if f == "" {
+			return nil, true
+		}
+		rel, _ := filepath.Rel(dir, f)
+		src := readIn(root, ".", f)
+		p.role, p.Port = "backend", 5000
+		p.guess("port", "Flask's default")
+		if strings.Contains(src, "__main__") && strings.Contains(src, ".run(") {
+			p.Run = "python " + filepath.ToSlash(rel)
+			if m := find(`\.run\([^)]*port\s*=\s*(\d{2,5})`, src); m != nil {
+				p.Port = atoi(m[1])
+				p.guess("port", f)
+			}
+		} else {
+			p.Run = "flask --app " + strings.ReplaceAll(strings.TrimSuffix(filepath.ToSlash(rel), ".py"), "/", ".") + " run"
+		}
+		p.guess("run", "Flask app in "+f)
+	default:
+		for _, f := range []string{"main.py", "app.py", "run.py", "__main__.py"} {
+			if strings.Contains(readIn(root, dir, f), "__main__") {
+				p.Run = "python " + f
+				p.guess("run", f+" runs as a script")
+				break
+			}
+		}
+		if p.Run == "" {
+			return nil, existsIn(root, dir, "pyproject.toml") || existsIn(root, dir, "setup.py")
+		}
+	}
+	for _, s := range pyServices {
+		if strings.Contains(deps, s.pkg) {
+			p.needFrom(s.svc, "package "+s.pkg)
+		}
+	}
+	envNeeds(root, dir, p)
+	if n, why := envPort(root, dir); n > 0 {
+		p.Port = n
+		p.guess("port", why)
+	}
+	return []*Part{p}, false
 }

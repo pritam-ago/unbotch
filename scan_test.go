@@ -124,3 +124,33 @@ func TestScanGo(t *testing.T) {
 		t.Errorf("shared is a library:\n%s\n%v", pl.RunMD(), pl.Libraries)
 	}
 }
+
+func TestScanPython(t *testing.T) {
+	pl := scanProject(setup(t, map[string]string{
+		"manage.py":        "#!/usr/bin/env python\nimport django\n",
+		"requirements.txt": "Django==5.0\npsycopg2-binary==2.9.9\ncelery[redis]==5.3\n",
+		"shop/settings.py": "DATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql', 'NAME': 'shop'}}\n",
+		"shop/__init__.py": "",
+		"blog/models.py":   "from django.db import models\n",
+	}))
+	wantPart(t, partOf(t, pl, filepathBase(pl)), Part{Folder: ".", Install: "pip install -r requirements.txt", Test: "python manage.py test",
+		Run: "python manage.py runserver", Port: 8000, Needs: []string{"postgres", "redis"}})
+
+	pl = scanProject(setup(t, map[string]string{
+		"api/requirements.txt":    "fastapi==0.110.0\nuvicorn[standard]==0.29.0\npytest==8.0\n",
+		"api/app/main.py":         "from fastapi import FastAPI\n\napi = FastAPI()\n",
+		"api/tests/test_main.py":  "def test_x(): pass\n",
+		"web/pyproject.toml":      "[tool.poetry]\nname = \"web\"\n\n[tool.poetry.dependencies]\nflask = \"^3.0\"\n",
+		"web/app.py":              "from flask import Flask\napp = Flask(__name__)\n\nif __name__ == '__main__':\n    app.run(port=5001)\n",
+		"lib/pyproject.toml":      "[project]\nname = \"helpers\"\ndependencies = [\"requests\"]\n",
+		"lib/helpers/__init__.py": "def add(a, b): return a + b\n",
+	}))
+	wantPart(t, partOf(t, pl, "api"), Part{Folder: "api", Install: "pip install -r requirements.txt", Test: "pytest", Run: "uvicorn app.main:api --reload", Port: 8000})
+	wantPart(t, partOf(t, pl, "web"), Part{Folder: "web", Install: "poetry install", Run: "python app.py", Port: 5001})
+	if len(pl.Parts) != 2 || len(pl.Libraries) != 1 || pl.Libraries[0] != "lib" {
+		t.Errorf("lib is a library:\n%s\n%v", pl.RunMD(), pl.Libraries)
+	}
+}
+
+// filepathBase is the name a project's root part gets: its folder's name.
+func filepathBase(pl *Plan) string { return pl.Name }
