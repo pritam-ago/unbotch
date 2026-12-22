@@ -73,6 +73,10 @@ var scanFixes = []struct {
 		"pyproject.toml": "[tool.uv.workspace]\nmembers = [\"backend\"]\n", "uv.lock": "",
 		"backend/pyproject.toml": "[project]\nname = \"app\"\ndependencies = [\"fastapi\"]\n", "backend/app/main.py": "from fastapi import FastAPI\napp = FastAPI()\n"},
 		func(pl *Plan) string { return wantField(pl, "backend", "install", "uv sync") }},
+	{"in-memory database by default", map[string]string{
+		"pom.xml": "<project><parent><artifactId>spring-boot-starter-parent</artifactId></parent><dependencies>" +
+			"<dependency><artifactId>h2</artifactId></dependency><dependency><artifactId>postgresql</artifactId><scope>runtime</scope></dependency></dependencies></project>\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
 }
 
 func TestScanFixes(t *testing.T) {

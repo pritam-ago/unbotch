@@ -665,7 +665,11 @@ func scanJava(root, dir string) ([]*Part, bool) {
 	default:
 		return nil, true
 	}
+	inMemory := regexp.MustCompile(`<artifactId>(?:h2|hsqldb)</artifactId>|com\.h2database|org\.hsqldb`).MatchString(all)
 	for _, s := range jvmServices {
+		if inMemory && (s.svc == "postgres" || s.svc == "mysql") {
+			continue // it runs on an in-memory database; the others are optional profiles
+		}
 		if strings.Contains(strings.ToLower(all), s.dep) {
 			p.needFrom(s.svc, file+" depends on "+s.dep)
 		}
