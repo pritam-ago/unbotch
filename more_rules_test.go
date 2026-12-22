@@ -25,6 +25,7 @@ var moreCases = []ruleCase{
 	{name: "sharp other platform", lang: "node", out: "Error: Could not load the \"sharp\" module using the linux-x64 runtime\nPossible solutions:\n- Ensure optional dependencies can be installed:\n    npm install --include=optional sharp\n", want: "installed on another system", fix: ""},
 	{name: "yarn engine", lang: "node", out: "error vite@5.0.0: The engine \"node\" is incompatible with this module. Expected version \"^18.0.0 || >=20.0.0\". Got \"16.20.0\"\nerror Found incompatible module.\n", want: "vite@5.0.0 needs Node ^18.0.0 || >=20.0.0, and this is Node 16.20.0", fix: ""},
 	{name: "npm engine strict", lang: "node", out: "npm ERR! code EBADENGINE\nnpm ERR! engine Unsupported engine\nnpm ERR! engine Not compatible with your version of node/npm: vite@5.0.0\nnpm ERR! notsup Required: {\"node\":\"^18.0.0 || >=20.0.0\"}\nnpm ERR! notsup Actual:   {\"npm\":\"8.19.4\",\"node\":\"v16.20.0\"}\n", want: "vite@5.0.0 needs Node ^18.0.0 || >=20.0.0, and this is Node 16.20.0", fix: ""},
+	{name: "prisma not generated", lang: "node", out: "/app/node_modules/.prisma/client/index.js:3\n    throw new Error(\n    ^\n\nError: @prisma/client did not initialize yet. Please run \"prisma generate\" and try to import it again.\n", want: "Prisma client hasn't been generated", fix: "prisma generate"},
 }
 
 func TestMoreRules(t *testing.T) {

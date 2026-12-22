@@ -61,6 +61,12 @@ func nodeMore(t *Target, r *Result) *Diagnosis {
 		d.advise("install a Node version it supports (nvm, fnm or nodejs.org), then open a new terminal")
 		return d
 	}
+	if strings.Contains(r.out, "@prisma/client did not initialize yet") {
+		d := &Diagnosis{Cause: "the Prisma client hasn't been generated from your schema yet"}
+		d.Fixes = []Fix{{Desc: "generate it (npx prisma generate)", Safe: true, Keep: "add \"postinstall\": \"prisma generate\" to package.json scripts",
+			Apply: func() error { return loud("npx", "--no", "prisma", "generate") }}}
+		return d
+	}
 	return nil
 }
 
