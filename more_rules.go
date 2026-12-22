@@ -194,6 +194,17 @@ func ipv6Local(t *Target, r *Result) *Diagnosis {
 
 func netRules(t *Target, r *Result) *Diagnosis {
 	if host := lookupFailed(r.out); host != "" {
+		if f, port := composeService(host); f != "" {
+			d := &Diagnosis{Cause: host + " is a service in " + f + ": that name only works inside Docker's network"}
+			if port != "" {
+				d.advise("outside Docker, use localhost:%s, the port %s publishes", port, host)
+			} else {
+				d.advise("outside Docker, use localhost and publish the service's port in %s", f)
+			}
+			return d
+		}
+	}
+	if host := lookupFailed(r.out); host != "" {
 		d := &Diagnosis{Cause: "it couldn't find the address of " + host}
 		if _, err := net.LookupHost(host); err == nil {
 			d.check("%s resolves now, so the network or DNS was down for a moment", host)
@@ -214,4 +225,22 @@ func lookupFailed(out string) string {
 		return ""
 	}
 	return m[1] + m[2] + m[3] + m[4]
+}
+
+// composeService looks for a service called name in the compose file, and the host port it publishes.
+func composeService(name string) (file, port string) {
+	for _, f := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
+		s := strings.ReplaceAll(strings.Join(readLines(f), "\n"), "\r", "")
+		svc := find(`(?ms)^services:\n(.*?)(?:^\S|\z)`, s)
+		if svc == nil {
+			continue
+		}
+		if m := find(`(?ms)^  `+regexp.QuoteMeta(name)+`:\s*\n(.*?)(?:^  \S|\z)`, svc[1]+"\n"); m != nil {
+			if p := find(`["']?(\d{2,5}):\d{2,5}`, m[1]); p != nil {
+				return f, p[1]
+			}
+			return f, ""
+		}
+	}
+	return "", ""
 }

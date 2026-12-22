@@ -43,6 +43,7 @@ var moreCases = []ruleCase{
 	{name: "node dns", lang: "node", out: "Error: getaddrinfo ENOTFOUND api.nosuchplace.invalid\n    at GetAddrInfoReqWrap.onlookup [as oncomplete] (node:dns:107:26)\n", want: "api.nosuchplace.invalid doesn't resolve on this machine either", fix: ""},
 	{name: "go dns", lang: "go", out: "dial tcp: lookup api.nosuchplace.invalid: no such host\n", want: "api.nosuchplace.invalid doesn't resolve", fix: ""},
 	{name: "postgres dns", lang: "python", out: "psycopg2.OperationalError: could not translate host name \"dbhost.nosuchplace.invalid\" to address: Name or service not known\n", want: "dbhost.nosuchplace.invalid doesn't resolve", fix: ""},
+	{name: "docker-only host", lang: "node", out: "Error: getaddrinfo ENOTFOUND db\n    at GetAddrInfoReqWrap.onlookup [as oncomplete] (node:dns:107:26)\n", want: "db is a service in docker-compose.yml", fix: "", files: map[string]string{"docker-compose.yml": "services:\n  db:\n    image: postgres:16\n    ports:\n      - \"5432:5432\"\n  web:\n    build: .\nvolumes:\n  data:\n"}},
 }
 
 func TestMoreRules(t *testing.T) {
