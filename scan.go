@@ -654,14 +654,14 @@ func scanJava(root, dir string) ([]*Part, bool) {
 	case pom == "" && regexp.MustCompile(`\bapplication\b|mainClass`).MatchString(gradle):
 		p.Run = tool + " run"
 		p.guess("run", "the application plugin in "+file)
-	case pom != "" && mainFile != "":
+	case pom != "" && mainFile != "" && regexp.MustCompile(`<mainClass>|Main-Class`).MatchString(pom):
 		src := readIn(root, ".", mainFile)
 		class := strings.TrimSuffix(filepath.Base(mainFile), filepath.Ext(mainFile))
 		if m := find(`(?m)^package\s+([\w.]+)`, src); m != nil {
 			class = m[1] + "." + class
 		}
 		p.Run = tool + " compile exec:java -Dexec.mainClass=" + class
-		p.guess("run", "main() in "+mainFile)
+		p.guess("run", "main() in "+mainFile+", the main class pom.xml names")
 	default:
 		return nil, true
 	}

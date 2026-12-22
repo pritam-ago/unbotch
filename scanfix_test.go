@@ -77,6 +77,15 @@ var scanFixes = []struct {
 		"pom.xml": "<project><parent><artifactId>spring-boot-starter-parent</artifactId></parent><dependencies>" +
 			"<dependency><artifactId>h2</artifactId></dependency><dependency><artifactId>postgresql</artifactId><scope>runtime</scope></dependency></dependencies></project>\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
+	{"examples don't make a maven project a program", map[string]string{
+		"pom.xml":                            "<project><artifactId>lib</artifactId><packaging>jar</packaging></project>\n",
+		"src/main/java/x/examples/Demo.java": "package x.examples;\npublic class Demo { public static void main(String[] a) {} }\n"},
+		func(pl *Plan) string {
+			if len(pl.Parts) != 0 {
+				return "it's a library"
+			}
+			return ""
+		}},
 }
 
 func TestScanFixes(t *testing.T) {
