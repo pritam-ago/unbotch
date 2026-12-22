@@ -106,6 +106,9 @@ var scanFixes = []struct {
 		"requirements.txt": "flask\npsycopg2\n", "app.py": "from flask import Flask\napp = Flask(__name__)\n",
 		"config.py": "import os\nSQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or 'sqlite:///app.db'\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
+	{"HTTP_PORT in .env.example", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "cmd/app/main.go": "package main\n\nfunc main() {}\n", ".env.example": "PG_PORT=5432\nHTTP_PORT=8080\n"},
+		func(pl *Plan) string { return wantField(pl, "app", "port", "8080") }},
 }
 
 func TestScanFixes(t *testing.T) {

@@ -214,8 +214,11 @@ func envNeeds(root, dir string, p *Part) {
 // envPort reads PORT from the folder's .env files.
 func envPort(root, dir string) (int, string) {
 	for _, f := range []string{".env", ".env.example", ".env.sample", ".env.local"} {
-		if n, err := strconv.Atoi(parseEnvFile(filepath.Join(root, dir, f))["PORT"]); err == nil && n > 0 {
-			return n, filepath.ToSlash(filepath.Join(dir, f)) + " PORT"
+		env := parseEnvFile(filepath.Join(root, dir, f))
+		for _, k := range []string{"PORT", "HTTP_PORT", "SERVER_PORT", "APP_PORT", "API_PORT", "WEB_PORT"} { // the program's own, not a database's
+			if n, err := strconv.Atoi(env[k]); err == nil && n > 0 {
+				return n, filepath.ToSlash(filepath.Join(dir, f)) + " " + k
+			}
 		}
 	}
 	return 0, ""
