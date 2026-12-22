@@ -69,6 +69,10 @@ var scanFixes = []struct {
 		"requirements.txt": "flask\n", ".flaskenv": "FLASK_APP=microblog.py\n", "microblog.py": "from app import app\n",
 		"app/__init__.py": "from flask import Flask\napp = Flask(__name__)\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "run", "flask run") }},
+	{"uv lockfile at the root", map[string]string{
+		"pyproject.toml": "[tool.uv.workspace]\nmembers = [\"backend\"]\n", "uv.lock": "",
+		"backend/pyproject.toml": "[project]\nname = \"app\"\ndependencies = [\"fastapi\"]\n", "backend/app/main.py": "from fastapi import FastAPI\napp = FastAPI()\n"},
+		func(pl *Plan) string { return wantField(pl, "backend", "install", "uv sync") }},
 }
 
 func TestScanFixes(t *testing.T) {

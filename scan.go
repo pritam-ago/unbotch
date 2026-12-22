@@ -503,8 +503,8 @@ func scanPython(root, dir string) ([]*Part, bool) {
 	p := &Part{Name: partName(dir, filepath.Base(root)), Folder: dir}
 	for _, i := range []struct{ file, cmd string }{{"uv.lock", "uv sync"}, {"poetry.lock", "poetry install"}, {"pyproject.toml", ""},
 		{"Pipfile", "pipenv install"}, {"requirements.txt", "pip install -r requirements.txt"}} {
-		if !existsIn(root, dir, i.file) {
-			continue
+		if !existsIn(root, dir, i.file) && !(strings.HasSuffix(i.file, ".lock") && existsIn(root, ".", i.file)) {
+			continue // a uv or poetry workspace keeps one lockfile at the root
 		}
 		cmd := i.cmd
 		if i.file == "pyproject.toml" {
