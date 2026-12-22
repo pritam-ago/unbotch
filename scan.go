@@ -109,8 +109,8 @@ func grepIn(root, dir string, depth int, exts []string, re *regexp.Regexp) (stri
 			}
 			return nil
 		}
-		if !contains(exts, filepath.Ext(p)) {
-			return nil
+		if !contains(exts, filepath.Ext(p)) || testFile.MatchString(e.Name()) {
+			return nil // tests start their own servers, on their own ports
 		}
 		if st, _ := e.Info(); st == nil || st.Size() > 1<<20 {
 			return nil
@@ -127,6 +127,8 @@ func grepIn(root, dir string, depth int, exts []string, re *regexp.Regexp) (stri
 	})
 	return file, line, sub
 }
+
+var testFile = regexp.MustCompile(`_test\.go$|\.(?:test|spec)\.[jt]sx?$|^test_.*\.py$|_test\.py$`)
 
 func partName(dir, fallback string) string {
 	if dir == "." {

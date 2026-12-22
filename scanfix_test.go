@@ -33,6 +33,10 @@ var scanFixes = []struct {
 	{"bun's text lockfile", map[string]string{
 		"package.json": `{"name":"b","scripts":{"dev":"vite"},"devDependencies":{"vite":"5"}}`, "bun.lock": "{}"},
 		func(pl *Plan) string { return wantField(pl, "b", "install", "bun install") }},
+	{"no ports from test files", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {}\n",
+		"main_test.go": "package main\n\nimport \"net/http\"\n\nfunc TestX() { http.ListenAndServe(\":4444\", nil) }\n"},
+		func(pl *Plan) string { return wantField(pl, "x", "port", "") }},
 }
 
 func TestScanFixes(t *testing.T) {
