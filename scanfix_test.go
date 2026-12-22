@@ -128,6 +128,15 @@ var scanFixes = []struct {
 		"go.mod":  "module x\n\ngo 1.12\n\nrequire (\n\tgithub.com/go-sql-driver/mysql v1.4.1 // indirect\n\tgithub.com/jinzhu/gorm v1.9.0\n)\n",
 		"main.go": "package main\n\nimport _ \"github.com/jinzhu/gorm/dialects/mysql\"\n\nfunc main() {}\n"},
 		func(pl *Plan) string { return wantField(pl, "x", "needs", "mysql") }},
+	{"a separate module under tools", map[string]string{
+		"svc/go.mod": "module svc\n\ngo 1.22\n", "svc/main.go": "package main\n\nfunc main() {}\n",
+		"tools/c4/go.mod": "module c4\n\ngo 1.22\n", "tools/c4/main.go": "package main\n\nfunc main() {}\n"},
+		func(pl *Plan) string {
+			if len(pl.Parts) != 1 {
+				return "the tool module isn't a part"
+			}
+			return ""
+		}},
 }
 
 func TestScanFixes(t *testing.T) {

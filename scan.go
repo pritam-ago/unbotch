@@ -520,6 +520,11 @@ func scanGo(root, dir string) ([]*Part, bool) {
 	if mod == "" {
 		return nil, false
 	}
+	for _, seg := range strings.Split(dir, "/") {
+		if goNotParts[seg] {
+			return nil, false // a module of its own under tools/ or examples/ is a helper too
+		}
+	}
 	modName := ""
 	if m := find(`(?m)^module\s+(\S+)`, mod); m != nil {
 		modName = m[1][strings.LastIndex(m[1], "/")+1:]
