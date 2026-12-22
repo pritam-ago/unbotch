@@ -316,5 +316,14 @@ func goMore(t *Target, r *Result) *Diagnosis {
 		d.advise("or use a pure Go package instead, like modernc.org/sqlite for SQLite")
 		return d
 	}
+	if strings.Contains(r.out, "terminal prompts disabled") || strings.Contains(r.out, "If this is a private repository") {
+		d := &Diagnosis{Cause: "Go couldn't download a module, and it looks private"}
+		if m := find(`go: ([\w.-]+)/([\w.-]+)/([\w./-]+)@`, r.out); m != nil {
+			d.Cause = "Go couldn't download " + m[1] + "/" + m[2] + "/" + m[3] + ", and it looks private"
+			d.advise("tell Go it's private, so it skips the public proxy: go env -w GOPRIVATE=%s/%s/*", m[1], m[2])
+		}
+		d.advise("and let git log in without a prompt: a token in ~/.netrc, or git config --global url.\"git@github.com:\".insteadOf https://github.com/")
+		return d
+	}
 	return nil
 }

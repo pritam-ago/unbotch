@@ -55,6 +55,7 @@ var moreCases = []ruleCase{
 	{name: "go much too old", lang: "go", out: "# example.com/app\nnote: module requires Go 1.22\n./main.go:5:2: undefined: slices\n", want: "needs Go 1.22", fix: ""},
 	{name: "cgo no compiler", lang: "go", out: "# runtime/cgo\ncgo: C compiler \"gcc\" not found: exec: \"gcc\": executable file not found in %PATH%\n", want: "needs a C compiler", fix: ""},
 	{name: "sqlite without cgo", lang: "go", out: "2024/05/01 10:00:00 Binary was compiled with 'CGO_ENABLED=0', go-sqlite3 requires cgo to work. This is a stub\n", want: "needs cgo", fix: ""},
+	{name: "go private module", lang: "go", out: "go: github.com/acme/secret@v1.2.0: reading github.com/acme/secret/go.mod at revision v1.2.0: git ls-remote -q origin in /root/go/pkg/mod/cache/vcs/abc: exit status 128:\n\tfatal: could not read Username for 'https://github.com': terminal prompts disabled\nConfirm the import path was entered correctly.\nIf this is a private repository, see https://golang.org/doc/faq#git_https for additional information.\n", want: "GOPRIVATE=github.com/acme/*", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {
