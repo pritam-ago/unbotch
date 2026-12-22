@@ -471,6 +471,8 @@ var goListen = regexp.MustCompile(`(?:ListenAndServe(?:TLS)?|Listen|\.Run|\.Star
 
 // goPortLit: an address or port kept in a variable or a config default, like
 // defaultAddress = ":9090", port = "8080" or `conf:"default:0.0.0.0:3000"`.
+var goFlagPort = regexp.MustCompile(`flag\.\w+\([^\n]*"(?:port|addr|listen|http)[\w-]*"[^\n]*?"[^"\s]*?:?(\d{2,5})"`)
+
 var goPortLit = regexp.MustCompile(`(?i)(?:addr|address|host|port|listen)\w*\W[^\n]*?"(?:default:)?[\w.\[\]]*:?(\d{4,5})"`)
 
 // Folders whose programs are helpers, not parts of the running project.
@@ -528,6 +530,9 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goListen); f != "" {
 			p.Port = atoi(sub[1])
 			p.guess("port", fmt.Sprintf("%s:%d", f, l))
+		} else if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goFlagPort); f != "" {
+			p.Port = atoi(sub[1])
+			p.guess("port", fmt.Sprintf("%s:%d, a flag's default", f, l))
 		} else if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goPortLit); f != "" {
 			p.Port = atoi(sub[1])
 			p.guess("port", fmt.Sprintf("%s:%d", f, l))

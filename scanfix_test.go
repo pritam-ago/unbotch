@@ -117,6 +117,9 @@ var scanFixes = []struct {
 		"server.js":             "app.listen(process.env.PORT)\n",
 		"frontend/package.json": `{"scripts":{"start":"react-scripts start"},"proxy":"http://127.0.0.1:5000","dependencies":{"react":"18","react-scripts":"5"}}`},
 		func(pl *Plan) string { return wantField(pl, "chat", "port", "5000") }},
+	{"go port as a flag default", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "app.go": "package main\n\nimport \"flag\"\n\nfunc main() {\n\tflag.StringVar(&port, \"port\", getEnv(\"WHOAMI_PORT_NUMBER\", \"80\"), \"port\")\n}\n"},
+		func(pl *Plan) string { return wantField(pl, "x", "port", "80") }},
 }
 
 func TestScanFixes(t *testing.T) {
