@@ -53,6 +53,39 @@ Replaced before scanning, without looking at their contents: helloflask/bluelog 
 author's greyli/bluelog instead), square/okhttp (it now resolves to another owner's
 repository), and saleor/saleor (very large; taigaio/taiga-back instead).
 
+### Set A result: 7 of 20 fully right (unseen, no code changes)
+
+Scanned with the code at commit 5a38381, exactly as committed with the list above. **This is
+the real score: 7 fully right, 11 partly right, 2 wrong.** The seen set's 13 of 20 was
+flattered by fixes made for those projects.
+
+| # | Project (commit) | Verdict | What's wrong |
+|---|------------------|---------|--------------|
+| 1 | proshop-v2 (e23e3a8) | partly | says pnpm: pnpm-lock.yaml sorts first, but package-lock.json is there too and the README uses npm |
+| 2 | mern-tutorial (2580969) | right | |
+| 3 | mern-ecommerce (3cccaac) | right | the README documents build and start; the plan's dev commands, ports, MongoDB and Redis are right |
+| 4 | mern-chat-app (ae4103f) | partly | backend port missed (only from the environment; the frontend's proxy says 5000); yarn, where the README says npm |
+| 5 | next-template (d117bd0) | right | |
+| 6 | nextjs-postgres-auth-starter (fde8ecf) | right | |
+| 7 | whoami (1ce75d0) | partly | port 80 missed: a flag default, two digits |
+| 8 | go-gin-example (4f5174c) | partly | MySQL missed: its driver is `// indirect` in go.mod but used through gorm's dialect; port 8000 in conf/app.ini missed |
+| 9 | go-rest-api (c310133) | partly | port in config/local.yml missed; README setup (make db-start, make testdata) missing |
+| 10 | wild-workouts (8ecfcdf) | partly | the three services are right; tools/c4 listed as a part; Firestore unknown; ports from env missing; README runs it with docker-compose |
+| 11 | glow (6ede681) | right | a command-line program, so `go run .` is right; but the part is named v3, after the module's /v3 |
+| 12 | go-coffeeshop (22d3319) | partly | the six services are right; ports (from config) missing; proxy and web wrongly need PostgreSQL and RabbitMQ (one shared go.mod) |
+| 13 | fastapi-realworld (029eb77) | wrong | "only libraries": the app is `app = get_application()`, not a `FastAPI(` line |
+| 14 | django-on-docker (26be9cd) | partly | "needs" PostgreSQL though its settings fall back to sqlite3; README runs it with docker-compose and .env.dev |
+| 15 | bluelog (18859a4) | wrong | "only libraries": `Flask('bluelog')`, not `Flask(__name__)`, so .flaskenv was never read; setup `flask forge` missing |
+| 16 | taiga-back (105f952) | partly | PostgreSQL right; RabbitMQ (Celery's amqp broker) missed; Redis doubtful; tests use pytest (pytest.ini), not manage.py test |
+| 17 | gs-rest-service (331517b) | partly | a guide with four alternative copies; the README runs only `complete`, but all four are listed to start together, all on 8080 |
+| 18 | jhipster-sample-app (cd6f935) | right | Angular on 4200 after Spring on 8080; dev uses in-memory H2 |
+| 19 | spring-boot-mysql tutorial (842e644) | partly | run, port and MySQL right; the README's "create the database" step missing |
+| 20 | commons-lang (9f8fbc0) | right | a library |
+
+Most common mistakes: ports kept in config files or flags (5 projects); needs wrong both
+ways (6); apps found only by a narrow pattern (2 missed entirely); setup steps only the
+README knows (4).
+
 ## Seen set: the projects the first fixes were made for
 
 20 public projects, cloned with `git clone --depth 1` into a temporary folder outside this
