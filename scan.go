@@ -527,7 +527,11 @@ func scanGo(root, dir string) ([]*Part, bool) {
 	}
 	modName := ""
 	if m := find(`(?m)^module\s+(\S+)`, mod); m != nil {
-		modName = m[1][strings.LastIndex(m[1], "/")+1:]
+		parts := strings.Split(m[1], "/")
+		modName = parts[len(parts)-1]
+		if len(parts) > 1 && regexp.MustCompile(`^v\d+$`).MatchString(modName) { // example.com/glow/v3 is glow
+			modName = parts[len(parts)-2]
+		}
 	}
 	var mains []string
 	base := filepath.Join(root, dir)

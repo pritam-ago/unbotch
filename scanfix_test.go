@@ -137,6 +137,9 @@ var scanFixes = []struct {
 			}
 			return ""
 		}},
+	{"a module's major version isn't its name", map[string]string{
+		"go.mod": "module charm.land/glow/v3\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {}\n"},
+		func(pl *Plan) string { return wantField(pl, "glow", "run", "go run .") }},
 }
 
 func TestScanFixes(t *testing.T) {
