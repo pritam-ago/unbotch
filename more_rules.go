@@ -35,6 +35,17 @@ func nodeMore(t *Target, r *Result) *Diagnosis {
 			Apply: func() error { return loud("npm", "install", "--legacy-peer-deps") }}}
 		return d
 	}
+	if m := find(`NODE_MODULE_VERSION (\d+)\. This version of Node\.js requires\s+NODE_MODULE_VERSION (\d+)`, r.out); m != nil {
+		pkg := "a native package"
+		if p := find(`node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)`, r.out); p != nil {
+			pkg = strings.ReplaceAll(p[1], `\`, "/")
+		}
+		d := &Diagnosis{Cause: fmt.Sprintf("%s was built for Node %s, but this is Node %s", pkg, nodeABI(m[1]), nodeABI(m[2]))}
+		d.check("native packages are compiled for one Node version. Switching Node (nvm, an upgrade) needs a rebuild")
+		d.Fixes = []Fix{{Desc: "rebuild native packages for this Node (npm rebuild)", Safe: true,
+			Apply: func() error { return loud("npm", "rebuild") }}}
+		return d
+	}
 	return nil
 }
 
@@ -44,4 +55,14 @@ func nodeVersion() string {
 		return ""
 	}
 	return strings.TrimPrefix(strings.TrimSpace(out), "v")
+}
+
+// nodeABI turns a NODE_MODULE_VERSION into the Node release that uses it.
+func nodeABI(v string) string {
+	m := map[string]string{"64": "10", "72": "12", "79": "13", "83": "14", "88": "15", "93": "16", "102": "17",
+		"108": "18", "111": "19", "115": "20", "120": "21", "127": "22", "131": "23", "137": "24"}
+	if n := m[v]; n != "" {
+		return n
+	}
+	return "with module version " + v
 }

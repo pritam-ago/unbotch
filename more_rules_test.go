@@ -19,6 +19,7 @@ var moreCases = []ruleCase{
 		want: "turned off", fix: "--openssl-legacy-provider"},
 	{name: "npm eresolve", lang: "node", out: "npm ERR! code ERESOLVE\nnpm ERR! ERESOLVE unable to resolve dependency tree\nnpm ERR! \nnpm ERR! While resolving: shop@0.1.0\nnpm ERR! Found: react@18.2.0\nnpm ERR! node_modules/react\nnpm ERR!   react@\"^18.2.0\" from the root project\nnpm ERR! \nnpm ERR! Could not resolve dependency:\nnpm ERR! peer react@\"^16.8.5 || ^17.0.0\" from react-beautiful-dnd@13.1.1\n", want: "react-beautiful-dnd@13.1.1 wants react@\"^16.8.5 || ^17.0.0\", but the project has react@18.2.0", fix: "--legacy-peer-deps"},
 	{name: "npm 10 eresolve", lang: "node", out: "npm error code ERESOLVE\nnpm error ERESOLVE could not resolve\nnpm error Found: eslint@9.0.0\nnpm error Could not resolve dependency:\nnpm error peer eslint@\"^8.0.0\" from eslint-plugin-react@7.30.0\n", want: "eslint-plugin-react@7.30.0 wants eslint@\"^8.0.0\"", fix: "--legacy-peer-deps"},
+	{name: "native module for other node", lang: "node", out: "Error: The module '/app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node'\nwas compiled against a different Node.js version using\nNODE_MODULE_VERSION 108. This version of Node.js requires\nNODE_MODULE_VERSION 115. Please try re-compiling or re-installing\nthe module (for instance, using `npm rebuild` or `npm install`).\n", want: "bcrypt was built for Node 18, but this is Node 20", fix: "npm rebuild"},
 }
 
 func TestMoreRules(t *testing.T) {
