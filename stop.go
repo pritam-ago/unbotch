@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -63,4 +64,24 @@ func stopOwner(port int, o *owner) error {
 		time.Sleep(100 * time.Millisecond)
 	}
 	return fmt.Errorf("port %d is still busy after stopping PID %d", port, o.pid)
+}
+
+// Docker's own processes, which hold the ports its containers publish.
+var dockerProcs = map[string]bool{"com.docker.backend": true, "com.docker.proxy": true, "docker-proxy": true,
+	"vpnkit": true, "vpnkit-bridge": true, "dockerd": true}
+
+// dockerPS lists the containers that publish port. It only asks Docker; it changes nothing.
+func dockerPS(port int) string {
+	if !has("docker") {
+		return ""
+	}
+	out, err := quiet(5*time.Second, nil, "docker", "ps", "--filter", fmt.Sprintf("publish=%d", port), "--format", "{{.Names}}")
+	if err != nil {
+		return ""
+	}
+	return out
+}
+
+func containerNames(out string) string {
+	return strings.Join(strings.Fields(out), ", ")
 }

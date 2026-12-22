@@ -105,3 +105,19 @@ func TestStopChecksOwnerAgain(t *testing.T) {
 		t.Error("the new owner was stopped")
 	}
 }
+
+// Docker's own process holds ports for containers: point at the container, never offer to stop Docker.
+func TestDockerHoldsPort(t *testing.T) {
+	p := freeTestPort(t) // no container publishes it, wherever this runs
+	for _, name := range []string{"com.docker.backend.exe", "docker-proxy", "vpnkit"} {
+		d := &Diagnosis{}
+		describeOwner(d, p, &owner{pid: 4242, name: name}, nil)
+		all := strings.Join(append(d.Checks, d.Advice...), "\n")
+		if len(d.Fixes) != 0 || !strings.Contains(all, "Docker") || !strings.Contains(all, "docker ps --filter publish="+strconv.Itoa(p)) {
+			t.Errorf("%s: %+v", name, d)
+		}
+	}
+	if n := containerNames("web-1\nweb-2\n"); n != "web-1, web-2" {
+		t.Error(n)
+	}
+}
