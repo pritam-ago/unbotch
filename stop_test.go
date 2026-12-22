@@ -1,8 +1,12 @@
 package main
 
 import (
+	"net"
 	"os"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestCantStop(t *testing.T) {
@@ -15,5 +19,89 @@ func TestCantStop(t *testing.T) {
 	c := startPy(t, "import time\ntime.sleep(30)\n")
 	if why := cantStop(&owner{pid: c.Process.Pid, name: "python"}); why != "" {
 		t.Errorf("a program this test started: %s", why)
+	}
+}
+
+func freeTestPorts(t *testing.T) (int, int) {
+	for {
+		if p, q := freeTestPort(t), freeTestPort(t); p != q {
+			return p, q
+		}
+	}
+}
+
+func freeTestPort(t *testing.T) int {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+const listenPy = "import socket,sys,time\ns=socket.socket()\ns.bind(('127.0.0.1',int(sys.argv[1])))\ns.listen()\ntime.sleep(60)\n"
+
+// holder starts a program that listens on p, with a child of its own listening on q.
+func holder(t *testing.T, p, q int) *os.Process {
+	c := startPy(t, "import subprocess,sys\nsubprocess.Popen([sys.executable,'-c',sys.argv[1],sys.argv[3]])\nexec(sys.argv[1].replace('int(sys.argv[1])',sys.argv[2]))\n",
+		listenPy, strconv.Itoa(p), strconv.Itoa(q))
+	for i := 0; i < 100 && !(listening("127.0.0.1:"+strconv.Itoa(p)) && listening("127.0.0.1:"+strconv.Itoa(q))); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	return c.Process
+}
+
+func stopFixOf(t *testing.T, d *Diagnosis, mine *os.Process) Fix {
+	o := portOwner(atoi(find(`port (\d+)`, d.Cause)[1]))
+	if o == nil || !procTree(mine.Pid)[o.pid] {
+		t.Fatalf("the port isn't held by a process this test started: %+v", o)
+	}
+	for _, f := range d.Fixes {
+		if strings.HasPrefix(f.Desc, "stop ") {
+			if f.Safe {
+				t.Error("stopping a process must always ask")
+			}
+			return f
+		}
+	}
+	t.Fatalf("no stop fix: %+v", d)
+	return Fix{}
+}
+
+func TestStopPortOwner(t *testing.T) {
+	p, q := freeTestPorts(t)
+	mine := holder(t, p, q)
+	d := explainPort(p, nil)
+	f := stopFixOf(t, d, mine)
+	if !strings.Contains(f.Desc, "(PID ") || !strings.Contains(f.Desc, "and the programs it started") {
+		t.Errorf("desc: %s", f.Desc)
+	}
+	if err := f.Apply(); err != nil {
+		t.Fatal(err)
+	}
+	if listening("127.0.0.1:"+strconv.Itoa(p)) || listening("127.0.0.1:"+strconv.Itoa(q)) {
+		t.Error("the program or its child still listens")
+	}
+}
+
+// Between the offer and the answer the port's owner can change: then nothing is stopped.
+func TestStopChecksOwnerAgain(t *testing.T) {
+	p, q := freeTestPorts(t)
+	first := holder(t, p, q)
+	f := stopFixOf(t, explainPort(p, nil), first)
+	first.Kill()
+	first.Wait()
+	for i := 0; i < 50 && listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	startPy(t, listenPy, strconv.Itoa(p))
+	for i := 0; i < 100 && !listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err := f.Apply(); err == nil || !strings.Contains(err.Error(), "changed") {
+		t.Errorf("got %v", err)
+	}
+	if !listening("127.0.0.1:" + strconv.Itoa(p)) {
+		t.Error("the new owner was stopped")
 	}
 }

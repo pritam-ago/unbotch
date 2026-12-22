@@ -166,6 +166,11 @@ func explainPort(port int, names []string) *Diagnosis {
 			d.advise("stop it from an admin PowerShell: Stop-Service '%s'", o.service)
 		} else {
 			d.check("%s", who)
+			if why := cantStop(o); why != "" {
+				d.check("%s", why)
+			} else {
+				d.Fixes = append(d.Fixes, stopFix(port, o))
+			}
 			if runtime.GOOS == "windows" {
 				d.advise("if you don't need it: taskkill /PID %d /F", o.pid)
 			} else {

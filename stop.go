@@ -1,6 +1,12 @@
 package main
 
-import "os"
+import (
+	"fmt"
+	"os"
+	"runtime"
+	"syscall"
+	"time"
+)
 
 // Processes that belong to the system. Stopping them breaks the machine, not just a port.
 var systemProcs = map[string]bool{"system": true, "idle": true, "registry": true, "smss": true, "csrss": true,
@@ -18,4 +24,43 @@ func cantStop(o *owner) string {
 		return "it started unbotch (an editor or terminal, say), so I won't offer to stop it"
 	}
 	return ""
+}
+
+// stopFix offers to stop o and everything it started. It isn't Safe, so it is always asked.
+func stopFix(port int, o *owner) Fix {
+	return Fix{Desc: fmt.Sprintf("stop %s (PID %d) and the programs it started", o.name, o.pid),
+		Apply: func() error { return stopOwner(port, o) }}
+}
+
+// stopOwner checks that o still holds port, stops it and its children, and waits for the port.
+func stopOwner(port int, o *owner) error {
+	if now := portOwner(port); now == nil || now.pid != o.pid || toolName(now.name) != toolName(o.name) {
+		return fmt.Errorf("port %d's owner changed since I looked, so I stopped nothing", port)
+	}
+	if why := cantStop(o); why != "" {
+		return fmt.Errorf("%s", why)
+	}
+	pids := procTree(o.pid)
+	signal := func(kill bool) {
+		for pid := range pids {
+			if p, err := os.FindProcess(pid); err == nil {
+				if kill || runtime.GOOS == "windows" {
+					p.Kill()
+				} else {
+					p.Signal(syscall.SIGTERM) // let it clean up first
+				}
+			}
+		}
+	}
+	signal(false)
+	for i := 0; i < 50; i++ {
+		if i == 30 && runtime.GOOS != "windows" {
+			signal(true) // it didn't stop within 3 seconds
+		}
+		if bindErr(port) == nil {
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return fmt.Errorf("port %d is still busy after stopping PID %d", port, o.pid)
 }
