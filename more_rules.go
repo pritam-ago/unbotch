@@ -46,6 +46,12 @@ func nodeMore(t *Target, r *Result) *Diagnosis {
 			Apply: func() error { return loud("npm", "rebuild") }}}
 		return d
 	}
+	if m := find(`installed (esbuild) for another platform|Cannot find module (@rollup/rollup-[\w-]+)|Could not load the "(sharp)" module using the`, r.out); m != nil {
+		d := &Diagnosis{Cause: m[1] + m[2] + m[3] + " has native code, and node_modules was installed on another system"}
+		d.check("node_modules copied from another computer, a synced folder or a Docker volume does this")
+		d.advise("delete node_modules and run %s install here. I won't delete it for you", npmTool())
+		return d
+	}
 	return nil
 }
 
