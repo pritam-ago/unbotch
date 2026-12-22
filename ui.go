@@ -49,6 +49,7 @@ type Diagnosis struct {
 	Advice []string // things only the programmer can do
 	Fixes  []Fix
 	ok     bool
+	live   bool // found while the program still runs
 }
 
 func (d *Diagnosis) check(f string, a ...any) { d.Checks = append(d.Checks, fmt.Sprintf(f, a...)) }
@@ -60,6 +61,8 @@ func (d *Diagnosis) print(took time.Duration) {
 	head := red("\nWhy it failed: ")
 	if d.ok {
 		head = green("\nOK: ")
+	} else if d.live {
+		head = yellow("\nWhile it runs: ")
 	}
 	say(head + d.Cause)
 	if d.File != "" {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -51,5 +52,19 @@ func TestLiveDiagnosis(t *testing.T) {
 		if d := liveDiagnosis(&Target{Lang: "node"}, h); d != nil {
 			t.Errorf("healthy output diagnosed: %q -> %s", h, d.Cause)
 		}
+	}
+}
+
+// A running program with a problem: said once, and the program keeps running.
+func TestLiveOnce(t *testing.T) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	p := strconv.Itoa(freeTestPort(t)) // nothing listens here
+	app := "const line = 'Error: connect ECONNREFUSED 127.0.0.1:" + p + "';\n" +
+		"let n = 0;\nconst iv = setInterval(() => {\n  console.error(line);\n  if (++n === 4) { clearInterval(iv); console.log('still serving'); }\n}, 700);\n"
+	out, code, _ := runIn(t, setup(t, map[string]string{"app.js": app}), "app.js")
+	if code != 0 || strings.Count(out, "While it runs:") != 1 || !strings.Contains(out, "couldn't connect to 127.0.0.1:"+p) || !strings.Contains(out, "still serving") {
+		t.Errorf("exit %d\n%s", code, out)
 	}
 }

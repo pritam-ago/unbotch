@@ -103,6 +103,12 @@ func (t *tail) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+func (t *tail) size() int64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.n
+}
+
 func (t *tail) snapshot() ([]byte, int64) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
