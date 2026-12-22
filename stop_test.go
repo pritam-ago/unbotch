@@ -144,3 +144,23 @@ func TestPortMove(t *testing.T) {
 		t.Errorf("mentioned: exit %d\n%s", code, out)
 	}
 }
+
+// "unbotch port N" offers the stop too. Without a terminal it is never applied, and -n never offers it.
+func TestPortCommandOffersStop(t *testing.T) {
+	p := strconv.Itoa(freeTestPort(t))
+	c := startPy(t, listenPy, p)
+	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	out, code, _ := runIn(t, t.TempDir(), "-y", "port", p)
+	if code != 1 || !strings.Contains(out, "Fix: stop ") || !strings.Contains(out, "this one always asks first") || !listening("127.0.0.1:"+p) {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	out, _, _ = runIn(t, t.TempDir(), "-n", "port", p)
+	if strings.Contains(out, "Fix:") || strings.Contains(out, "Not applied") {
+		t.Errorf("-n offered a fix:\n%s", out)
+	}
+	if c.ProcessState != nil {
+		t.Error("the holder was stopped")
+	}
+}
