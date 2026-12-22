@@ -30,6 +30,9 @@ var scanFixes = []struct {
 	{"setup script before the first run", map[string]string{
 		"package.json": `{"name":"remix","scripts":{"setup":"prisma generate && prisma migrate deploy","dev":"remix vite:dev"},"dependencies":{"@remix-run/node":"2"}}`},
 		func(pl *Plan) string { return wantField(pl, "remix", "install", "npm install && npm run setup") }},
+	{"bun's text lockfile", map[string]string{
+		"package.json": `{"name":"b","scripts":{"dev":"vite"},"devDependencies":{"vite":"5"}}`, "bun.lock": "{}"},
+		func(pl *Plan) string { return wantField(pl, "b", "install", "bun install") }},
 }
 
 func TestScanFixes(t *testing.T) {
