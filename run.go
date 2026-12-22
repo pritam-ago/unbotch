@@ -34,7 +34,9 @@ type Target struct {
 	auto  bool            // unbotch picked the command itself
 	yes   bool            // -y: safe fixes found while it runs may stop and restart it
 	tried map[string]bool // fixes already applied: not worth stopping it again for
-	tmp   string
+
+	runner func(*Target) *Result // tests replace running the program
+	tmp    string
 }
 
 type Result struct {
@@ -120,6 +122,13 @@ func (t *tail) snapshot() ([]byte, int64) {
 }
 
 var ansi = regexp.MustCompile("\x1b\\[[0-9;?]*[A-Za-z]")
+
+func (t *Target) runOnce() *Result {
+	if t.runner != nil {
+		return t.runner(t)
+	}
+	return t.run()
+}
 
 func (t *Target) run() *Result {
 	if len(t.Src) > 0 {

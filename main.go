@@ -4,7 +4,6 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
 	"os"
 	"strconv"
@@ -66,8 +65,11 @@ func main() {
 		if d.ok {
 			return
 		}
-		if len(d.Fixes) > 0 && !o.dry && ask(d.Fixes[0]) {
-			if err := d.Fixes[0].Apply(); err != nil {
+		if o.dry { // -n only diagnoses: it never offers a fix
+			os.Exit(1)
+		}
+		if f := chooseFix(d, map[string]bool{}, options{}); f != nil {
+			if err := f.Apply(); err != nil {
 				say(red("That fix failed: ") + err.Error())
 				os.Exit(1)
 			}
@@ -107,7 +109,7 @@ func loop(t *Target, o options) int {
 	t.yes, t.tried = o.yes && !o.dry, tried
 	for round := 0; ; round++ {
 		say(dim("> " + t.String()))
-		r := t.run()
+		r := t.runOnce()
 		var d *Diagnosis
 		if r.live != nil && (r.restart || r.interrupted) {
 			d = r.live // found while it ran, and already shown. It has stopped now: offer the fix
@@ -135,17 +137,8 @@ func loop(t *Target, o options) int {
 		if o.dry || round >= 8 {
 			return r.exit
 		}
-		var fix *Fix
-		for i := range d.Fixes {
-			if !tried[d.Fixes[i].Desc] {
-				fix = &d.Fixes[i]
-				break
-			}
-		}
+		fix := chooseFix(d, tried, o)
 		if fix == nil {
-			return r.exit
-		}
-		if !(o.yes && fix.Safe) && !ask(*fix) {
 			return r.exit
 		}
 		tried[fix.Desc] = true
@@ -157,23 +150,4 @@ func loop(t *Target, o options) int {
 		applied = append(applied, *fix)
 		say("")
 	}
-}
-
-func ask(f Fix) bool {
-	if !isTTY(os.Stdin) {
-		how := ", or use -y for safe fixes"
-		if !f.Safe {
-			how = ": this one always asks first"
-		}
-		say(dim("\nFix: " + f.Desc + "\nNot applied. Run it in a terminal" + how + "."))
-		return false
-	}
-	note := ""
-	if !f.Safe {
-		note = yellow(" (check this one first)")
-	}
-	fmt.Fprintf(os.Stderr, "\n%s%s\nApply it and run again? [y/N] ", bold("Fix: ")+f.Desc, note)
-	s, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-	s = strings.ToLower(strings.TrimSpace(s))
-	return s == "y" || s == "yes"
 }
