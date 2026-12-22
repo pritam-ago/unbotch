@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,6 +28,9 @@ var moreCases = []ruleCase{
 	{name: "yarn engine", lang: "node", out: "error vite@5.0.0: The engine \"node\" is incompatible with this module. Expected version \"^18.0.0 || >=20.0.0\". Got \"16.20.0\"\nerror Found incompatible module.\n", want: "vite@5.0.0 needs Node ^18.0.0 || >=20.0.0, and this is Node 16.20.0", fix: ""},
 	{name: "npm engine strict", lang: "node", out: "npm ERR! code EBADENGINE\nnpm ERR! engine Unsupported engine\nnpm ERR! engine Not compatible with your version of node/npm: vite@5.0.0\nnpm ERR! notsup Required: {\"node\":\"^18.0.0 || >=20.0.0\"}\nnpm ERR! notsup Actual:   {\"npm\":\"8.19.4\",\"node\":\"v16.20.0\"}\n", want: "vite@5.0.0 needs Node ^18.0.0 || >=20.0.0, and this is Node 16.20.0", fix: ""},
 	{name: "prisma not generated", lang: "node", out: "/app/node_modules/.prisma/client/index.js:3\n    throw new Error(\n    ^\n\nError: @prisma/client did not initialize yet. Please run \"prisma generate\" and try to import it again.\n", want: "Prisma client hasn't been generated", fix: "prisma generate"},
+	{name: "postgres password", lang: "node", out: "error: password authentication failed for user \"shop\"\n    at Parser.parseErrorMessage (/app/node_modules/pg-protocol/dist/parser.js:283:98)\n", want: "refused the user name or password (user shop)", fix: "", files: map[string]string{".env": "DATABASE_URL=postgres://shop:hunter2@localhost:5432/shop\n"}},
+	{name: "mysql password", lang: "python", out: "pymysql.err.OperationalError: (1045, \"Access denied for user 'root'@'localhost' (using password: YES)\")\n", want: "refused the user name or password (user root)", fix: ""},
+	{name: "mongo password", lang: "node", out: "MongoServerError: bad auth : Authentication failed.\n    at Connection.onMessage (/app/node_modules/mongodb/lib/cmap/connection.js:202:26)\n", want: "refused the user name or password", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {
@@ -67,5 +71,20 @@ func TestRuleOutsideNodeModules(t *testing.T) {
 	near := strings.Replace(out, far, filepath.Join("node_modules", "ms", "index.js"), 1)
 	if d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: near}); strings.Contains(strings.Join(d.Checks, "\n"), "outside") {
 		t.Errorf("inside the project: %+v", d)
+	}
+}
+
+// A password must never appear in what unbotch says.
+func TestRuleNeverShowsPassword(t *testing.T) {
+	for _, c := range moreCases {
+		if c.name == "postgres password" {
+			wd, _ := os.Getwd()
+			os.Chdir(setup(t, c.files))
+			d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: c.out})
+			os.Chdir(wd)
+			if s := fmt.Sprintf("%+v", d); strings.Contains(s, "hunter2") || !strings.Contains(s, "DATABASE_URL") {
+				t.Error(s)
+			}
+		}
 	}
 }

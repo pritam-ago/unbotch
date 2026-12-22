@@ -101,3 +101,30 @@ func outsideModule(out string) (pkg, dir string) {
 	}
 	return "", ""
 }
+
+// ---- databases, for every language ----
+
+func dbRules(t *Target, r *Result) *Diagnosis {
+	if m := find(`password authentication failed for user "([^"]+)"|Access denied for user '([^']+)'@|bad auth|Authentication failed\.|SQLSTATE\[28000\]`, r.out); m != nil {
+		d := &Diagnosis{Cause: "the database is running, but it refused the user name or password"}
+		if u := m[1] + m[2]; u != "" {
+			d.Cause += " (user " + u + ")"
+		}
+		if k := dbURLVar(); k != "" {
+			d.check("the connection settings are in .env as %s (value not shown)", k)
+		}
+		d.advise("compare the user and password with the database's own. In a URL, a password with @, # or / must be URL-encoded")
+		return d
+	}
+	return nil
+}
+
+// dbURLVar names the .env variable that holds a database address, never its value.
+func dbURLVar() string {
+	for k, v := range parseEnvFile(".env") {
+		if strings.Contains(v, "://") && regexp.MustCompile(`(?i)DATABASE|DB|MONGO|POSTGRES|MYSQL|SQL`).MatchString(k) {
+			return k
+		}
+	}
+	return ""
+}
