@@ -1,0 +1,55 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+// Real output from dev servers that keep running after an error.
+var liveErrors = []struct{ name, out, want string }{
+	{"nodemon crash", "/app/server.js:3\n    throw new Error('boom')\n    ^\n\nError: boom\n    at Object.<anonymous> (/app/server.js:3:11)\n[nodemon] app crashed - waiting for file changes before starting...\n", "nodemon"},
+	{"vite import", "3:14:07 PM [vite] Internal server error: Failed to resolve import \"./Hedaer\" from \"src/App.jsx\". Does the file exist?\n  Plugin: vite:import-analysis\n  File: /app/src/App.jsx:2:19\n", "can't build"},
+	{"webpack", "Failed to compile.\n\nModule not found: Error: Can't resolve './Hedaer' in '/app/src'\nERROR in ./src/App.js 5:0-30\n", "can't build"},
+	{"tsc watch", "src/index.ts(4,7): error TS2322: Type 'string' is not assignable to type 'number'.\n[3:14:09 PM] Found 1 error. Watching for file changes.\n", "can't build"},
+	{"tsc pretty", "src/index.ts:4:7 - error TS2322: Type 'string' is not assignable to type 'number'.\n\n4 const n: number = 'x';\n        ~\n\nFound 1 error. Watching for file changes.\n", "can't build"},
+	{"mongo refused", "MongooseServerSelectionError: connect ECONNREFUSED 127.0.0.1:27017\n    at _handleConnectionErrors (/app/node_modules/mongoose/lib/connection.js:897:11)\n", "27017"},
+	{"postgres refused", "Error: connect ECONNREFUSED 127.0.0.1:5432\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1555:16) {\n  errno: -111,\n  code: 'ECONNREFUSED',\n", "5432"},
+}
+
+// Healthy output that happens to contain "error" words: nothing may be said.
+var liveHealthy = []string{
+	"Server listening on port 3000\nGET /api/errors 200 4.123 ms - 2\n",
+	"[3:14:09 PM] Found 0 errors. Watching for file changes.\n",
+	"error handling middleware registered\nconnected to MongoDB\n",
+	"  VITE v5.0.0  ready in 300 ms\n  ➜  Local:   http://localhost:5173/\n",
+	"webpack compiled successfully\nNo issues found.\n",
+	"[nodemon] restarting due to changes...\n[nodemon] starting `node server.js`\n",
+	"warn: retrying in 5s (error count 0)\nINFO errors=0 warnings=0\n",
+}
+
+func TestLiveTrigger(t *testing.T) {
+	for _, c := range liveErrors {
+		if !liveTrigger.MatchString(c.out) {
+			t.Errorf("%s: not noticed", c.name)
+		}
+	}
+	for _, h := range liveHealthy {
+		if liveTrigger.MatchString(h) {
+			t.Errorf("healthy output noticed: %q", h)
+		}
+	}
+}
+
+func TestLiveDiagnosis(t *testing.T) {
+	for _, c := range liveErrors {
+		d := liveDiagnosis(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, c.out)
+		if d == nil || !strings.Contains(d.Cause+strings.Join(d.Checks, " "), c.want) {
+			t.Errorf("%s: got %+v, want %q", c.name, d, c.want)
+		}
+	}
+	for _, h := range liveHealthy {
+		if d := liveDiagnosis(&Target{Lang: "node"}, h); d != nil {
+			t.Errorf("healthy output diagnosed: %q -> %s", h, d.Cause)
+		}
+	}
+}
