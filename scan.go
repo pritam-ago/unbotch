@@ -471,6 +471,13 @@ var goListen = regexp.MustCompile(`(?:ListenAndServe(?:TLS)?|Listen|\.Run|\.Star
 
 // goPortLit: an address or port kept in a variable or a config default, like
 // defaultAddress = ":9090", port = "8080" or `conf:"default:0.0.0.0:3000"`.
+// Ports in config files (HttpPort = 8000, server_port: 8080, port: 5001) and Go constants.
+var (
+	configExts  = []string{".ini", ".yml", ".yaml", ".toml", ".conf"}
+	configPort  = regexp.MustCompile(`(?i)^\s*(?:http_?port|server_?port|app_?port|api_?port|port)\s*[:=]\s*["']?(\d{2,5})["']?\s*$`)
+	goPortConst = regexp.MustCompile(`(?i)\b\w*port\w*\s*(?:int\s*)?=\s*(\d{4,5})\b`)
+)
+
 var goFlagPort = regexp.MustCompile(`flag\.\w+\([^\n]*"(?:port|addr|listen|http)[\w-]*"[^\n]*?"[^"\s]*?:?(\d{2,5})"`)
 
 var goPortLit = regexp.MustCompile(`(?i)(?:addr|address|host|port|listen)\w*\W[^\n]*?"(?:default:)?[\w.\[\]]*:?(\d{4,5})"`)
@@ -539,9 +546,24 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		} else if f, l, _ := grepIn(root, mainDir, 1, []string{".go"}, regexp.MustCompile(`\.Run\(\s*\)`)); f != "" && strings.Contains(mod+readIn(root, mainDir, filepath.Base(f)), "gin-gonic/gin") {
 			p.Port = 8080
 			p.guess("port", fmt.Sprintf("gin's default, from %s:%d", f, l))
+		} else if f, l, sub := grepIn(root, mainDir, 1, configExts, configPort); f != "" {
+			p.Port = atoi(sub[1])
+			p.guess("port", fmt.Sprintf("%s:%d", f, l))
 		} else if n, why := envPort(root, dir); n > 0 {
 			p.Port = n
 			p.guess("port", why)
+		} else if len(mains) == 1 { // one program: its port may be anywhere in the module
+			for _, re := range []*regexp.Regexp{goPortConst, configPort} {
+				exts := []string{".go"}
+				if re == configPort {
+					exts = configExts
+				}
+				if f, l, sub := grepIn(root, dir, 3, exts, re); f != "" {
+					p.Port = atoi(sub[1])
+					p.guess("port", fmt.Sprintf("%s:%d", f, l))
+					break
+				}
+			}
 		}
 		if p.Port > 0 {
 			p.role = "backend"

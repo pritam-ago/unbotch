@@ -120,6 +120,10 @@ var scanFixes = []struct {
 	{"go port as a flag default", map[string]string{
 		"go.mod": "module x\n\ngo 1.22\n", "app.go": "package main\n\nimport \"flag\"\n\nfunc main() {\n\tflag.StringVar(&port, \"port\", getEnv(\"WHOAMI_PORT_NUMBER\", \"80\"), \"port\")\n}\n"},
 		func(pl *Plan) string { return wantField(pl, "x", "port", "80") }},
+	{"go port in a config file or constant", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "cmd/server/main.go": "package main\n\nfunc main() {}\n",
+		"internal/config/config.go": "package config\n\nconst defaultServerPort = 8080\n"},
+		func(pl *Plan) string { return wantField(pl, "server", "port", "8080") }},
 }
 
 func TestScanFixes(t *testing.T) {
