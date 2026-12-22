@@ -61,6 +61,10 @@ var scanFixes = []struct {
 			}
 			return ""
 		}},
+	{"requirements in a folder", map[string]string{
+		"requirements.txt": "-r requirements/common.txt\n", "requirements/common.txt": "flask==3.0\npsycopg2==2.9\n",
+		"flasky.py": "from app import create_app\napp = create_app()\n", "app/__init__.py": "from flask import Flask\ndef create_app():\n    return Flask(__name__)\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "postgres") }},
 }
 
 func TestScanFixes(t *testing.T) {

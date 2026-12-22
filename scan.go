@@ -491,6 +491,11 @@ func scanPython(root, dir string) ([]*Part, bool) {
 	for _, f := range []string{"requirements.txt", "pyproject.toml", "Pipfile", "setup.py", "setup.cfg"} {
 		deps += strings.ToLower(readIn(root, dir, f))
 	}
+	more, _ := filepath.Glob(filepath.Join(root, dir, "requirements", "*.txt")) // -r requirements/common.txt
+	for _, f := range more {
+		b, _ := os.ReadFile(f)
+		deps += strings.ToLower(string(b))
+	}
 	django := existsIn(root, dir, "manage.py")
 	if deps == "" && !django {
 		return nil, false
