@@ -123,3 +123,13 @@ func TestRuleLocalhostIPv6(t *testing.T) {
 		t.Errorf("%+v", d)
 	}
 }
+
+// Docker's own wording for a busy port goes through the same port checks.
+func TestRuleDockerPortAllocated(t *testing.T) {
+	p := strconv.Itoa(freeTestPort(t))
+	out := "Error response from daemon: driver failed programming external connectivity on endpoint shop-db-1: Bind for 0.0.0.0:" + p + " failed: port is already allocated\n"
+	d := diagnose(&Target{Cmd: []string{"docker", "compose", "up"}}, &Result{exit: 1, out: out})
+	if !strings.Contains(d.Cause, "port "+p+" was busy a moment ago") {
+		t.Errorf("%+v", d)
+	}
+}

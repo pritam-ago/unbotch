@@ -166,11 +166,11 @@ func notFound(t *Target, r *Result) *Diagnosis {
 }
 
 func portRule(t *Target, r *Result) *Diagnosis {
-	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|port \d+ (is|was) (already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|EACCES.*:\d+|listen tcp.*(bind|permission)|BindException`).MatchString(r.out) {
+	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|port \d+ (is|was) (already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|EACCES.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated`).MatchString(r.out) {
 		return nil
 	}
 	port := 0
-	for _, re := range []string{`(?i)EADDRINUSE[^\n]*?:(\d{2,5})\b`, `EACCES[^\n]*?:(\d{2,5})\b`, `listen tcp[^\n]*?:(\d{2,5}): bind`,
+	for _, re := range []string{`(?i)EADDRINUSE[^\n]*?:(\d{2,5})\b`, `EACCES[^\n]*?:(\d{2,5})\b`, `listen tcp[^\n]*?:(\d{2,5}): bind`, `Bind for [^\s]*?:(\d{2,5}) failed`,
 		`(?i)port (\d{2,5}) (?:is|was)`, `(?i)in use[^\n]*?:(\d{2,5})\b`, `(?i):(\d{2,5})[^\n]*in use`, `\('[^']*', (\d{2,5})\)`} {
 		if m := find(re, r.out); m != nil {
 			port, _ = strconv.Atoi(m[1])
