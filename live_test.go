@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Real output from dev servers that keep running after an error.
@@ -65,6 +66,43 @@ func TestLiveOnce(t *testing.T) {
 		"let n = 0;\nconst iv = setInterval(() => {\n  console.error(line);\n  if (++n === 4) { clearInterval(iv); console.log('still serving'); }\n}, 700);\n"
 	out, code, _ := runIn(t, setup(t, map[string]string{"app.js": app}), "app.js")
 	if code != 0 || strings.Count(out, "While it runs:") != 1 || !strings.Contains(out, "couldn't connect to 127.0.0.1:"+p) || !strings.Contains(out, "still serving") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+}
+
+// With -y, a safe fix found while it runs stops our own program, applies the fix and starts it again.
+func TestLiveRestart(t *testing.T) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	p := strconv.Itoa(freeTestPort(t))
+	startPy(t, listenPy, p) // the "database" is up by the time unbotch checks
+	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	// First run: reports a refused connection and keeps running. Second run: works and exits.
+	app := "const fs = require('fs');\nif (fs.existsSync('ran')) { console.log('connected'); process.exit(0); }\n" +
+		"fs.writeFileSync('ran', '1');\nconsole.error('Error: connect ECONNREFUSED 127.0.0.1:" + p + "');\nsetTimeout(() => {}, 30000);\n"
+	s := time.Now()
+	out, code, _ := runIn(t, setup(t, map[string]string{"app.js": app}), "-y", "app.js")
+	if code != 0 || !strings.Contains(out, "connected") || !strings.Contains(out, "Working") || time.Since(s) > 20*time.Second {
+		t.Errorf("exit %d after %s\n%s", code, time.Since(s), out)
+	}
+}
+
+// A fix already applied isn't a reason to stop the program again.
+func TestLiveRestartsOnce(t *testing.T) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	p := strconv.Itoa(freeTestPort(t))
+	startPy(t, listenPy, p)
+	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	app := "console.error('Error: connect ECONNREFUSED 127.0.0.1:" + p + "');\nsetTimeout(() => console.log('done waiting'), 3000);\n"
+	out, code, _ := runIn(t, setup(t, map[string]string{"app.js": app}), "-y", "app.js")
+	if code != 0 || strings.Count(out, "Stopping it to fix") != 1 || !strings.Contains(out, "done waiting") {
 		t.Errorf("exit %d\n%s", code, out)
 	}
 }

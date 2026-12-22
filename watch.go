@@ -16,8 +16,9 @@ import (
 // watch reports on a program while it runs, and returns once done is closed.
 // With status: where it listens, or that it's still quiet after slow. Always: once, a
 // setting the program says is missing when .env has a value for it; and problems the
-// program reports while it keeps running, once per cause.
-func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) {
+// program reports while it keeps running, once per cause. It returns the last of those
+// that has a fix; with -y and a safe fix it stops the program for it, and says restart.
+func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) (live *Diagnosis, restart bool) {
 	env := parseEnvFile(".env")
 	start := time.Now()
 	var seen int64
@@ -48,6 +49,15 @@ func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, st
 					said[d.Cause] = true
 					d.live = true
 					d.print(0)
+					if len(d.Fixes) > 0 && !t.tried[d.Fixes[0].Desc] {
+						live = d
+						if f := d.Fixes[0]; t.yes && f.Safe {
+							say(bold("\nStopping it to fix: ") + f.Desc)
+							stopTree(pid)
+							return d, true
+						}
+						say(dim("  fix: " + d.Fixes[0].Desc + ". Stop the program (Ctrl+C) and I'll ask before doing it"))
+					}
 				}
 			}
 		}

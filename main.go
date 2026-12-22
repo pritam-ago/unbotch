@@ -87,10 +87,14 @@ func loop(t *Target, o options) int {
 	tried := map[string]bool{}
 	var applied []Fix
 	last := ""
+	t.yes, t.tried = o.yes && !o.dry, tried
 	for round := 0; ; round++ {
 		say(dim("> " + t.String()))
 		r := t.run()
-		if r.ok() || r.interrupted {
+		var d *Diagnosis
+		if r.live != nil && (r.restart || r.interrupted) {
+			d = r.live // found while it ran, and already shown. It has stopped now: offer the fix
+		} else if r.ok() || r.interrupted {
 			if len(applied) > 0 {
 				say(green("\nWorking. What fixed it:"))
 				for _, f := range applied {
@@ -102,13 +106,15 @@ func loop(t *Target, o options) int {
 			}
 			return r.exit
 		}
-		start := time.Now()
-		d := diagnose(t, r)
-		if d.Cause == last {
-			say(yellow("\nThat fix didn't solve it."))
+		if d == nil {
+			start := time.Now()
+			d = diagnose(t, r)
+			if d.Cause == last {
+				say(yellow("\nThat fix didn't solve it."))
+			}
+			last = d.Cause
+			d.print(time.Since(start))
 		}
-		last = d.Cause
-		d.print(time.Since(start))
 		if o.dry || round >= 8 {
 			return r.exit
 		}
