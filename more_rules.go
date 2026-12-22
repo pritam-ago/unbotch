@@ -307,5 +307,14 @@ func goMore(t *Target, r *Result) *Diagnosis {
 		d.advise("install Go %s or newer from go.dev/dl", m[1])
 		return d
 	}
+	if m := find(`cgo: C compiler "([^"]+)" not found|requires cgo to work`, r.out); m != nil {
+		d := &Diagnosis{Cause: "a package here needs cgo, and cgo needs a C compiler"}
+		if m[1] != "" {
+			d.check("%s isn't on your PATH", m[1])
+		}
+		d.advise("install one (Windows: MSYS2's mingw-w64-ucrt-x86_64-gcc; Linux: build-essential; macOS: xcode-select --install) and build with CGO_ENABLED=1")
+		d.advise("or use a pure Go package instead, like modernc.org/sqlite for SQLite")
+		return d
+	}
 	return nil
 }
