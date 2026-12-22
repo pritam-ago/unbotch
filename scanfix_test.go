@@ -44,6 +44,15 @@ var scanFixes = []struct {
 	{"go port in a variable", map[string]string{
 		"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nconst defaultAddress = \":9090\"\n\nfunc main() {}\n"},
 		func(pl *Plan) string { return wantField(pl, "x", "port", "9090") }},
+	{"tools aren't services", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "cmd/api/main.go": "package main\n\nfunc main() {}\n",
+		"tools/gen/main.go": "package main\n\nfunc main() {}\n", "examples/hello/main.go": "package main\n\nfunc main() {}\n"},
+		func(pl *Plan) string {
+			if len(pl.Parts) != 1 {
+				return "want only api"
+			}
+			return ""
+		}},
 }
 
 func TestScanFixes(t *testing.T) {

@@ -407,6 +407,10 @@ var goListen = regexp.MustCompile(`(?:ListenAndServe(?:TLS)?|Listen|\.Run|\.Star
 // defaultAddress = ":9090", port = "8080" or `conf:"default:0.0.0.0:3000"`.
 var goPortLit = regexp.MustCompile(`(?i)(?:addr|address|host|port|listen)\w*\W[^\n]*?"(?:default:)?[\w.\[\]]*:?(\d{4,5})"`)
 
+// Folders whose programs are helpers, not parts of the running project.
+var goNotParts = map[string]bool{"testdata": true, "tools": true, "tooling": true, "scripts": true, "hack": true,
+	"examples": true, "example": true, "_examples": true}
+
 // scanGo makes a part of every main package in the module in dir. go run names it after its folder.
 func scanGo(root, dir string) ([]*Part, bool) {
 	mod := readIn(root, dir, "go.mod")
@@ -424,7 +428,7 @@ func scanGo(root, dir string) ([]*Part, bool) {
 			return nil
 		}
 		rel, _ := filepath.Rel(base, p)
-		if p != base && (scanSkip[e.Name()] || e.Name() == "testdata" || strings.HasPrefix(e.Name(), ".") ||
+		if p != base && (scanSkip[e.Name()] || goNotParts[e.Name()] || strings.HasPrefix(e.Name(), ".") ||
 			existsIn(base, rel, "go.mod") || strings.Count(filepath.ToSlash(rel), "/") >= 3) {
 			return filepath.SkipDir // another module has its own go.mod and is scanned on its own
 		}
