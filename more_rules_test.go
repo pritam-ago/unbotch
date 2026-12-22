@@ -51,6 +51,8 @@ var moreCases = []ruleCase{
 	{name: "docker not running windows", lang: "", out: "error during connect: Get \"http://%2F%2F.%2Fpipe%2FdockerDesktopLinuxEngine/v1.47/containers/json\": open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.\n", want: "Docker", fix: "?"},
 	{name: "crlf script", lang: "", out: "/usr/bin/env: 'bash\r': No such file or directory\n", want: "entrypoint.sh", fix: "", files: map[string]string{"entrypoint.sh": "#!/usr/bin/env bash\r\necho starting\r\n", "ok.sh": "#!/bin/sh\necho fine\n"}},
 	{name: "crlf command", lang: "", out: "./build.sh: line 2: $'\\r': command not found\n", want: "Windows line endings", fix: ""},
+	{name: "go too old", lang: "go", out: "go: go.mod requires go >= 1.23.0 (running go 1.21.5; GOTOOLCHAIN=local)\n", want: "needs Go 1.23.0, and this is Go 1.21.5", fix: "GOTOOLCHAIN=auto"},
+	{name: "go much too old", lang: "go", out: "# example.com/app\nnote: module requires Go 1.22\n./main.go:5:2: undefined: slices\n", want: "needs Go 1.22", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {

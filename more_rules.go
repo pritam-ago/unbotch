@@ -291,3 +291,21 @@ func crlfScripts() []string {
 	})
 	return found
 }
+
+// ---- Go ----
+
+func goMore(t *Target, r *Result) *Diagnosis {
+	if m := find(`go\.mod requires go >= ([\d.]+) \(running go ([\d.]+)`, r.out); m != nil {
+		d := &Diagnosis{Cause: fmt.Sprintf("this module needs Go %s, and this is Go %s", m[1], m[2])}
+		d.Fixes = []Fix{{Desc: "run with GOTOOLCHAIN=auto, so Go downloads Go " + m[1] + " for this project",
+			Keep:  "install Go " + m[1] + " or newer from go.dev/dl",
+			Apply: func() error { t.setEnv("GOTOOLCHAIN", "auto"); return nil }}}
+		return d
+	}
+	if m := find(`note: module requires Go ([\d.]+)`, r.out); m != nil {
+		d := &Diagnosis{Cause: "this module needs Go " + m[1] + ", which is newer than the Go installed here"}
+		d.advise("install Go %s or newer from go.dev/dl", m[1])
+		return d
+	}
+	return nil
+}
