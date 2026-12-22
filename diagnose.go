@@ -36,6 +36,9 @@ func diagnose(t *Target, r *Result) *Diagnosis {
 			if d.File == "" {
 				d.File, d.Line = where(t, r)
 			}
+			if pkg, dir := outsideModule(r.out); pkg != "" && (t.Lang == "node" || t.Lang == "") {
+				d.check("Node loaded %s from %s, outside this project. A stray node_modules there can hide a missing install", pkg, dir)
+			}
 			return d
 		}
 	}

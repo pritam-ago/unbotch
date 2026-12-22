@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -52,5 +53,19 @@ func checkRule(t *testing.T, c ruleCase) {
 		t.Errorf("it can only explain, but offers %q", d.Fixes[0].Desc)
 	case c.fix != "" && (len(d.Fixes) == 0 || !strings.Contains(d.Fixes[0].Desc, c.fix)):
 		t.Errorf("want the fix %q, got %+v", c.fix, d.Fixes)
+	}
+}
+
+// Node finds packages in parent folders too, so a stray node_modules can hide a missing install.
+func TestRuleOutsideNodeModules(t *testing.T) {
+	far := filepath.Join(t.TempDir(), "node_modules", "ms", "index.js")
+	out := "TypeError: ms is not a function\n    at Object.<anonymous> (" + far + ":3:1)\n"
+	d := diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{exit: 1, out: out})
+	if !strings.Contains(strings.Join(d.Checks, "\n"), "Node loaded ms from "+filepath.Dir(filepath.Dir(far))+", outside this project") {
+		t.Errorf("%+v", d)
+	}
+	near := strings.Replace(out, far, filepath.Join("node_modules", "ms", "index.js"), 1)
+	if d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: near}); strings.Contains(strings.Join(d.Checks, "\n"), "outside") {
+		t.Errorf("inside the project: %+v", d)
 	}
 }

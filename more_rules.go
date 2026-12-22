@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -86,4 +88,16 @@ func nodeABI(v string) string {
 		return n
 	}
 	return "with module version " + v
+}
+
+var moduleFile = regexp.MustCompile(`((?:[A-Za-z]:)?[\\/][^\s:()'"]*?[\\/]node_modules)[\\/]((?:@[^\\/\s]+[\\/])?[^\\/\s:()'"]+)`)
+
+// outsideModule finds a package Node loaded from a node_modules folder outside this project.
+func outsideModule(out string) (pkg, dir string) {
+	for _, m := range moduleFile.FindAllStringSubmatch(out, -1) {
+		if relPath(m[1]) == "" && filepath.IsAbs(m[1]) {
+			return strings.ReplaceAll(m[2], `\`, "/"), m[1]
+		}
+	}
+	return "", ""
 }
