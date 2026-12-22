@@ -130,6 +130,16 @@ func grepIn(root, dir string, depth int, exts []string, re *regexp.Regexp) (stri
 
 var testFile = regexp.MustCompile(`_test\.go$|\.(?:test|spec)\.[jt]sx?$|^test_.*\.py$|_test\.py$`)
 
+// sortedKeys gives a map's keys in order: Go's map order changes between runs, and a plan must not.
+func sortedKeys(m map[string]string) []string {
+	var ks []string
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	return ks
+}
+
 func partName(dir, fallback string) string {
 	if dir == "." {
 		if fallback != "" {
@@ -187,8 +197,8 @@ func envNeeds(root, dir string, p *Part) {
 			scheme := map[string]string{"mongodb": "mongodb", "mongodb+srv": "mongodb", "postgres": "postgres", "postgresql": "postgres",
 				"mysql": "mysql", "redis": "redis", "amqp": "rabbitmq", "kafka": "kafka"}[strings.ToLower(m[1])]
 			if scheme == "" {
-				for s, port := range servicePort {
-					if port == m[3] {
+				for _, s := range sortedKeys(servicePort) {
+					if servicePort[s] == m[3] {
 						scheme = s
 					}
 				}
@@ -325,9 +335,9 @@ func scanNode(root, dir string) ([]*Part, bool) {
 		p.Test = run("test")
 		p.guess("test", `package.json script "test"`)
 	}
-	for dep, svc := range nodeServices {
+	for _, dep := range sortedKeys(nodeServices) {
 		if pkg.has(dep) {
-			p.needFrom(svc, "package "+dep)
+			p.needFrom(nodeServices[dep], "package "+dep)
 		}
 	}
 	schema := filepath.Join("prisma", "schema.prisma")
@@ -382,8 +392,9 @@ func scanNode(root, dir string) ([]*Part, bool) {
 			p.talksTo, p.talksFrom = atoi(m[1]), f
 		} else {
 			for _, f := range []string{".env", ".env.example", ".env.local", ".env.development"} {
-				for _, v := range parseEnvFile(filepath.Join(root, dir, f)) {
-					if m := nodeTalksTo.FindStringSubmatch(v); m != nil {
+				env := parseEnvFile(filepath.Join(root, dir, f))
+				for _, k := range sortedKeys(env) {
+					if m := nodeTalksTo.FindStringSubmatch(env[k]); m != nil {
 						p.talksTo, p.talksFrom = atoi(m[1]), filepath.ToSlash(filepath.Join(dir, f))
 					}
 				}
@@ -452,9 +463,9 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		p.guess("test", "go.mod")
 		p.guess("run", "package main in "+filepath.ToSlash(filepath.Join(dir, m)))
 		direct := regexp.MustCompile(`(?m)^.*// indirect.*$`).ReplaceAllString(mod, "") // what a dependency needs, not this program
-		for path, svc := range goServices {
+		for _, path := range sortedKeys(goServices) {
 			if strings.Contains(direct, path) {
-				p.needFrom(svc, "go.mod requires "+path)
+				p.needFrom(goServices[path], "go.mod requires "+path)
 			}
 		}
 		envNeeds(root, dir, p)

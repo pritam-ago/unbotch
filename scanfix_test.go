@@ -135,3 +135,19 @@ func wantField(pl *Plan, part, key, want string) string {
 	}
 	return fmt.Sprintf("no part %q, only %s", part, strings.Join(names, ", "))
 }
+
+// The same project always gives the same plan, reasons included: init twice writes the same file.
+func TestScanIsStable(t *testing.T) {
+	dir := setup(t, map[string]string{
+		"go.mod":              "module x\n\ngo 1.22\n\nrequire (\n\tgithub.com/jackc/pgx/v5 v5.5.0\n\tgithub.com/redis/go-redis/v9 v9.3.0\n\tgithub.com/rabbitmq/amqp091-go v1.9.0\n)\n",
+		"main.go":             "package main\n\nfunc main() {}\n",
+		"web/package.json":    `{"scripts":{"dev":"node s.js"},"dependencies":{"express":"4","pg":"8","ioredis":"5","mongoose":"8"}}`,
+		"py/requirements.txt": "flask\npsycopg2\nredis\npymongo\n", "py/app.py": "from flask import Flask\napp = Flask(__name__)\n",
+	})
+	first := scanProject(dir).Explain()
+	for i := 0; i < 20; i++ {
+		if again := scanProject(dir).Explain(); again != first {
+			t.Fatalf("scan %d differs:\n%s\nfirst:\n%s", i+2, again, first)
+		}
+	}
+}
