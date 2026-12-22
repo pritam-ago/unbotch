@@ -332,3 +332,66 @@ func TestServiceNotRunning(t *testing.T) {
 		t.Errorf("%+v", d)
 	}
 }
+
+// Another copy of the same program holds the port.
+func TestAnotherCopy(t *testing.T) {
+	if !has("go") {
+		t.Skip("go not installed")
+	}
+	dir := setup(t, map[string]string{"go.mod": "module x\n\ngo 1.22\n",
+		"srv/main.go": "package main\n\nimport (\n\t\"log\"\n\t\"net/http\"\n\t\"os\"\n)\n\nfunc main() {\n\tlog.Fatal(http.ListenAndServe(\"127.0.0.1:\"+os.Args[1], nil))\n}\n"})
+	exe := filepath.Join(t.TempDir(), "srv")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	b := exec.Command("go", "build", "-o", exe, "./srv")
+	b.Dir = dir
+	if out, err := b.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	l.Close()
+	first := exec.Command(exe, p)
+	if err := first.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { first.Process.Kill(); first.Wait() })
+	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	out, code, _ := runIn(t, dir, "go", "run", "./srv", p)
+	if code == 0 || !strings.Contains(out, "another copy of this app is already running (PID "+strconv.Itoa(first.Process.Pid)+")") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+}
+
+func TestProgNames(t *testing.T) {
+	mod := setup(t, map[string]string{"go.mod": "module example.com/thing/v2\n\ngo 1.22\n"})
+	for _, c := range []struct {
+		cmd  []string
+		want string // one of the names; "" means none
+	}{
+		{[]string{"node", "s.js"}, ""},
+		{[]string{"python3", "a.py"}, ""},
+		{[]string{"java", "Main.java"}, ""},
+		{[]string{"npm", "run", "dev"}, ""},
+		{[]string{"go", "run", "./cmd/app"}, "app"},
+		{[]string{"go", "run", "-race", "./cmd/app"}, "app"},
+		{[]string{"go", "run", "main.go"}, "main"},
+		{[]string{"go", "run", mod}, "thing"},
+		{[]string{"go", "run", mod}, filepath.Base(mod)},
+		{[]string{"./server", "-p", "80"}, "server"},
+	} {
+		got := (&Target{Cmd: c.cmd}).progNames()
+		if (c.want == "") != (got == nil) || (c.want != "" && !contains(got, c.want)) {
+			t.Errorf("%v: got %q, want %q", c.cmd, got, c.want)
+		}
+	}
+	if !sameProg("server.exe", []string{"server"}) || !sameProg("unbotch-test", []string{"unbotch-test-server-app"}) || sameProg("node", []string{"server"}) {
+		t.Error("sameProg")
+	}
+}

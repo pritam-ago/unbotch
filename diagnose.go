@@ -183,7 +183,7 @@ func portRule(t *Target, r *Result) *Diagnosis {
 		return &Diagnosis{Cause: "the port this program wants is already in use, but the error doesn't say which one",
 			Advice: []string{"check it with: unbotch port <number>"}}
 	}
-	d := explainPort(port)
+	d := explainPort(port, t.progNames())
 	if d.ok {
 		d.ok = false
 		d.Cause = fmt.Sprintf("port %d was busy a moment ago, but it's free now", port)
