@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A rule case: real error text, what the diagnosis must say, and its fix.
@@ -93,5 +95,22 @@ func TestRuleNeverShowsPassword(t *testing.T) {
 				t.Error(s)
 			}
 		}
+	}
+}
+
+// Node 17+ tries localhost as ::1 first. A server listening only on 127.0.0.1 then looks refused.
+func TestRuleLocalhostIPv6(t *testing.T) {
+	p := strconv.Itoa(freeTestPort(t))
+	startPy(t, listenPy, p)
+	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if listening("[::1]:" + p) {
+		t.Skip("something listens on ::1 too")
+	}
+	out := "MongooseServerSelectionError: connect ECONNREFUSED ::1:" + p + "\n"
+	d := diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{exit: 1, out: out})
+	if !strings.Contains(d.Cause, "localhost means ::1") || !strings.Contains(strings.Join(d.Advice, " "), "127.0.0.1:"+p) {
+		t.Errorf("%+v", d)
 	}
 }

@@ -175,3 +175,16 @@ func migrateCommand() []string {
 	}
 	return nil
 }
+
+// ipv6Local: Node 17 and newer try localhost as ::1 first. A server that only listens on
+// 127.0.0.1 then refuses, though it's running. Checked on this machine before saying so.
+func ipv6Local(t *Target, r *Result) *Diagnosis {
+	m := find(`(?:ECONNREFUSED|refused)[^\n]*?(?:\[::1\]|::1):(\d{2,5})`, r.out)
+	if m == nil || !listening("127.0.0.1:"+m[1]) || listening("[::1]:"+m[1]) {
+		return nil
+	}
+	d := &Diagnosis{Cause: "localhost means ::1 (IPv6) here, but the server only listens on 127.0.0.1 (IPv4)"}
+	d.check("I connected to 127.0.0.1:%s fine, and ::1:%s refused", m[1], m[1])
+	d.advise("use 127.0.0.1:%s instead of localhost:%s in the address", m[1], m[1])
+	return d
+}
