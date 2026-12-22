@@ -17,6 +17,8 @@ type ruleCase struct {
 var moreCases = []ruleCase{
 	{name: "node openssl", lang: "node", out: "node:internal/crypto/hash:71\n  this[kHandle] = new _Hash(algorithm, xofLen);\n  ^\n\nError: error:0308010C:digital envelope routines::unsupported\n    at new Hash (node:internal/crypto/hash:71:19)\n    at Object.createHash (node:crypto:133:10)\n    at module.exports (/app/node_modules/webpack/lib/util/createHash.js:135:53) {\n  opensslErrorStack: [ 'error:03000086:digital envelope routines::initialization error' ],\n  library: 'digital envelope routines',\n  reason: 'unsupported',\n  code: 'ERR_OSSL_EVP_UNSUPPORTED'\n}\n",
 		want: "turned off", fix: "--openssl-legacy-provider"},
+	{name: "npm eresolve", lang: "node", out: "npm ERR! code ERESOLVE\nnpm ERR! ERESOLVE unable to resolve dependency tree\nnpm ERR! \nnpm ERR! While resolving: shop@0.1.0\nnpm ERR! Found: react@18.2.0\nnpm ERR! node_modules/react\nnpm ERR!   react@\"^18.2.0\" from the root project\nnpm ERR! \nnpm ERR! Could not resolve dependency:\nnpm ERR! peer react@\"^16.8.5 || ^17.0.0\" from react-beautiful-dnd@13.1.1\n", want: "react-beautiful-dnd@13.1.1 wants react@\"^16.8.5 || ^17.0.0\", but the project has react@18.2.0", fix: "--legacy-peer-deps"},
+	{name: "npm 10 eresolve", lang: "node", out: "npm error code ERESOLVE\nnpm error ERESOLVE could not resolve\nnpm error Found: eslint@9.0.0\nnpm error Could not resolve dependency:\nnpm error peer eslint@\"^8.0.0\" from eslint-plugin-react@7.30.0\n", want: "eslint-plugin-react@7.30.0 wants eslint@\"^8.0.0\"", fix: "--legacy-peer-deps"},
 }
 
 func TestMoreRules(t *testing.T) {
