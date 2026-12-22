@@ -198,7 +198,7 @@ func TestScanRootStartsAll(t *testing.T) {
 	if len(pl.Parts) != 1 || !strings.Contains(pl.Text, "frontend") {
 		t.Fatalf("want only the root part:\n%s", pl.RunMD())
 	}
-	wantPart(t, pl.Parts[0], Part{Folder: ".", Install: "npm install", Run: "npm run dev", Port: 5000, Needs: []string{"mongodb"}})
+	wantPart(t, pl.Parts[0], Part{Folder: ".", Install: "npm install && npm install --prefix frontend", Run: "npm run dev", Port: 5000, Needs: []string{"mongodb"}})
 
 	pl = scanProject(setup(t, map[string]string{
 		"package.json":          `{"name":"mono","private":true,"workspaces":["apps/*"],"scripts":{"dev":"turbo run dev","build":"turbo run build"},"devDependencies":{"turbo":"2"}}`,

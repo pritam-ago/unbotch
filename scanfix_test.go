@@ -1,0 +1,57 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// General mistakes found by scanning 20 public projects (docs/scan-scores.md), each as a
+// small made-up project. check returns what's wrong, or "".
+var scanFixes = []struct {
+	name  string
+	files map[string]string
+	check func(*Plan) string
+}{
+	{"folded parts keep their installs", map[string]string{
+		"package.json":      `{"name":"shop","scripts":{"dev":"concurrently \"npm run server\" \"npm run client\"","server":"node backend/server.js","client":"npm start --prefix frontend"},"dependencies":{"express":"4"}}`,
+		"package-lock.json": "{}", "frontend/package.json": `{"scripts":{"start":"react-scripts start"},"dependencies":{"react":"18"}}`},
+		func(pl *Plan) string {
+			return wantField(pl, "shop", "install", "npm install && npm install --prefix frontend")
+		}},
+}
+
+func TestScanFixes(t *testing.T) {
+	for _, c := range scanFixes {
+		t.Run(c.name, func(t *testing.T) {
+			pl := scanProject(setup(t, c.files))
+			if msg := c.check(pl); msg != "" {
+				t.Errorf("%s\n%s", msg, pl.RunMD())
+			}
+		})
+	}
+}
+
+// wantField checks one field of a part; want "" means it must be empty.
+func wantField(pl *Plan, part, key, want string) string {
+	for _, p := range pl.Parts {
+		if p.Name != part {
+			continue
+		}
+		got := ""
+		for _, f := range p.fields() {
+			if f[0] == key {
+				got = f[1]
+			}
+		}
+		if got != want {
+			return fmt.Sprintf("%s: want %s %q, got %q", part, key, want, got)
+		}
+		return ""
+	}
+	var names []string
+	for _, p := range pl.Parts {
+		names = append(names, p.Name)
+	}
+	return fmt.Sprintf("no part %q, only %s", part, strings.Join(names, ", "))
+}

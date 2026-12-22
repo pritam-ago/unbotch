@@ -682,6 +682,17 @@ func scanC(root, dir string) ([]*Part, bool) {
 	return nil, false
 }
 
+// installIn says how a Node package manager installs in another folder.
+func installIn(install, folder string) string {
+	switch {
+	case strings.HasPrefix(install, "yarn"):
+		return "--cwd " + folder
+	case strings.HasPrefix(install, "pnpm"):
+		return "--dir " + folder
+	}
+	return "--prefix " + folder
+}
+
 var startsAll = regexp.MustCompile(`concurrently|npm-run-all|\brun-p\b|\bturbo\b|nx run-many|lerna run|--workspaces|\s-ws\b|pnpm (?:-r|--recursive)|yarn workspaces|--prefix|--filter`)
 
 // rootStartsAll: when the root's run script starts the other Node parts itself (concurrently,
@@ -705,6 +716,10 @@ func rootStartsAll(root string, pl *Plan) {
 			continue
 		}
 		folded = append(folded, p.Folder)
+		if len(pkg.Workspaces) == 0 && p.Install != "" { // without workspaces, each folder installs on its own
+			top.Install += " && " + strings.Replace(p.Install, " install", " install "+installIn(p.Install, p.Folder), 1)
+			top.guess("install", top.Why["install"]+", and "+p.Folder+" has its own package.json")
+		}
 		for _, n := range p.Needs {
 			top.needFrom(n, p.Folder+" needs it")
 		}
