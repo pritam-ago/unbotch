@@ -52,6 +52,15 @@ func nodeMore(t *Target, r *Result) *Diagnosis {
 		d.advise("delete node_modules and run %s install here. I won't delete it for you", npmTool())
 		return d
 	}
+	yarn := find(`error (\S+): The engine "node" is incompatible with this module\. Expected version "([^"]+)"\. Got "([^"]+)"`, r.out)
+	if npm := find(`(?s)ERR! engine Not compatible with your version of node/npm: (\S+).*?Required: \{"node":"([^"]+)"\}.*?"node":"v?([^"]+)"`, r.out); yarn == nil && npm != nil {
+		yarn = npm
+	}
+	if yarn != nil {
+		d := &Diagnosis{Cause: fmt.Sprintf("%s needs Node %s, and this is Node %s", yarn[1], yarn[2], yarn[3])}
+		d.advise("install a Node version it supports (nvm, fnm or nodejs.org), then open a new terminal")
+		return d
+	}
 	return nil
 }
 
