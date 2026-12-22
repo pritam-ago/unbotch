@@ -1,0 +1,381 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// scanProject works out a plan for the folder root by reading its files. It never runs
+// anything from the project: no installs, no builds, no scripts.
+func scanProject(root string) *Plan {
+	pl := &Plan{Name: filepath.Base(root)}
+	if p := readJSONPkg(filepath.Join(root, "package.json")); p != nil && p.Name != "" {
+		pl.Name = p.Name
+	}
+	for _, dir := range projectDirs(root) {
+		parts, lib := scanDir(root, dir)
+		pl.Parts = append(pl.Parts, parts...)
+		if lib {
+			pl.Libraries = append(pl.Libraries, dir)
+		}
+	}
+	uniqueNames(pl.Parts)
+	linkParts(pl)
+	for _, p := range pl.Parts {
+		for _, n := range p.Needs {
+			if port := servicePort[n]; port != "" {
+				pl.Rules = append(pl.Rules, PlanRule{Match: ":" + port, Say: fmt.Sprintf("%s needs %s running on port %s", p.Name, n, port)})
+			}
+		}
+	}
+	switch {
+	case len(pl.Parts) == 0 && len(pl.Libraries) == 0:
+		pl.Text = "I found nothing to run here."
+	case len(pl.Parts) == 0:
+		pl.Text = "I found only libraries here, nothing to run: " + strings.Join(pl.Libraries, ", ")
+	}
+	return pl
+}
+
+// projectDirs lists root and its folders up to 3 deep, without dependencies, build output and VCS data.
+func projectDirs(root string) []string {
+	dirs := []string{"."}
+	filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
+		if err != nil || !e.IsDir() || p == root {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, p)
+		if scanSkip[e.Name()] || strings.HasPrefix(e.Name(), ".") || strings.Count(filepath.ToSlash(rel), "/") >= 3 {
+			return filepath.SkipDir
+		}
+		dirs = append(dirs, filepath.ToSlash(rel))
+		return nil
+	})
+	return dirs
+}
+
+var scanSkip = map[string]bool{"node_modules": true, "vendor": true, "venv": true, "env": true, "build": true, "dist": true,
+	"out": true, "target": true, "__pycache__": true, "coverage": true, "bin": true, "obj": true}
+
+// scanDir finds the runnable parts in one folder, and says whether it holds a library instead.
+func scanDir(root, dir string) ([]*Part, bool) {
+	var parts []*Part
+	lib := false
+	for _, f := range []func(string, string) ([]*Part, bool){scanNode} {
+		ps, l := f(root, dir)
+		parts, lib = append(parts, ps...), lib || l
+	}
+	return parts, lib && len(parts) == 0
+}
+
+// ---- reading files ----
+
+func readIn(root, dir, name string) string {
+	p := filepath.Join(root, dir, name)
+	if st, err := os.Stat(p); err != nil || st.IsDir() || st.Size() > 1<<20 {
+		return ""
+	}
+	b, _ := os.ReadFile(p)
+	return strings.ReplaceAll(string(b), "\r\n", "\n")
+}
+
+func existsIn(root, dir, name string) bool {
+	_, err := os.Stat(filepath.Join(root, dir, name))
+	return err == nil
+}
+
+// grepIn finds re in the files of dir with one of exts, up to depth folders down.
+// It returns the file (relative to root), line and submatches.
+func grepIn(root, dir string, depth int, exts []string, re *regexp.Regexp) (string, int, []string) {
+	var file string
+	var line int
+	var sub []string
+	base := filepath.Join(root, dir)
+	filepath.WalkDir(base, func(p string, e os.DirEntry, err error) error {
+		if err != nil || file != "" {
+			return filepath.SkipAll
+		}
+		rel, _ := filepath.Rel(base, p)
+		if e.IsDir() {
+			if p != base && (scanSkip[e.Name()] || strings.HasPrefix(e.Name(), ".") || strings.Count(filepath.ToSlash(rel), "/") >= depth) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !contains(exts, filepath.Ext(p)) {
+			return nil
+		}
+		if st, _ := e.Info(); st == nil || st.Size() > 1<<20 {
+			return nil
+		}
+		b, _ := os.ReadFile(p)
+		for i, l := range strings.Split(string(b), "\n") {
+			if m := re.FindStringSubmatch(l); m != nil {
+				r, _ := filepath.Rel(root, p)
+				file, line, sub = filepath.ToSlash(r), i+1, m
+				return filepath.SkipAll
+			}
+		}
+		return nil
+	})
+	return file, line, sub
+}
+
+func partName(dir, fallback string) string {
+	if dir == "." {
+		if fallback != "" {
+			return fallback
+		}
+		return "app"
+	}
+	return filepath.Base(dir)
+}
+
+func uniqueNames(parts []*Part) {
+	seen := map[string]int{}
+	for _, p := range parts {
+		if seen[p.Name]++; seen[p.Name] > 1 {
+			p.Name = fmt.Sprintf("%s-%d", p.Name, seen[p.Name])
+		}
+	}
+}
+
+// ---- what a part needs ----
+
+// Services by the name plans use, with their usual port.
+var servicePort = map[string]string{"postgres": "5432", "mysql": "3306", "redis": "6379", "mongodb": "27017",
+	"rabbitmq": "5672", "kafka": "9092", "elasticsearch": "9200"}
+
+// needFrom adds a service the part needs, with why.
+func (p *Part) needFrom(service, why string) {
+	if service == "" || contains(p.Needs, service) {
+		return
+	}
+	p.Needs = append(p.Needs, service)
+	sort.Strings(p.Needs)
+	if old := p.Why["needs"]; old != "" {
+		why = old + "; " + why
+	}
+	p.guess("needs", why)
+}
+
+var localURL = regexp.MustCompile(`(?i)^(mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis|amqp|kafka)://(?:[^@/]*@)?(localhost|127\.0\.0\.1|0\.0\.0\.0|host\.docker\.internal)|(?:localhost|127\.0\.0\.1):(\d{2,5})`)
+
+// envNeeds reads local service addresses from the folder's .env, or .env.example in a fresh clone.
+func envNeeds(root, dir string, p *Part) {
+	for _, f := range []string{".env", ".env.example", ".env.sample", ".env.local"} {
+		env := parseEnvFile(filepath.Join(root, dir, f))
+		var keys []string
+		for k := range env {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			m := localURL.FindStringSubmatch(env[k])
+			if m == nil {
+				continue
+			}
+			scheme := map[string]string{"mongodb": "mongodb", "mongodb+srv": "mongodb", "postgres": "postgres", "postgresql": "postgres",
+				"mysql": "mysql", "redis": "redis", "amqp": "rabbitmq", "kafka": "kafka"}[strings.ToLower(m[1])]
+			if scheme == "" {
+				for s, port := range servicePort {
+					if port == m[3] {
+						scheme = s
+					}
+				}
+			}
+			p.needFrom(scheme, filepath.ToSlash(filepath.Join(dir, f))+" "+k)
+		}
+		if len(env) > 0 {
+			return
+		}
+	}
+}
+
+// envPort reads PORT from the folder's .env files.
+func envPort(root, dir string) (int, string) {
+	for _, f := range []string{".env", ".env.example", ".env.sample", ".env.local"} {
+		if n, err := strconv.Atoi(parseEnvFile(filepath.Join(root, dir, f))["PORT"]); err == nil && n > 0 {
+			return n, filepath.ToSlash(filepath.Join(dir, f)) + " PORT"
+		}
+	}
+	return 0, ""
+}
+
+// ---- which part waits for which ----
+
+// linkParts makes each frontend start after the backend it talks to.
+func linkParts(pl *Plan) {
+	var backends []*Part
+	for _, p := range pl.Parts {
+		if p.role == "backend" {
+			backends = append(backends, p)
+		}
+	}
+	for _, p := range pl.Parts {
+		if p.role != "frontend" || len(backends) == 0 {
+			continue
+		}
+		for _, b := range backends {
+			if b.Port > 0 && p.talksTo == b.Port {
+				p.After = []string{b.Name}
+				p.guess("after", fmt.Sprintf("%s points at port %d, where %s runs", p.talksFrom, b.Port, b.Name))
+			}
+		}
+		if len(p.After) == 0 && len(backends) == 1 {
+			p.After = []string{backends[0].Name}
+			p.guess("after", "it's a frontend, and "+backends[0].Name+" is the only backend here")
+		}
+	}
+}
+
+// ---- Node ----
+
+type nodePkg struct {
+	Name            string            `json:"name"`
+	Main            string            `json:"main"`
+	Proxy           string            `json:"proxy"`
+	Scripts         map[string]string `json:"scripts"`
+	Dependencies    map[string]string `json:"dependencies"`
+	DevDependencies map[string]string `json:"devDependencies"`
+	Workspaces      json.RawMessage   `json:"workspaces"`
+}
+
+func readJSONPkg(path string) *nodePkg {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var p nodePkg
+	if json.Unmarshal(b, &p) != nil {
+		return nil
+	}
+	return &p
+}
+
+func (p *nodePkg) has(dep string) bool {
+	return p.Dependencies[dep] != "" || p.DevDependencies[dep] != ""
+}
+
+var nodeServices = map[string]string{"mongoose": "mongodb", "mongodb": "mongodb", "pg": "postgres", "pg-promise": "postgres",
+	"postgres": "postgres", "mysql": "mysql", "mysql2": "mysql", "redis": "redis", "ioredis": "redis", "amqplib": "rabbitmq",
+	"kafkajs": "kafka", "@elastic/elasticsearch": "elasticsearch"}
+
+// Dev servers and their usual ports.
+var nodeDevPorts = []struct {
+	dep, name string
+	port      int
+}{{"next", "Next.js", 3000}, {"nuxt", "Nuxt", 3000}, {"@angular/core", "Angular", 4200},
+	{"vite", "Vite", 5173}, {"react-scripts", "Create React App", 3000}, {"@vue/cli-service", "Vue CLI", 8080}, {"gatsby", "Gatsby", 8000}}
+
+var nodeTalksTo = regexp.MustCompile(`(?:localhost|127\.0\.0\.1):(\d{2,5})`)
+
+func scanNode(root, dir string) ([]*Part, bool) {
+	pkg := readJSONPkg(filepath.Join(root, dir, "package.json"))
+	if pkg == nil {
+		return nil, false
+	}
+	tool, lock := "npm", "package.json"
+	for _, l := range []struct{ file, tool string }{{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lockb", "bun"}, {"package-lock.json", "npm"}} {
+		if existsIn(root, dir, l.file) || existsIn(root, ".", l.file) {
+			tool, lock = l.tool, l.file
+			break
+		}
+	}
+	run := func(script string) string {
+		if tool == "npm" && (script == "start" || script == "test") {
+			return "npm " + script
+		}
+		return tool + " run " + script
+	}
+	p := &Part{Name: partName(dir, pkg.Name), Folder: dir}
+	for _, s := range []string{"dev", "start", "serve"} {
+		if pkg.Scripts[s] != "" {
+			p.Run = run(s)
+			p.guess("run", fmt.Sprintf("package.json script %q", s))
+			break
+		}
+	}
+	if p.Run == "" {
+		return nil, true // no way to start it: a library, or a package other parts use
+	}
+	p.Install = tool + " install"
+	p.guess("install", lock)
+	if pkg.Scripts["build"] != "" {
+		p.Build = run("build")
+		p.guess("build", `package.json script "build"`)
+	}
+	if t := pkg.Scripts["test"]; t != "" && !strings.Contains(t, "no test specified") {
+		p.Test = run("test")
+		p.guess("test", `package.json script "test"`)
+	}
+	for dep, svc := range nodeServices {
+		if pkg.has(dep) {
+			p.needFrom(svc, "package "+dep)
+		}
+	}
+	if s := readIn(root, dir, filepath.Join("prisma", "schema.prisma")); s != "" {
+		if m := find(`provider\s*=\s*"(postgresql|mysql|mongodb)"`, s); m != nil {
+			p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql", "mongodb": "mongodb"}[m[1]], "prisma/schema.prisma")
+		}
+	}
+	envNeeds(root, dir, p)
+
+	// Which kind of program: a frontend waits for its backend.
+	for _, d := range []string{"express", "fastify", "koa", "@nestjs/core", "@hapi/hapi"} {
+		if pkg.has(d) {
+			p.role = "backend"
+		}
+	}
+	if p.role == "" && !pkg.has("next") && !pkg.has("nuxt") {
+		for _, d := range []string{"react", "vue", "svelte", "@angular/core", "vite", "react-scripts"} {
+			if pkg.has(d) {
+				p.role = "frontend"
+			}
+		}
+	}
+
+	// The port: the dev script, .env, the server's code, then the dev server's default.
+	script := pkg.Scripts[strings.TrimPrefix(strings.TrimPrefix(p.Run, tool+" run "), tool+" ")]
+	if m := find(`(?:--port[= ]|-p )(\d{2,5})\b`, script); m != nil {
+		p.Port = atoi(m[1])
+		p.guess("port", "the run script")
+	} else if n, why := envPort(root, dir); n > 0 {
+		p.Port = n
+		p.guess("port", why)
+	} else if f, l, m := grepIn(root, dir, 2, []string{".js", ".ts", ".mjs", ".cjs"},
+		regexp.MustCompile(`(?:\.listen\(\s*(?:process\.env\.PORT\s*(?:\|\||\?\?)\s*)?|\bPORT\s*(?:\|\||\?\?|=)\s*)(\d{4,5})\b`)); f != "" {
+		p.Port = atoi(m[1])
+		p.guess("port", fmt.Sprintf("%s:%d", f, l))
+	} else {
+		for _, d := range nodeDevPorts {
+			if pkg.has(d.dep) {
+				p.Port = d.port
+				p.guess("port", d.name+"'s default")
+				break
+			}
+		}
+	}
+	if p.role == "frontend" { // where it sends API calls
+		if m := nodeTalksTo.FindStringSubmatch(pkg.Proxy); m != nil {
+			p.talksTo, p.talksFrom = atoi(m[1]), "package.json proxy"
+		} else if f, _, m := grepIn(root, dir, 1, []string{".js", ".ts", ".mjs"}, regexp.MustCompile(`(?:target|proxy)\W.*(?:localhost|127\.0\.0\.1):(\d{2,5})`)); f != "" {
+			p.talksTo, p.talksFrom = atoi(m[1]), f
+		} else {
+			for _, f := range []string{".env", ".env.example", ".env.local", ".env.development"} {
+				for _, v := range parseEnvFile(filepath.Join(root, dir, f)) {
+					if m := nodeTalksTo.FindStringSubmatch(v); m != nil {
+						p.talksTo, p.talksFrom = atoi(m[1]), filepath.ToSlash(filepath.Join(dir, f))
+					}
+				}
+			}
+		}
+	}
+	return []*Part{p}, false
+}

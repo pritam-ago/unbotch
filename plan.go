@@ -25,6 +25,10 @@ type Part struct {
 	Port                      int
 	Needs, Env, After         []string
 	Why                       map[string]string // key -> where the guess came from
+
+	role      string // "frontend" or "backend", to work out after
+	talksTo   int    // the port a frontend sends its API calls to
+	talksFrom string // where talksTo was found
 }
 
 // PlanRule: when the output contains Match, say something or run a command.
