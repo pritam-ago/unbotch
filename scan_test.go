@@ -88,3 +88,39 @@ func TestScanEmpty(t *testing.T) {
 		t.Errorf("%+v", pl)
 	}
 }
+
+func TestScanGo(t *testing.T) {
+	pl := scanProject(setup(t, map[string]string{
+		"go.mod":                 "module example.com/shop\n\ngo 1.22\n\nrequire (\n\tgithub.com/jackc/pgx/v5 v5.5.0\n\tgithub.com/redis/go-redis/v9 v9.3.0\n)\n",
+		"cmd/api/main.go":        "package main\n\nimport \"net/http\"\n\nfunc main() {\n\thttp.ListenAndServe(\":8080\", nil)\n}\n",
+		"cmd/worker/main.go":     "package main\n\nfunc main() {}\n",
+		"cmd/web/main.go":        "package main\n\nimport \"net/http\"\n\nfunc main() {\n\tsrv := &http.Server{Addr: \"127.0.0.1:3000\"}\n\tsrv.ListenAndServe()\n}\n",
+		"internal/db/db.go":      "package db\n",
+		"internal/db/db_test.go": "package db\n",
+	}))
+	if len(pl.Parts) != 3 {
+		t.Fatalf("want api, worker and web:\n%s", pl.RunMD())
+	}
+	for _, name := range []string{"api", "worker", "web"} {
+		wantPart(t, partOf(t, pl, name), Part{Folder: ".", Install: "go mod download", Build: "go build ./...", Test: "go test ./...",
+			Run: "go run ./cmd/" + name, Needs: []string{"postgres", "redis"}})
+	}
+	if partOf(t, pl, "api").Port != 8080 || partOf(t, pl, "web").Port != 3000 || partOf(t, pl, "worker").Port != 0 {
+		t.Errorf("ports:\n%s", pl.RunMD())
+	}
+
+	pl = scanProject(setup(t, map[string]string{
+		"go.work":          "go 1.22\n\nuse (\n\t./auth\n\t./billing\n\t./shared\n)\n",
+		"auth/go.mod":      "module example.com/auth\n\ngo 1.22\n",
+		"auth/main.go":     "package main\n\nimport \"github.com/gin-gonic/gin\"\n\nfunc main() {\n\tgin.Default().Run()\n}\n",
+		"billing/go.mod":   "module example.com/billing\n\ngo 1.22\n",
+		"billing/main.go":  "package main\n\nimport \"net/http\"\n\nfunc main() { http.ListenAndServe(\":9000\", nil) }\n",
+		"shared/go.mod":    "module example.com/shared\n\ngo 1.22\n",
+		"shared/shared.go": "package shared\n",
+	}))
+	wantPart(t, partOf(t, pl, "auth"), Part{Folder: "auth", Run: "go run .", Port: 8080})
+	wantPart(t, partOf(t, pl, "billing"), Part{Folder: "billing", Run: "go run .", Port: 9000})
+	if len(pl.Parts) != 2 || len(pl.Libraries) != 1 || pl.Libraries[0] != "shared" {
+		t.Errorf("shared is a library:\n%s\n%v", pl.RunMD(), pl.Libraries)
+	}
+}

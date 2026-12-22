@@ -67,7 +67,7 @@ var scanSkip = map[string]bool{"node_modules": true, "vendor": true, "venv": tru
 func scanDir(root, dir string) ([]*Part, bool) {
 	var parts []*Part
 	lib := false
-	for _, f := range []func(string, string) ([]*Part, bool){scanNode} {
+	for _, f := range []func(string, string) ([]*Part, bool){scanNode, scanGo} {
 		ps, l := f(root, dir)
 		parts, lib = append(parts, ps...), lib || l
 	}
@@ -378,4 +378,79 @@ func scanNode(root, dir string) ([]*Part, bool) {
 		}
 	}
 	return []*Part{p}, false
+}
+
+// ---- Go ----
+
+var goServices = map[string]string{"github.com/lib/pq": "postgres", "github.com/jackc/pgx": "postgres", "gorm.io/driver/postgres": "postgres",
+	"github.com/go-sql-driver/mysql": "mysql", "gorm.io/driver/mysql": "mysql", "go.mongodb.org/mongo-driver": "mongodb",
+	"github.com/redis/go-redis": "redis", "github.com/go-redis/redis": "redis", "github.com/gomodule/redigo": "redis",
+	"github.com/rabbitmq/amqp091-go": "rabbitmq", "github.com/streadway/amqp": "rabbitmq", "github.com/segmentio/kafka-go": "kafka",
+	"github.com/IBM/sarama": "kafka", "github.com/Shopify/sarama": "kafka"}
+
+var goListen = regexp.MustCompile(`(?:ListenAndServe(?:TLS)?|Listen|\.Run|\.Start|Addr\s*:)\(?\s*"[^"]*:(\d{2,5})"`)
+
+// scanGo makes a part of every main package in the module in dir. go run names it after its folder.
+func scanGo(root, dir string) ([]*Part, bool) {
+	mod := readIn(root, dir, "go.mod")
+	if mod == "" {
+		return nil, false
+	}
+	modName := ""
+	if m := find(`(?m)^module\s+(\S+)`, mod); m != nil {
+		modName = m[1][strings.LastIndex(m[1], "/")+1:]
+	}
+	var mains []string
+	base := filepath.Join(root, dir)
+	filepath.WalkDir(base, func(p string, e os.DirEntry, err error) error {
+		if err != nil || !e.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(base, p)
+		if p != base && (scanSkip[e.Name()] || e.Name() == "testdata" || strings.HasPrefix(e.Name(), ".") ||
+			existsIn(base, rel, "go.mod") || strings.Count(filepath.ToSlash(rel), "/") >= 3) {
+			return filepath.SkipDir // another module has its own go.mod and is scanned on its own
+		}
+		if hasMain(p) {
+			mains = append(mains, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	if len(mains) == 0 {
+		return nil, true
+	}
+	var parts []*Part
+	for _, m := range mains {
+		p := &Part{Name: partName(filepath.ToSlash(filepath.Join(dir, m)), modName), Folder: dir, Install: "go mod download",
+			Build: "go build ./...", Test: "go test ./...", Run: "go run ./" + m}
+		if m == "." {
+			p.Run = "go run ."
+		}
+		p.guess("install", "go.mod")
+		p.guess("build", "go.mod")
+		p.guess("test", "go.mod")
+		p.guess("run", "package main in "+filepath.ToSlash(filepath.Join(dir, m)))
+		for path, svc := range goServices {
+			if strings.Contains(mod, path) {
+				p.needFrom(svc, "go.mod requires "+path)
+			}
+		}
+		envNeeds(root, dir, p)
+		mainDir := filepath.ToSlash(filepath.Join(dir, m))
+		if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goListen); f != "" {
+			p.Port = atoi(sub[1])
+			p.guess("port", fmt.Sprintf("%s:%d", f, l))
+		} else if f, l, _ := grepIn(root, mainDir, 1, []string{".go"}, regexp.MustCompile(`\.Run\(\s*\)`)); f != "" && strings.Contains(mod+readIn(root, mainDir, filepath.Base(f)), "gin-gonic/gin") {
+			p.Port = 8080
+			p.guess("port", fmt.Sprintf("gin's default, from %s:%d", f, l))
+		} else if n, why := envPort(root, dir); n > 0 {
+			p.Port = n
+			p.guess("port", why)
+		}
+		if p.Port > 0 {
+			p.role = "backend"
+		}
+		parts = append(parts, p)
+	}
+	return parts, false
 }
