@@ -970,6 +970,13 @@ var startsAll = regexp.MustCompile(`concurrently|npm-run-all|\brun-p\b|\bturbo\b
 // Setup words in a README's commands: migrations, seed data, test data.
 var setupWord = regexp.MustCompile(`(?i)\b(?:migrate|migrations?|seed|forge|testdata|initdb|init-db|load_initial_data|loaddata|data:import|db:setup|db upgrade|db init)\b`)
 
+var (
+	// A command: a program name and arguments, not a folder tree or prose.
+	commandLike = regexp.MustCompile(`^[\w./-]+(?:\s+[^\s│├└─]+)*$`)
+	// Never offered as setup: containers, and commands that undo, wipe or create migrations.
+	notSetup = regexp.MustCompile(`(?i)docker|compose|kubectl|makemigrations|\b(?:down|reset|drop|rollback|destroy|fresh|new|remove|delete|undo)\b`)
+)
+
 // readmeSetup adds the setup commands a part's README shows, as commands in code blocks.
 // Some only the README knows, like flask forge.
 func readmeSetup(root string, pl *Plan) {
@@ -987,12 +994,14 @@ func readmeSetup(root string, pl *Plan) {
 					continue
 				}
 				cmd := strings.TrimSpace(strings.TrimPrefix(t, "$"))
-				if !(inCode || strings.HasPrefix(t, "$ ")) || !setupWord.MatchString(cmd) || strings.ContainsAny(cmd, "#<>") ||
-					regexp.MustCompile(`(?i)docker|compose|kubectl|makemigrations`).MatchString(cmd) || contains(p.Setup, cmd) {
+				if !(inCode || strings.HasPrefix(t, "$ ")) || !setupWord.MatchString(cmd) || !commandLike.MatchString(cmd) ||
+					strings.ContainsAny(cmd, "#<>") || notSetup.MatchString(cmd) || contains(p.Setup, cmd) {
 					continue
 				}
 				p.Setup = append(p.Setup, cmd)
-				p.guess("setup", strings.TrimPrefix(p.Why["setup"]+"; ", "; ")+filepath.ToSlash(filepath.Join(p.Folder, name)))
+				if from := filepath.ToSlash(filepath.Join(p.Folder, name)); !strings.Contains(p.Why["setup"], from) {
+					p.guess("setup", strings.TrimPrefix(p.Why["setup"]+"; ", "; ")+from)
+				}
 			}
 			break
 		}

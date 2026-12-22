@@ -180,6 +180,19 @@ var scanFixes = []struct {
 	{"pypika isn't pika", map[string]string{
 		"requirements.txt": "fastapi\npypika==0.48\n", "main.py": "from fastapi import FastAPI\napp = FastAPI()\n"},
 		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
+	{"only safe setup commands from a README", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "cmd/server/main.go": "package main\n\nfunc main() {}\n",
+		"README.md": "# x\n\n```\n├── migrations           database migrations\n└── testdata             test data scripts\n```\n\n```shell\nmake testdata\nmake migrate\nmake migrate-down\nmake migrate-reset\nmake migrate-new\n```\n"},
+		func(pl *Plan) string {
+			p := pl.Parts[0]
+			if got := strings.Join(p.Setup, " | "); got != "make testdata | make migrate" {
+				return "setup: " + got
+			}
+			if p.Why["setup"] != "README.md" {
+				return "why: " + p.Why["setup"]
+			}
+			return ""
+		}},
 }
 
 func TestScanFixes(t *testing.T) {
