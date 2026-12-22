@@ -40,6 +40,9 @@ var moreCases = []ruleCase{
 	{name: "prisma no table", lang: "node", out: "PrismaClientKnownRequestError: \nInvalid `prisma.user.findMany()` invocation:\n\nThe table `public.User` does not exist in the current database.\n", want: "no table public.User", fix: "prisma migrate deploy", files: map[string]string{"prisma/schema.prisma": ""}},
 	{name: "mysql no table", lang: "java", out: "java.sql.SQLSyntaxErrorException: Table 'shop.orders' doesn't exist\n", want: "no table shop.orders", fix: ""},
 	{name: "atlas ip", lang: "node", out: "MongooseServerSelectionError: Could not connect to any servers in your MongoDB Atlas cluster. One common reason is that you're trying to access the database from an IP that isn't whitelisted. Make sure your current IP address is on your Atlas cluster's IP whitelist: https://www.mongodb.com/docs/atlas/security-whitelist/\n", want: "isn't on the cluster's access list", fix: ""},
+	{name: "node dns", lang: "node", out: "Error: getaddrinfo ENOTFOUND api.nosuchplace.invalid\n    at GetAddrInfoReqWrap.onlookup [as oncomplete] (node:dns:107:26)\n", want: "api.nosuchplace.invalid doesn't resolve on this machine either", fix: ""},
+	{name: "go dns", lang: "go", out: "dial tcp: lookup api.nosuchplace.invalid: no such host\n", want: "api.nosuchplace.invalid doesn't resolve", fix: ""},
+	{name: "postgres dns", lang: "python", out: "psycopg2.OperationalError: could not translate host name \"dbhost.nosuchplace.invalid\" to address: Name or service not known\n", want: "dbhost.nosuchplace.invalid doesn't resolve", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {

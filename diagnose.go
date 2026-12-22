@@ -13,7 +13,7 @@ import (
 type rule func(t *Target, r *Result) *Diagnosis
 
 func diagnose(t *Target, r *Result) *Diagnosis {
-	rules := []rule{notFound, portRule, envRule, ipv6Local, refused, dbRules}
+	rules := []rule{notFound, portRule, envRule, ipv6Local, refused, dbRules, netRules}
 	switch t.Lang {
 	case "python":
 		rules = append(rules, pythonRules)

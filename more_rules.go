@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -187,4 +188,30 @@ func ipv6Local(t *Target, r *Result) *Diagnosis {
 	d.check("I connected to 127.0.0.1:%s fine, and ::1:%s refused", m[1], m[1])
 	d.advise("use 127.0.0.1:%s instead of localhost:%s in the address", m[1], m[1])
 	return d
+}
+
+// ---- network ----
+
+func netRules(t *Target, r *Result) *Diagnosis {
+	if host := lookupFailed(r.out); host != "" {
+		d := &Diagnosis{Cause: "it couldn't find the address of " + host}
+		if _, err := net.LookupHost(host); err == nil {
+			d.check("%s resolves now, so the network or DNS was down for a moment", host)
+			d.Fixes = []Fix{{Desc: "run it again", Safe: true, Apply: func() error { return nil }}}
+			return d
+		}
+		d.check("I looked it up too: %s doesn't resolve on this machine either", host)
+		d.advise("check the spelling, and that you're online (and on the VPN, if it's a company address)")
+		return d
+	}
+	return nil
+}
+
+// lookupFailed finds the host name a failed DNS lookup was for.
+func lookupFailed(out string) string {
+	m := find(`getaddrinfo (?:ENOTFOUND|EAI_AGAIN) ([\w.-]+)|lookup ([\w.-]+)(?: on [^:]+:\d+)?: no such host|could not translate host name "([^"]+)"|UnknownHostException: ([\w.-]+)`, out)
+	if m == nil {
+		return ""
+	}
+	return m[1] + m[2] + m[3] + m[4]
 }
