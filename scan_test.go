@@ -259,3 +259,13 @@ func stripText(p *Plan) *Plan {
 	p.Text = ""
 	return p
 }
+
+func TestScanPureLibrary(t *testing.T) {
+	pl := scanProject(setup(t, map[string]string{
+		"package.json": `{"name":"left-pad-2","main":"dist/index.js","scripts":{"build":"tsc","test":"vitest"},"devDependencies":{"typescript":"5","vitest":"1"}}`,
+		"src/index.ts": "export const pad = (s: string) => s\n",
+	}))
+	if len(pl.Parts) != 0 || len(pl.Libraries) != 1 || !strings.Contains(pl.Text, "only libraries") {
+		t.Errorf("%s\n%v", pl.RunMD(), pl.Libraries)
+	}
+}
