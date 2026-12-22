@@ -177,6 +177,9 @@ var scanFixes = []struct {
 			}
 			return wantField(pl, "proxy", "needs", "")
 		}},
+	{"pypika isn't pika", map[string]string{
+		"requirements.txt": "fastapi\npypika==0.48\n", "main.py": "from fastapi import FastAPI\napp = FastAPI()\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
 }
 
 func TestScanFixes(t *testing.T) {

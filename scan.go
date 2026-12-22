@@ -816,7 +816,7 @@ func scanPython(root, dir string) ([]*Part, bool) {
 		if sqlite != "" && (s.svc == "postgres" || s.svc == "mysql") {
 			continue // it falls back to SQLite; the server's driver is for deployment
 		}
-		if strings.Contains(deps, s.pkg) {
+		if regexp.MustCompile(`(?:^|[^\w.])` + regexp.QuoteMeta(s.pkg)).MatchString(deps) { // pypika isn't pika; django-redis is redis
 			p.needFrom(s.svc, "package "+s.pkg)
 		}
 	}
