@@ -368,6 +368,15 @@ func javaMore(t *Target, r *Result) *Diagnosis {
 		d.advise("install a JDK (adoptium.net), then set JAVA_HOME to its folder")
 		return d
 	}
+	if m := find(`release version (\d+) not supported|invalid (?:target|source) release: (\d+)`, r.out); m != nil {
+		want := m[1] + m[2]
+		d := &Diagnosis{Cause: "the build asks for Java " + want + ", and the JDK doing the build is older"}
+		if v, err := quiet(10*time.Second, nil, "javac", "-version"); err == nil {
+			d.check("the javac here says: %s", strings.TrimSpace(v))
+		}
+		d.advise("install JDK %s or newer and point JAVA_HOME at it, or lower the release in pom.xml or build.gradle", want)
+		return d
+	}
 	return nil
 }
 

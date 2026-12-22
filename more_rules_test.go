@@ -61,6 +61,8 @@ var moreCases = []ruleCase{
 	{name: "django unapplied", lang: "python", out: "You have 18 unapplied migration(s). Your project may not work properly until you apply the migrations for app(s): admin, auth, contenttypes, sessions.\nRun 'python manage.py migrate' to apply them.\n", want: "18 migrations haven't been applied", fix: "manage.py migrate", files: map[string]string{"manage.py": ""}},
 	{name: "gradle java home", lang: "java", out: "\nERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.\n\nPlease set the JAVA_HOME variable in your environment to match the\nlocation of your Java installation.\n", want: "JAVA_HOME", fix: "?"},
 	{name: "maven java home", lang: "java", out: "The JAVA_HOME environment variable is not defined correctly,\nthis environment variable is needed to run this program.\n", want: "JAVA_HOME", fix: "?"},
+	{name: "maven release", lang: "java", out: "[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.11.0:compile (default-compile) on project demo: Fatal error compiling: error: release version 21 not supported -> [Help 1]\n", want: "the build asks for Java 21", fix: ""},
+	{name: "javac target", lang: "java", out: "error: invalid target release: 17\n", want: "the build asks for Java 17", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {
