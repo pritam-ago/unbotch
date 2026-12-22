@@ -106,3 +106,17 @@ func TestLiveRestartsOnce(t *testing.T) {
 		t.Errorf("exit %d\n%s", code, out)
 	}
 }
+
+// Healthy logs full of the word "error", from a program that keeps running: unbotch says nothing.
+func TestLiveHealthyIsQuiet(t *testing.T) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	app := "const lines = " + strconv.Quote(strings.Join(liveHealthy, "")) + ".split('\\n');\n" +
+		"let i = 0;\nconst iv = setInterval(() => { console.error(lines[i++]); if (i >= lines.length) { clearInterval(iv); console.log('bye'); } }, 150);\n"
+	out, code, _ := runIn(t, setup(t, map[string]string{"app.js": app, ".env": "API_KEY=abc\n"}), "app.js")
+	rest := strings.TrimSpace(out[strings.Index(out, "\n"):]) // all but the "> node app.js" line
+	if code != 0 || !strings.HasSuffix(rest, "bye") || strings.Contains(out, "While it runs") || strings.Contains(out, "hint") || strings.Contains(out, "Why") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+}
