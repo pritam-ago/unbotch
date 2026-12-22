@@ -1,0 +1,40 @@
+package main
+
+import (
+	"syscall"
+	"unsafe"
+)
+
+// procTree gives root and the processes it started, and theirs.
+func procTree(root int) map[int]bool {
+	parent := map[int]int{}
+	snap, err := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
+	if err == nil {
+		defer syscall.CloseHandle(snap)
+		var e syscall.ProcessEntry32
+		e.Size = uint32(unsafe.Sizeof(e))
+		for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
+			parent[int(e.ProcessID)] = int(e.ParentProcessID)
+		}
+	}
+	// Windows reuses the PID of a process that has ended, so a process whose parent is gone
+	// can name one of ours as its parent. A real child started after its parent.
+	return descendants(root, parent, func(c, p int) bool {
+		cs, ps := started(c), started(p)
+		return cs != 0 && ps != 0 && cs >= ps
+	})
+}
+
+func started(pid int) int64 {
+	const queryLimited = 0x1000 // PROCESS_QUERY_LIMITED_INFORMATION
+	h, err := syscall.OpenProcess(queryLimited, false, uint32(pid))
+	if err != nil {
+		return 0
+	}
+	defer syscall.CloseHandle(h)
+	var c, e, k, u syscall.Filetime
+	if syscall.GetProcessTimes(h, &c, &e, &k, &u) != nil {
+		return 0
+	}
+	return c.Nanoseconds()
+}

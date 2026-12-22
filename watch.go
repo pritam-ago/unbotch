@@ -1,0 +1,93 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// ownPorts lists the TCP ports that root, or any process it started, is listening on.
+func ownPorts(root int) []int {
+	pids := procTree(root)
+	var ports []int
+	switch runtime.GOOS {
+	case "windows":
+		out, _ := quiet(5*time.Second, nil, "netstat", "-ano")
+		ports = netstatPorts(out, pids)
+	case "linux":
+		ports = linuxPorts(pids)
+	default:
+		var list []string
+		for p := range pids {
+			list = append(list, strconv.Itoa(p))
+		}
+		out, _ := quiet(5*time.Second, nil, "lsof", "-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", strings.Join(list, ","), "-Fn")
+		for _, l := range strings.Split(out, "\n") {
+			if strings.HasPrefix(l, "n") {
+				if p, err := strconv.Atoi(l[strings.LastIndexByte(l, ':')+1:]); err == nil {
+					ports = append(ports, p)
+				}
+			}
+		}
+	}
+	sort.Ints(ports)
+	return ports
+}
+
+// netstatPorts reads `netstat -ano`. A listening socket has a foreign port of 0.
+func netstatPorts(out string, pids map[int]bool) []int {
+	var ports []int
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 5 || f[0] != "TCP" || !strings.HasSuffix(f[2], ":0") {
+			continue
+		}
+		pid, _ := strconv.Atoi(f[len(f)-1])
+		if p, err := strconv.Atoi(f[1][strings.LastIndexByte(f[1], ':')+1:]); err == nil && pids[pid] {
+			ports = append(ports, p)
+		}
+	}
+	return ports
+}
+
+func linuxPorts(pids map[int]bool) []int {
+	port := map[string]int{} // socket inode -> port, for listening sockets (state 0A)
+	for _, f := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
+		for _, l := range readLines(f) {
+			c := strings.Fields(l)
+			if len(c) > 9 && c[3] == "0A" {
+				p, _ := strconv.ParseInt(c[1][strings.LastIndexByte(c[1], ':')+1:], 16, 32)
+				port["socket:["+c[9]+"]"] = int(p)
+			}
+		}
+	}
+	var ports []int
+	for pid := range pids {
+		fds, _ := filepath.Glob(fmt.Sprintf("/proc/%d/fd/*", pid))
+		for _, fd := range fds {
+			if l, err := os.Readlink(fd); err == nil && port[l] > 0 {
+				ports = append(ports, port[l])
+			}
+		}
+	}
+	return ports
+}
+
+// descendants gives root and every process below it. ok, if set, can refuse a child.
+func descendants(root int, parent map[int]int, ok func(child, parent int) bool) map[int]bool {
+	tree := map[int]bool{root: true}
+	for grew := true; grew; {
+		grew = false
+		for c, p := range parent {
+			if tree[p] && !tree[c] && (ok == nil || ok(c, p)) {
+				tree[c], grew = true, true
+			}
+		}
+	}
+	return tree
+}
