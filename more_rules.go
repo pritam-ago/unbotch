@@ -327,3 +327,21 @@ func goMore(t *Target, r *Result) *Diagnosis {
 	}
 	return nil
 }
+
+// ---- Python ----
+
+func pythonMore(t *Target, r *Result) *Diagnosis {
+	if regexp.MustCompile(`Microsoft Visual C\+\+ [\d.]+ or greater is required|error: command '[\w./-]*(?:gcc|cc|clang)' failed`).MatchString(r.out) {
+		pkg := "a package"
+		if m := find(`Failed building wheel for (\S+)|Failed to build (\S+)`, r.out); m != nil {
+			pkg = m[1] + m[2]
+		}
+		d := &Diagnosis{Cause: "pip had to build " + pkg + " from source, and that needs a C compiler"}
+		if v, err := quiet(5*time.Second, nil, python(), "--version"); err == nil {
+			d.check("this is %s. A very new Python may not have ready-made packages (wheels) for %s yet", strings.TrimSpace(v), pkg)
+		}
+		d.advise("install a compiler (Windows: Microsoft C++ Build Tools; Linux: build-essential and python3-dev), or use a Python version %s has wheels for", pkg)
+		return d
+	}
+	return nil
+}

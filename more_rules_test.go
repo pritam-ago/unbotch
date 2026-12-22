@@ -56,6 +56,8 @@ var moreCases = []ruleCase{
 	{name: "cgo no compiler", lang: "go", out: "# runtime/cgo\ncgo: C compiler \"gcc\" not found: exec: \"gcc\": executable file not found in %PATH%\n", want: "needs a C compiler", fix: ""},
 	{name: "sqlite without cgo", lang: "go", out: "2024/05/01 10:00:00 Binary was compiled with 'CGO_ENABLED=0', go-sqlite3 requires cgo to work. This is a stub\n", want: "needs cgo", fix: ""},
 	{name: "go private module", lang: "go", out: "go: github.com/acme/secret@v1.2.0: reading github.com/acme/secret/go.mod at revision v1.2.0: git ls-remote -q origin in /root/go/pkg/mod/cache/vcs/abc: exit status 128:\n\tfatal: could not read Username for 'https://github.com': terminal prompts disabled\nConfirm the import path was entered correctly.\nIf this is a private repository, see https://golang.org/doc/faq#git_https for additional information.\n", want: "GOPRIVATE=github.com/acme/*", fix: ""},
+	{name: "pip needs msvc", lang: "python", out: "      error: Microsoft Visual C++ 14.0 or greater is required. Get it with \"Microsoft C++ Build Tools\": https://visualstudio.microsoft.com/visual-cpp-build-tools/\n      [end of output]\n  ERROR: Failed building wheel for mysqlclient\n", want: "build mysqlclient from source", fix: ""},
+	{name: "pip needs gcc", lang: "python", out: "error: command 'gcc' failed: No such file or directory\n  ERROR: Failed building wheel for psycopg2\n", want: "needs a C compiler", fix: ""},
 }
 
 func TestMoreRules(t *testing.T) {

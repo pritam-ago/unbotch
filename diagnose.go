@@ -16,7 +16,7 @@ func diagnose(t *Target, r *Result) *Diagnosis {
 	rules := []rule{notFound, portRule, envRule, ipv6Local, refused, dbRules, netRules, dockerRules}
 	switch t.Lang {
 	case "python":
-		rules = append(rules, pythonRules)
+		rules = append(rules, pythonMore, pythonRules)
 	case "node":
 		rules = append(rules, nodeMore, nodeRules)
 	case "go":
@@ -28,7 +28,7 @@ func diagnose(t *Target, r *Result) *Diagnosis {
 	case "rust":
 		rules = append(rules, rustRules)
 	default: // unknown command: let each language have a look
-		rules = append(rules, pythonRules, nodeMore, nodeRules, goMore, goRules, javaRules, rustRules, cRules)
+		rules = append(rules, pythonMore, pythonRules, nodeMore, nodeRules, goMore, goRules, javaRules, rustRules, cRules)
 	}
 	rules = append(rules, missingFile, system)
 	for _, f := range rules {
