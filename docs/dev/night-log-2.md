@@ -1,5 +1,8 @@
 # Night log 2
 
+*A log written by Claude Code at the end of an overnight working session, kept as a record of
+how unbotch was built and what was decided. Details about the machine and its owner are taken out.*
+
 ## Results
 
 All four tasks are done, in six stacked PRs on top of last night's #7. Nothing went to main.
@@ -36,10 +39,10 @@ before scanning. Details in docs/scan-scores.md.
 - **Set B**, 10 more, scanned once, no fixes after: **6 of 10** fully right.
 
 That passes the gate (5 of 10), with one judgement. Creating a `.env` file counts as
-configuration, not a setup step: your Task 7 definition of setup is migrations and seed
+configuration, not a setup step: Task 7's definition of setup is migrations and seed
 data, and set A was judged the same way. If a README's "create .env" counted as setup, set
-B would be **4 of 10**, under the gate, and unbotch up wouldn't have been started. Please
-look at this one.
+B would be **4 of 10**, under the gate, and unbotch up wouldn't have been started. It's a
+judgement call, so it's stated here.
 
 For comparison, the seen set (the projects last night's fixes were made for) was 13 of 20.
 
@@ -105,8 +108,8 @@ For comparison, the seen set (the projects last night's fixes were made for) was
 - If unbotch up is killed: on Windows it puts itself in a job object; on Linux and macOS each
   child unbotch watches a pipe from unbotch up (fd 3), plus the parent-death signal on Linux.
 - Proving the kill test, I switched the job object off and the test hung on output pipes
-  held by the leftovers. I stopped that run and the three processes it left (all mine,
-  checked by path). The tests now remember their whole tree and stop exactly those PIDs,
+  held by the leftovers. I stopped that run and the three processes it left (all from that
+  run, checked by path). The tests now remember their whole tree and stop exactly those PIDs,
   and have a time limit on their wait.
 
 ### Task 10
@@ -138,10 +141,6 @@ For comparison, the seen set (the projects last night's fixes were made for) was
 - **My own mistake.** My first script for the 20 runs ran from the wrong folder, so those
   runs never started. Its suite loop never stopped, and the system ended it for low memory.
   Its 20 "failures" are not counted above. I fixed the script and ran the 20 again.
-
-### On this machine
-- MongoDB on 27017 and your own unbotch running touchybandit were left alone. I stopped only
-  processes my own test runs left behind, after checking their paths.
 
 ## 10 things to try by hand
 

@@ -1,8 +1,11 @@
-# Night log
+# Night log 1
+
+*A log written by Claude Code at the end of an overnight working session, kept as a record of
+how unbotch was built and what was decided. Details about the machine and its owner are taken out.*
 
 ## Done
 
-Every task, 0 to 5, plus the Windows Firewall fix you asked for during the night, and the
+Every task, 0 to 5, plus a Windows Firewall fix, and the
 wrap-up (README, how-it-works, this log, one false alarm fixed). Nothing went to main.
 
 | PR | Branch | What |
@@ -29,9 +32,9 @@ Every fix and rule was seen failing before its code.
   `.env.example`), so plans miss those steps. A part has one port, so a root script that
   starts a frontend and a backend shows one of them. Details per project are in
   docs/scan-scores.md.
-- "unbotch up": not built, as you asked.
+- "unbotch up": not built yet; it came in the second night.
 
-## Decisions made for you
+## Decisions
 
 - **Task 0**: the uncommitted work went on task0-watch-running in 5 commits. The other Task 0
   items (free port in the service test, a `file:` dependency, the javac matcher) were already
@@ -65,11 +68,11 @@ Every fix and rule was seen failing before its code.
   no change (no empty commit). The popup came from `bindErr` listening on all addresses inside
   the test binary. On Windows it now reads the system's listening list and binds without
   listening. Holders on 0.0.0.0 and [::] are tested through netstat text, because a real one
-  would raise the very popup we're removing. Checked by hand that it still finds this
-  machine's reserved port 1739.
+  would raise the very popup we're removing. Checked by hand that it still finds a port
+  that Windows reserves.
 - **Push protection**: GitHub blocked task4-report because the redaction test had a made-up
   Slack token shaped like a real one. I didn't use the "allow this secret" link (that changes
-  your repository's security settings). I rewrote the three unpushed commits so the fake
+  the repository's security settings). I rewrote the three unpushed commits so the fake
   token is built from two pieces. Nothing already pushed was rewritten; no force-push.
 - **Race detector**: GOFLAGS=-race reached the test programs' own `go run`, and the
   deadlocked one then never exited, so TestMain got a switch, `UNBOTCH_TEST_RACE=1`. Set `CC`
@@ -94,7 +97,7 @@ Every fix and rule was seen failing before its code.
 
 - The Linux and macOS process and port lookups (`/proc`, `ps`, `lsof`), and stopping with
   SIGTERM, then SIGKILL after 3 seconds.
-- The symlinked-folder test (this Windows account can't create symlinks).
+- The symlinked-folder test (the Windows account used couldn't create symlinks).
 
 ## Not tested anywhere automatically
 
@@ -102,13 +105,6 @@ Every fix and rule was seen failing before its code.
   Their logic is tested in-process; the terminal check is one condition.
 - Answering "yes" to stopping a port's owner, interactively. `Apply` itself is tested.
 - `docker stop` advice with a real container running.
-
-## On this machine
-
-- A real MongoDB (mongod, PID 6772) runs on 27017 and wasn't touched. Your own unbotch
-  (PID 26844, running touchybandit.exe) was left alone. I stopped only processes my own
-  test runs left behind, after checking their paths.
-- Scratch files are in the session's temp folder; the 20 clones were deleted after scoring.
 
 ## Review and merge order
 
