@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var dir = os.Getenv("FAKE_DOCKER")
@@ -80,8 +81,44 @@ func main() {
 		}
 	case "run":
 		envNames(args)
-		write("containers/"+flag(args, "--name"), "running 0")
+		n := flag(args, "--name")
+		if exists("containers/" + n) {
+			fmt.Fprintf(os.Stderr, "docker: Error response from daemon: Conflict. The container name \"/%s\" is already in use.\n", n)
+			os.Exit(125)
+		}
+		write("containers/"+n, "running 0")
+		if p := strings.Split(flag(args, "-p"), ":"); len(p) == 3 {
+			write("containers/"+n+".port", p[1])
+			write("containers/"+n+".target", p[2])
+		}
+		if flag(args, "--label") == "made-by=unbotch" {
+			write("containers/"+n+".label", "unbotch")
+		}
+		if v := strings.Split(flag(args, "-v"), ":")[0]; v != "" && !exists("volumes/"+v) {
+			write("volumes/"+v, "") // docker run makes a missing volume, without labels
+		}
 		fmt.Println("0123456789ab")
+	case "volume":
+		v := args[len(args)-1]
+		switch args[1] {
+		case "inspect":
+			if !exists("volumes/" + v) {
+				fmt.Fprintf(os.Stderr, "Error response from daemon: get %s: no such volume\n", v)
+				os.Exit(1)
+			}
+			if l := read("volumes/" + v); l != "" {
+				fmt.Println(l)
+			} else {
+				fmt.Println("<no value>")
+			}
+		case "create":
+			label := ""
+			if flag(args, "--label") == "made-by=unbotch" {
+				label = "unbotch"
+			}
+			write("volumes/"+v, label)
+			fmt.Println(v)
+		}
 	case "start":
 		write("containers/"+args[1], "running 0")
 	case "stop":
@@ -89,7 +126,19 @@ func main() {
 			write("containers/"+n, "exited 0")
 		}
 	case "inspect":
-		fmt.Println(read("containers/" + args[len(args)-1]))
+		n, f := args[len(args)-1], flag(args, "-f")
+		switch {
+		case strings.Contains(f, "PortBindings"):
+			if p := read("containers/" + n + ".port"); p != "" {
+				fmt.Printf("%s/tcp=:%s ;\n", read("containers/"+n+".target"), p)
+			}
+		case strings.Contains(f, "Mounts"):
+			fmt.Println(read("containers/" + n + ".mounts"))
+		case strings.Contains(f, "made-by"):
+			fmt.Println(read("containers/" + n + ".label"))
+		default:
+			fmt.Println(read("containers/" + n))
+		}
 	case "exec":
 		envNames(args)
 		c := ""
@@ -106,6 +155,21 @@ func main() {
 			fmt.Fprintln(os.Stderr, "not ready yet")
 			os.Exit(1)
 		}
+		if in := read("containers/" + c + ".inport"); in != "" {
+			asked := ""
+			for _, f := range [][2]string{{"redis-cli", "-p"}, {"mongosh", "--port"}, {"pg_isready", "-p"}, {"mysqladmin", "-P"}} {
+				if contains(args, f[0]) {
+					asked = map[string]string{"redis-cli": "6379", "mongosh": "27017", "pg_isready": "5432", "mysqladmin": "3306"}[f[0]]
+					if p := flag(args, f[1]); p != "" {
+						asked = p
+					}
+				}
+			}
+			if asked != "" && asked != in {
+				fmt.Fprintf(os.Stderr, "Could not connect to 127.0.0.1:%s: Connection refused\n", asked)
+				os.Exit(1)
+			}
+		}
 		if exists("badlogin") && strings.Contains(strings.Join(args, " "), "UNBOTCH_LOGIN") {
 			fmt.Fprintln(os.Stderr, "Authentication failed.")
 			os.Exit(1)
@@ -121,12 +185,63 @@ func main() {
 					logf("COMPOSE_ENV %s=%s", k, v)
 				}
 			}
-			for _, n := range rest[2:] {
+			svcs := readCompose(f)
+			noRecreate := false
+			var names []string
+			for _, a := range rest[1:] {
+				if a == "--no-recreate" {
+					noRecreate = true
+				} else if !strings.HasPrefix(a, "-") {
+					names = append(names, a)
+				}
+			}
+			// Like Compose: what's named, and what it depends on, first.
+			var order []string
+			var add func(n string)
+			add = func(n string) {
+				for _, o := range order {
+					if o == n {
+						return
+					}
+				}
+				for _, d := range svcs[n].deps {
+					add(d)
+				}
+				order = append(order, n)
+			}
+			for _, n := range names {
+				add(n)
+			}
+			for _, n := range order {
+				c := "containers/" + project + "-" + n + "-1"
 				state := "running 0"
 				if strings.Contains(" "+read("oneshot")+" ", " "+n+" ") {
 					state = "exited 0"
 				}
-				write("containers/"+project+"-"+n+"-1", state)
+				port := strconv.Itoa(svcs[n].port)
+				if svcs[n].port == 0 {
+					port = ""
+				}
+				if exists(c) && read(c+".port") != port && !noRecreate {
+					// The settings changed: Compose replaces the container, and what was inside it is gone.
+					logf("RECREATE %s", n)
+					os.Remove(file(c + ".data"))
+					write(c+".id", read(c+".id")+"x")
+				}
+				if !exists(c) || read(c+".port") != port && !noRecreate {
+					write(c+".port", port)
+					write(c+".target", strconv.Itoa(svcs[n].target))
+					if !exists(c + ".id") {
+						write(c+".id", "id-"+n)
+					}
+				}
+				if in := svcs[n].inport; in != 0 {
+					write(c+".inport", strconv.Itoa(in))
+				}
+				write(c, state)
+				for exists("hold-after-" + n) { // compose still working, like waiting for a dependency to be healthy
+					time.Sleep(100 * time.Millisecond)
+				}
 			}
 		case "ps":
 			n := rest[len(rest)-1]
@@ -139,4 +254,73 @@ func main() {
 			}
 		}
 	}
+}
+
+type fakeSvc struct {
+	port, target int
+	inport       int // the port the service listens on inside its container
+	deps         []string
+}
+
+// readCompose reads just enough of a compose file: each service's first published port, with
+// ${VAR:-default} from the environment, and what it depends on.
+func readCompose(f string) map[string]fakeSvc {
+	b, _ := os.ReadFile(f)
+	out := map[string]fakeSvc{}
+	cur, inPorts, inDeps := "", false, false
+	for _, l := range strings.Split(strings.ReplaceAll(string(b), "\r", ""), "\n") {
+		body := strings.TrimSpace(l)
+		ind := len(l) - len(strings.TrimLeft(l, " "))
+		switch {
+		case body == "":
+		case ind == 2 && strings.HasSuffix(body, ":"):
+			cur, inPorts, inDeps = strings.TrimSuffix(body, ":"), false, false
+			out[cur] = fakeSvc{}
+		case ind == 4 && strings.HasPrefix(body, "command:"):
+			if f := strings.Fields(strings.NewReplacer("[", " ", "]", " ", ",", " ", `"`, " ").Replace(body)); len(f) > 0 {
+				for i, a := range f {
+					if a == "--port" && i+1 < len(f) {
+						s := out[cur]
+						s.inport, _ = strconv.Atoi(f[i+1])
+						out[cur] = s
+					}
+				}
+			}
+			inPorts, inDeps = false, false
+		case ind == 4:
+			inPorts, inDeps = body == "ports:", body == "depends_on:"
+		case cur != "" && strings.HasPrefix(body, "- ") && inDeps:
+			s := out[cur]
+			s.deps = append(s.deps, strings.TrimSpace(body[2:]))
+			out[cur] = s
+		case cur != "" && strings.HasPrefix(body, "- ") && inPorts && out[cur].target == 0:
+			p := strings.Trim(strings.TrimSpace(body[2:]), `"`)
+			i := strings.LastIndex(p, ":")
+			pub, target := p[:i], p[i+1:]
+			if strings.HasPrefix(pub, "${") {
+				v, def, _ := strings.Cut(strings.Trim(pub, "${}"), ":-")
+				pub = def
+				if e, ok := os.LookupEnv(v); ok {
+					pub = e
+				}
+			}
+			s := out[cur]
+			s.port, _ = strconv.Atoi(pub)
+			s.target, _ = strconv.Atoi(target)
+			if s.inport == 0 {
+				s.inport = s.target
+			}
+			out[cur] = s
+		}
+	}
+	return out
+}
+
+func contains(s []string, x string) bool {
+	for _, v := range s {
+		if v == x {
+			return true
+		}
+	}
+	return false
 }

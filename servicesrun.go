@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -25,16 +28,108 @@ var winServiceLookup = stoppedWinService
 // loginTries is how often the app's login details are tried before they count as refused.
 var loginTries = 5
 
-// startedSvc is something unbotch up started, and stops again at the end. It never removes it.
+// startedSvc is a start unbotch up asked Docker for, recorded before it was asked: it is stopped
+// at the end, or on Ctrl+C at any moment, even half done. It's never removed.
 type startedSvc struct {
-	file      string   // a compose file, with names: the services it started
-	names     []string // compose services
-	container string   // or a container
+	file      string          // a compose file
+	names     []string        // the compose services this start covers
+	before    map[string]bool // those already running before: never stopped
+	container string          // or unbotch's own container, not running before
+}
+
+// svcRun is one unbotch up's services. Each start is recorded before Docker is asked, and Ctrl+C
+// can come at any moment: a start under way is waited for, waits end, nothing new starts, and
+// what this run started is stopped.
+type svcRun struct {
+	mu      sync.Mutex // held from recording a start until Docker has answered
+	started []startedSvc
+	closed  bool
+	done    chan struct{}
+	once    sync.Once
+	ctx     context.Context // for the commands that start things: cancelled if they don't end
+	cancel  context.CancelFunc
+}
+
+func newSvcRun() *svcRun {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &svcRun{done: make(chan struct{}), ctx: ctx, cancel: cancel}
+}
+
+// begin records st and holds the run until end. It is false once Ctrl+C was pressed.
+func (r *svcRun) begin(st startedSvc) bool {
+	if r == nil {
+		return true
+	}
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return false
+	}
+	r.started = append(r.started, st)
+	return true
+}
+
+func (r *svcRun) end() {
+	if r != nil {
+		r.mu.Unlock()
+	}
+}
+
+// stopping is closed on Ctrl+C. A nil run never stops.
+func (r *svcRun) stopping() <-chan struct{} {
+	if r == nil {
+		return nil
+	}
+	return r.done
+}
+
+func (r *svcRun) isStopping() bool {
+	select {
+	case <-r.stopping():
+		return true
+	default:
+		return false
+	}
+}
+
+func (r *svcRun) context() context.Context {
+	if r == nil {
+		return context.Background()
+	}
+	return r.ctx
+}
+
+func (r *svcRun) recorded() []startedSvc {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]startedSvc(nil), r.started...)
+}
+
+// interrupt is Ctrl+C. A start under way gets Ctrl+C too and is waited for; if it hasn't ended
+// within 30 seconds (or at once, when the signal didn't come from the terminal) its docker
+// command is ended. Then what this run started is stopped.
+func (r *svcRun) interrupt(now bool) {
+	r.once.Do(func() { close(r.done) })
+	if now {
+		r.cancel()
+	} else {
+		t := time.AfterFunc(30*time.Second, r.cancel)
+		defer t.Stop()
+	}
+	r.mu.Lock()
+	r.closed = true
+	started := append([]startedSvc(nil), r.started...)
+	r.mu.Unlock()
+	stopServices(started)
 }
 
 // docker runs docker with args and extra environment, and gives its output.
 func docker(env []string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	return dockerCtx(context.Background(), env, args...)
+}
+
+func dockerCtx(parent context.Context, env []string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 	defer cancel()
 	c := exec.CommandContext(ctx, "docker", args...)
 	c.Env = append(os.Environ(), env...)
@@ -77,6 +172,12 @@ func waitForDocker() bool {
 // startServices finds the local services the parts need that aren't answering, and offers to
 // start them: always asked, even with -y. It returns what it started, to stop at the end.
 func startServices(root, project string, parts []*upPart) []startedSvc {
+	r := newSvcRun()
+	r.startServices(root, project, parts)
+	return r.recorded()
+}
+
+func (r *svcRun) startServices(root, project string, parts []*upPart) {
 	var missing []need
 	var dirs []string
 	seen := map[string]bool{}
@@ -92,10 +193,13 @@ func startServices(root, project string, parts []*upPart) []startedSvc {
 		}
 	}
 	if len(missing) == 0 {
-		return nil
+		return
 	}
-	var started []startedSvc
 	for _, s := range planStarts(root, project, dirs, missing, winServiceLookup) {
+		if r.isStopping() {
+			return
+		}
+		s.run = r
 		switch s.kind {
 		case "winservice":
 			say(yellow("services: ") + s.adminHint())
@@ -104,17 +208,25 @@ func startServices(root, project string, parts []*upPart) []startedSvc {
 			}
 			continue
 		case "compose", "container":
+			// What exists is looked at before asking, so the question names what will really
+			// start. If Docker isn't running yet, that waits until it is.
+			checked := s.kind == "compose" && dockerDown() == ""
+			if checked && !s.keepExisting(root) {
+				continue
+			}
 			if questions.confirm("services: "+s.question()) != yes || !waitForDocker() {
 				continue
 			}
+			if s.kind == "compose" && !checked && !s.keepExisting(root) {
+				continue
+			}
 			if s.kind == "compose" {
-				started = append(started, s.startCompose(root)...)
-			} else if st := s.startContainer(root); st != nil {
-				started = append(started, *st)
+				s.startCompose(root)
+			} else {
+				s.startContainer(root)
 			}
 		}
 	}
-	return started
 }
 
 // answering says whether every service s covers accepts connections.
@@ -127,53 +239,168 @@ func (s svcStart) answering() bool {
 	return true
 }
 
-// startCompose starts the compose services, waits for each, and returns the ones that weren't
-// running before.
-func (s svcStart) startCompose(root string) []startedSvc {
-	var before []string
-	for _, n := range s.names {
-		if id := s.composeID(n); id != "" && strings.HasPrefix(inspectState(id), "running") {
-			before = append(before, n)
+// keepExisting looks at the containers Compose already has for the services the app needs.
+// One that publishes another port than the app expects can't work as it is, and replacing it
+// deletes what's inside it: it is left alone, with what the user can do, and so is what was
+// there only for it. It says whether anything is left to start.
+func (s *svcStart) keepExisting(root string) bool {
+	for _, c := range s.svcs {
+		n, ok := s.wanted[c.Name]
+		if !ok {
+			continue
 		}
-	}
-	say(dim("services: docker " + strings.Join(s.composeArgs(), " ")))
-	if out, err := docker(s.env, s.composeArgs()...); err != nil {
-		say(red("services: docker compose failed: ") + lastLines(out, 15))
-		return nil
-	}
-	st := startedSvc{file: s.file}
-	for _, n := range s.names {
-		if !contains(before, n) {
-			st.names = append(st.names, n)
+		p, ok := c.portFor(n.Service)
+		id := s.composeID(c.Name)
+		if !ok || id == "" {
+			continue
 		}
-	}
-	for _, name := range s.names {
-		kind := ""
-		for _, c := range readCompose(s.file) {
-			if c.Name == name {
-				kind = c.Service
+		ports := hostPorts(id, p.Target)
+		if containsInt(ports, n.Port) {
+			continue
+		}
+		say(yellow("services: ") + s.cantUse(root, c, p, n, id, ports))
+		delete(s.wanted, c.Name)
+		var left []need
+		for _, m := range s.needs {
+			if m != n {
+				left = append(left, m)
 			}
 		}
-		port := 0
-		for _, n := range s.needs {
-			if n.Service == kind {
-				port = n.Port
-			}
-		}
-		if kind == "" && port == 0 {
-			port = -1 // a helper with no ports, like a job that makes a bucket: wait for it to finish
-		}
-		// No login check: the project's compose file sets up its own users, if any.
-		s.waitReady(name, s.composeID(name), kind, port, nil)
+		s.needs = left
 	}
-	if len(st.names) == 0 {
-		return nil
-	}
-	return []startedSvc{st}
+	s.fill()
+	return len(s.wanted) > 0
 }
 
-func (s svcStart) composeID(name string) string {
-	out, err := docker(nil, "compose", "-f", s.file, "ps", "-a", "-q", name)
+// cantUse says why an existing container isn't started, and the two ways on: the app uses the
+// container's port, or the user recreates the container, knowing what that deletes.
+func (s svcStart) cantUse(root string, c composeSvc, p composePort, n need, id string, ports []int) string {
+	has := "publishes no port for " + strconv.Itoa(p.Target)
+	if len(ports) > 0 {
+		has = "on port " + strconv.Itoa(ports[0])
+	}
+	from := ""
+	if n.From != "" && n.From != "package" {
+		from = " (" + n.From + ")"
+	}
+	msg := fmt.Sprintf("%s already exists %s, but the app expects %d%s. unbotch won't start it as it is (the app couldn't reach it), and won't replace it (that deletes what's inside it). Either:\n",
+		c.Name, has, n.Port, from)
+	if len(ports) > 0 {
+		if n.From != "" && n.From != "package" {
+			msg += fmt.Sprintf("  - use the container's port in the app: in %s, use port %d instead of %d\n", n.From, ports[0], n.Port)
+		} else {
+			msg += fmt.Sprintf("  - use the container's port in the app: %d instead of %d\n", ports[0], n.Port)
+		}
+	}
+	how := composePortFix(root, s.file, p, n.Port)
+	if how == "" {
+		how = fmt.Sprintf("Change its port in %s:%d to %d.", filepath.ToSlash(relTo(root, s.file)), p.Line, n.Port)
+	} else {
+		how += "."
+	}
+	msg += fmt.Sprintf("  - or recreate it yourself on port %d. %s Then run: docker compose -f %s up -d --force-recreate %s\n    %s",
+		n.Port, how, s.file, c.Name, keptOnRecreate(c.Name, id))
+	return msg
+}
+
+// keptOnRecreate says, plainly, what of a container's data survives recreating it.
+func keptOnRecreate(name, id string) string {
+	out, _ := docker(nil, "inspect", "-f", "{{range .Mounts}}{{.Type}}|{{.Name}}|{{.Source}}|{{.Destination}};{{end}}", id)
+	var kept []string
+	for _, m := range strings.Split(strings.TrimSpace(out), ";") {
+		f := strings.Split(m, "|")
+		if len(f) != 4 {
+			continue
+		}
+		switch {
+		case f[0] == "bind":
+			kept = append(kept, fmt.Sprintf("%s in the folder %s", f[3], f[2]))
+		case f[0] == "volume" && regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(f[1]):
+			kept = append(kept, fmt.Sprintf("%s in an unnamed volume (Compose carries it over when it recreates)", f[3]))
+		case f[0] == "volume":
+			kept = append(kept, fmt.Sprintf("%s in the volume %s", f[3], f[1]))
+		}
+	}
+	if len(kept) == 0 {
+		return fmt.Sprintf("Warning: %s has no volume: everything it stores is inside the container, and recreating it deletes that.", name)
+	}
+	return fmt.Sprintf("Warning: %s keeps %s; everything else it stores is inside the container, and recreating it deletes that.", name, strings.Join(kept, ", "))
+}
+
+// hostPorts are the host ports a container publishes for target, as it was made: known even
+// while it's stopped.
+func hostPorts(id string, target int) []int {
+	out, _ := docker(nil, "inspect", "-f", "{{range $p, $b := .HostConfig.PortBindings}}{{$p}}={{range $b}}{{.HostIp}}:{{.HostPort}} {{end}};{{end}}", id)
+	var ports []int
+	for _, e := range strings.Split(out, ";") {
+		k, v, ok := strings.Cut(strings.TrimSpace(e), "=")
+		if !ok || !strings.HasPrefix(k, strconv.Itoa(target)+"/") {
+			continue
+		}
+		for _, b := range strings.Fields(v) {
+			if p, err := strconv.Atoi(b[strings.LastIndex(b, ":")+1:]); err == nil && !containsInt(ports, p) {
+				ports = append(ports, p)
+			}
+		}
+	}
+	return ports
+}
+
+// startCompose starts the compose services and waits for each. What wasn't running before is
+// recorded first: that, and only that, is stopped at the end or on Ctrl+C.
+func (s svcStart) startCompose(root string) {
+	running := map[string]bool{}
+	for _, n := range s.names {
+		if id := s.composeID(n); id != "" && strings.HasPrefix(inspectState(id), "running") {
+			running[n] = true
+		}
+	}
+	if !s.run.begin(startedSvc{file: s.file, names: s.names, before: running}) {
+		return
+	}
+	say(dim("services: docker " + strings.Join(s.composeArgs(), " ")))
+	out, err := dockerCtx(s.run.context(), s.env, s.composeArgs()...)
+	s.run.end()
+	if err != nil {
+		if !s.run.isStopping() {
+			say(red("services: docker compose failed: ") + lastLines(out, 15))
+		}
+		return
+	}
+	for _, name := range s.names {
+		if s.run.isStopping() {
+			return
+		}
+		id := s.composeID(name)
+		c, _ := s.svc(name)
+		n, wanted := s.wanted[name]
+		switch {
+		case wanted:
+			inPort := 0 // the port it listens on inside its container, from the compose file
+			if p, ok := c.portFor(n.Service); ok {
+				inPort = p.Target
+			}
+			// No login check: the project's compose file sets up its own users, if any.
+			s.waitReady(name, id, c.Service, n.Port, inPort, nil)
+		case s.deps[name]:
+			// The app doesn't use it directly: Compose already started it in the order the file
+			// asks for, so unbotch only says if it stopped.
+			if st := strings.Fields(inspectState(id) + " - -"); st[0] == "exited" || st[0] == "dead" {
+				out, _ := docker(nil, "logs", "--tail", "15", id)
+				say(red("services: ") + name + " stopped with exit " + st[1] + ":\n" + out)
+			} else {
+				say(dim("services: " + name + " is " + st[0] + " (" + strings.Join(s.dependents(name), " and ") + " needs it; the app doesn't use it directly)"))
+			}
+		default:
+			s.waitReady(name, id, c.Service, -1, 0, nil) // a one-time helper, like a job that makes a bucket: wait for it to finish
+		}
+	}
+}
+
+func (s svcStart) composeID(name string) string { return composeIDOf(s.file, name) }
+
+func composeIDOf(file, name string) string {
+	out, err := docker(nil, "compose", "-f", file, "ps", "-a", "-q", name)
 	if err != nil {
 		return ""
 	}
@@ -181,29 +408,64 @@ func (s svcStart) composeID(name string) string {
 }
 
 // startContainer starts unbotch's own container for the service: again if it exists, else new.
-func (s svcStart) startContainer(root string) *startedSvc {
+// A container or volume by that name that unbotch didn't make is left alone, and so is its own
+// container when it publishes another port than the app now expects.
+func (s svcStart) startContainer(root string) {
 	out, _ := docker(nil, "ps", "-a", "--filter", "name=^/"+s.container+"$", "--format", "{{.Names}}")
 	switch {
 	case strings.TrimSpace(out) == s.container:
+		if l, _ := docker(nil, "inspect", "-f", `{{index .Config.Labels "made-by"}}`, s.container); strings.TrimSpace(l) != "unbotch" {
+			say(yellow("services: ") + fmt.Sprintf("a container named %s already exists, and unbotch didn't make it: it's left alone. Start %s yourself, on port %d.", s.container, s.labels(), s.port))
+			return
+		}
+		if ports := hostPorts(s.container, s.target); !containsInt(ports, s.port) {
+			back := "make it publish a port again: docker rm " + s.container + ", then unbotch up"
+			has := "publishes no port"
+			if len(ports) > 0 {
+				has = "is on port " + strconv.Itoa(ports[0])
+				back = fmt.Sprintf("use port %d in the app again, or recreate it on %d: docker rm %s, then unbotch up", ports[0], s.port, s.container)
+			}
+			say(yellow("services: ") + fmt.Sprintf("%s (made by unbotch before) %s, but the app now expects %d. It's left as it is. Either %s. "+
+				"Its data is in the volume %s, which docker rm doesn't touch.", s.container, has, s.port, back, s.volume))
+			return
+		}
 		if strings.HasPrefix(inspectState(s.container), "running") {
 			say(dim("services: " + s.container + " is already running"))
-			s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.secretEnv)
-			return nil
+			s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.target, s.secretEnv)
+			return
+		}
+		if !s.run.begin(startedSvc{container: s.container}) {
+			return
 		}
 		say(dim("services: docker start " + s.container + "  (made by unbotch before; its data is kept)"))
-		if out, err := docker(nil, "start", s.container); err != nil {
+		out, err := dockerCtx(s.run.context(), nil, "start", s.container)
+		s.run.end()
+		if err != nil {
 			say(red("services: docker start failed: ") + lastLines(out, 15))
-			return nil
+			return
 		}
 	default:
+		if l, err := docker(nil, "volume", "inspect", "-f", `{{index .Labels "made-by"}}`, s.volume); err == nil && strings.TrimSpace(l) != "unbotch" {
+			say(yellow("services: ") + fmt.Sprintf("a volume named %s already exists, and unbotch didn't make it: unbotch won't put a database in it. Start %s yourself, on port %d.", s.volume, s.labels(), s.port))
+			return
+		} else if err != nil {
+			if out, err := docker(nil, "volume", "create", "--label", "made-by=unbotch", s.volume); err != nil {
+				say(red("services: docker volume create failed: ") + lastLines(out, 15))
+				return
+			}
+		}
+		if !s.run.begin(startedSvc{container: s.container}) {
+			return
+		}
 		say(dim("services: docker " + strings.Join(s.runArgs(), " ")))
-		if out, err := docker(s.secretEnv, s.runArgs()...); err != nil {
+		out, err := dockerCtx(s.run.context(), s.secretEnv, s.runArgs()...)
+		s.run.end()
+		if err != nil {
 			say(red("services: docker run failed: ") + lastLines(scrub(out, s.secretEnv), 15))
-			return nil
+			return
 		}
 	}
-	s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.secretEnv)
-	return &startedSvc{container: s.container}
+	s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.target, s.secretEnv)
 }
 
 // scrub takes login values out of text.
@@ -222,17 +484,21 @@ func inspectState(id string) string {
 }
 
 // readyCommand is a command inside the container that works once the service accepts commands,
-// not just connections.
-func readyCommand(kind string) []string {
+// not just connections. port is where it listens inside the container; 0 means its usual one.
+func readyCommand(kind string, port int) []string {
+	p := strconv.Itoa(port)
+	if port == 0 {
+		p = servicePort[kind]
+	}
 	switch kind {
 	case "mongodb":
-		return []string{"mongosh", "--quiet", "--eval", "db.runCommand({ping:1}).ok"}
+		return []string{"mongosh", "--quiet", "--port", p, "--eval", "db.runCommand({ping:1}).ok"}
 	case "postgres":
-		return []string{"pg_isready", "-h", "127.0.0.1", "-q"}
+		return []string{"pg_isready", "-h", "127.0.0.1", "-p", p, "-q"}
 	case "mysql":
-		return []string{"mysqladmin", "ping", "-h", "127.0.0.1", "--silent"}
+		return []string{"mysqladmin", "ping", "-h", "127.0.0.1", "-P", p, "--silent"}
 	case "redis":
-		return []string{"redis-cli", "ping"}
+		return []string{"redis-cli", "-p", p, "ping"}
 	}
 	return nil
 }
@@ -288,10 +554,10 @@ func loginCommand(kind string, login []string) (env []string, cmd []string) {
 }
 
 // waitReady waits until a started service accepts commands: its health check when it has one,
-// else a command for the services unbotch knows, else the app's port answering (port 0: its
-// running state). A one-shot service that exits with 0 has done its job. Then it tries the
-// app's login details.
-func (s svcStart) waitReady(label, id, kind string, port int, login []string) {
+// else a command for the services unbotch knows, asked on inPort inside the container, else the
+// app's port answering (port 0: its running state). A one-shot service that exits with 0 has
+// done its job. Then it tries the app's login details.
+func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []string) {
 	deadline := time.Now().Add(serviceWait)
 	said := false
 	for {
@@ -309,8 +575,8 @@ func (s svcStart) waitReady(label, id, kind string, port int, login []string) {
 		case health == "healthy":
 			ok = true
 		case health == "starting" || health == "unhealthy":
-		case state == "running" && readyCommand(kind) != nil:
-			_, err := docker(nil, append([]string{"exec", id}, readyCommand(kind)...)...)
+		case state == "running" && readyCommand(kind, inPort) != nil:
+			_, err := docker(nil, append([]string{"exec", id}, readyCommand(kind, inPort)...)...)
 			ok = err == nil
 		case state == "running" && port < 0:
 		case state == "running":
@@ -331,7 +597,11 @@ func (s svcStart) waitReady(label, id, kind string, port int, login []string) {
 			said = true
 			say(dim("services: waiting for " + label + " to accept commands..."))
 		}
-		time.Sleep(time.Second)
+		select {
+		case <-s.run.stopping():
+			return
+		case <-time.After(time.Second):
+		}
 	}
 	if env, cmd := loginCommand(kind, login); cmd != nil {
 		args := []string{"exec", "-e", "UNBOTCH_LOGIN_USER", "-e", "UNBOTCH_LOGIN_PASS", id}
@@ -341,7 +611,11 @@ func (s svcStart) waitReady(label, id, kind string, port int, login []string) {
 			if _, err = docker(env, append(args, cmd...)...); err == nil {
 				break
 			}
-			time.Sleep(2 * time.Second)
+			select {
+			case <-s.run.stopping():
+				return
+			case <-time.After(2 * time.Second):
+			}
 		}
 		if err != nil {
 			msg := fmt.Sprintf("%s is up, but refuses the login details the app uses (from its .env).", label)
@@ -356,16 +630,24 @@ func (s svcStart) waitReady(label, id, kind string, port int, login []string) {
 	say(green("services: ") + label + " is ready")
 }
 
-// stopServices stops what this run started. It never removes a container or a volume.
+// stopServices stops what this run started, by container id, and nothing else: not what was
+// running before, and not what depends on it. It never removes a container or a volume.
 func stopServices(started []startedSvc) {
 	for _, st := range started {
-		if st.container != "" {
-			say(dim("services: docker stop " + st.container))
-			docker(nil, "stop", st.container)
+		names, ids := []string{st.container}, []string{st.container}
+		if st.container == "" {
+			names, ids = nil, nil
+			for _, n := range st.names {
+				if id := composeIDOf(st.file, n); id != "" && !st.before[n] {
+					names, ids = append(names, n), append(ids, id)
+				}
+			}
+		}
+		if len(ids) == 0 {
 			continue
 		}
-		say(dim("services: docker compose -f " + st.file + " stop " + strings.Join(st.names, " ")))
-		docker(nil, append([]string{"compose", "-f", st.file, "stop"}, st.names...)...)
+		say(dim("services: stopping " + strings.Join(names, ", ") + ": docker stop " + strings.Join(ids, " ")))
+		docker(nil, append([]string{"stop"}, ids...)...)
 	}
 }
 
@@ -375,4 +657,17 @@ func lastLines(s string, n int) string {
 		l = l[len(l)-n:]
 	}
 	return strings.Join(l, "\n")
+}
+
+// existingContainer looks for the container Compose has for service name in file, and the host
+// ports it publishes for target. known is false when Docker can't be asked; it never waits long.
+func existingContainer(file, name string, target int) (id string, ports []int, known bool) {
+	out, err := quiet(10*time.Second, nil, "docker", "compose", "-f", file, "ps", "-a", "-q", name)
+	if err != nil {
+		return "", nil, false
+	}
+	if id = strings.TrimSpace(out); id == "" {
+		return "", nil, true
+	}
+	return id, hostPorts(id, target), true
 }

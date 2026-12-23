@@ -26,3 +26,36 @@ func programSuggests(out string) []string {
 	}
 	return cmds
 }
+
+// dockerCost says, beside a docker command someone else suggests, what it can delete or replace.
+// "" for one that only starts, lists or reads.
+func dockerCost(cmd string) string {
+	f := strings.Fields(strings.Replace(cmd, "docker-compose", "docker compose", 1))
+	has := func(w ...string) bool {
+		for _, x := range w {
+			if contains(f, x) {
+				return true
+			}
+		}
+		return false
+	}
+	if len(f) < 2 || f[0] != "docker" {
+		return ""
+	}
+	compose := f[1] == "compose"
+	switch {
+	case compose && has("up") && has("--force-recreate", "-V", "--renew-anon-volumes"):
+		return ". Warning: this replaces the containers, and what they keep outside a named volume is deleted"
+	case compose && has("up") && !has("--no-recreate"):
+		return " (if its containers already exist, this can replace them when settings changed, deleting what they keep outside a volume; docker compose up -d --no-recreate starts them as they are)"
+	case compose && has("down") && has("-v", "--volumes"):
+		return ". Warning: this removes the containers and their volumes: their data is deleted"
+	case compose && has("down", "rm"):
+		return ". Warning: this removes the containers: what they keep outside a volume is deleted"
+	case has("prune"):
+		return ". Warning: this deletes everything of that kind that isn't in use"
+	case !compose && has("rm") || has("volume") && has("rm"):
+		return ". Warning: this deletes it, and what it holds"
+	}
+	return ""
+}

@@ -432,6 +432,9 @@ func readCompose(file string) []composeSvc {
 				continue
 			}
 		}
+		if inPorts && ind <= portsIndent {
+			inPorts, long = false, nil
+		}
 		if k, v, _ := strings.Cut(body, ":"); !inPorts && k == "depends_on" {
 			if f := strings.TrimSpace(stripComment(v)); strings.HasPrefix(f, "[") {
 				for _, d := range strings.Split(strings.Trim(f, "[]"), ",") {
@@ -591,21 +594,12 @@ func portMismatches(root, dir string, ns []need) []string {
 						msg = fmt.Sprintf("this app expects %s on port %d (%s), but %s:%d publishes it on %d.",
 							serviceLabel(n.Service), n.Port, n.From, cf, p.Line, p.Published)
 					}
-					if p.Var != "" {
-						envFile := filepath.ToSlash(relTo(root, filepath.Join(filepath.Dir(f), ".env")))
-						switch p.VarFrom {
-						case "default":
-							msg += fmt.Sprintf(" It takes that port from %s, which isn't set. To publish it on %d, add this line to %s (the .env beside %s): %s=%d",
-								p.Var, n.Port, envFile, filepath.Base(f), p.Var, n.Port)
-						case ".env":
-							msg += fmt.Sprintf(" It takes that port from %s in %s (the .env beside %s). To publish it on %d, set it there: %s=%d",
-								p.Var, envFile, filepath.Base(f), n.Port, p.Var, n.Port)
-						case "shell":
-							msg += fmt.Sprintf(" It takes that port from %s, set in your shell. To publish it on %d: %s=%d", p.Var, n.Port, p.Var, n.Port)
-						}
+					if fix := composePortFix(root, f, p, n.Port); fix != "" {
+						msg += " " + fix + "."
 					} else {
 						msg += fmt.Sprintf(" Change one of them so they match.")
 					}
+					msg += replacedByPortChange(f, s.Name, p, n)
 					out = append(out, msg)
 					break files
 				}
@@ -613,6 +607,23 @@ func portMismatches(root, dir string, ns []need) []string {
 		}
 	}
 	return out
+}
+
+// composePortFix says how to make a compose file publish p on port instead, when a variable sets
+// it: the line to add or change, and where. "" when the port is written in the file itself.
+func composePortFix(root, f string, p composePort, port int) string {
+	envFile := filepath.ToSlash(relTo(root, filepath.Join(filepath.Dir(f), ".env")))
+	switch p.VarFrom {
+	case "default":
+		return fmt.Sprintf("It takes that port from %s, which isn't set. To publish it on %d, add this line to %s (the .env beside %s): %s=%d",
+			p.Var, port, envFile, filepath.Base(f), p.Var, port)
+	case ".env":
+		return fmt.Sprintf("It takes that port from %s in %s (the .env beside %s). To publish it on %d, set it there: %s=%d",
+			p.Var, envFile, filepath.Base(f), port, p.Var, port)
+	case "shell":
+		return fmt.Sprintf("It takes that port from %s, set in your shell. To publish it on %d: %s=%d", p.Var, port, p.Var, port)
+	}
+	return ""
 }
 
 // needName splits a RUN.md need, "mongodb" or "mongodb:27018", into the service and its port:
@@ -698,4 +709,28 @@ func needsOf(p *upPart, all []*upPart) []need {
 		}
 	}
 	return ns
+}
+
+// replacedByPortChange warns, beside advice to change a compose port, that the next docker
+// compose up then replaces the service's container if it exists, and gives the way that keeps
+// it. When Docker can't be asked, it says so as a possibility.
+func replacedByPortChange(file, name string, p composePort, n need) string {
+	keep := fmt.Sprintf("use port %d in the app instead", p.Published)
+	if n.From != "" && n.From != "package" {
+		keep = fmt.Sprintf("use port %d in the app instead (%s)", p.Published, n.From)
+	}
+	id, ports, known := existingContainer(file, name, p.Target)
+	switch {
+	case !known:
+		return fmt.Sprintf(" Warning: if %s already exists in Docker, the next docker compose up after that change replaces it, deleting what it keeps outside a volume; to keep it as it is, %s.", name, keep)
+	case id == "":
+		return ""
+	}
+	on := ""
+	if len(ports) > 0 {
+		on = fmt.Sprintf(" on port %d", ports[0])
+		keep = strings.Replace(keep, strconv.Itoa(p.Published), strconv.Itoa(ports[0]), 1)
+	}
+	return fmt.Sprintf(" But %s already exists in Docker%s: after that change, the next docker compose up replaces it. %s To keep it as it is, %s.",
+		name, on, keptOnRecreate(name, id), keep)
 }

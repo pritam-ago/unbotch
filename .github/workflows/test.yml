@@ -14,6 +14,8 @@ jobs:
           go-version: stable
           cache: false
       - run: go version
+      - name: every workflow file parses
+        run: python3 -c 'import sys, yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]' .github/workflows/*.yml
       - name: gofmt -l
         run: |
           f=$(gofmt -l .)
@@ -90,3 +92,6 @@ jobs:
       - run: echo "::remove-matcher owner=go::"  # our broken test programs aren't real errors
       - run: echo "::remove-matcher owner=javac::"  # from setup-java's .github/java.json
       - run: go test -v ./...
+      - name: parts starting together, under the race detector
+        if: runner.os != 'Windows'
+        run: go test -race -count=3 -run '^TestWatchParentKeepsEveryPipe$' .

@@ -114,7 +114,7 @@ func TestStartComposeServices(t *testing.T) {
 		t.Errorf("one question naming both: %q", q.asked)
 	}
 	calls := dockerCalls(t, state)
-	for _, w := range []string{"up -d minio createbucket mongo", "COMPOSE_ENV MONGO_PORT=" + strconv.Itoa(mongo)} {
+	for _, w := range []string{"up -d --no-recreate minio createbucket mongo", "COMPOSE_ENV MONGO_PORT=" + strconv.Itoa(mongo)} {
 		if !strings.Contains(calls, w) {
 			t.Errorf("missing %q in calls:\n%s", w, calls)
 		}
@@ -126,7 +126,8 @@ func TestStartComposeServices(t *testing.T) {
 	}
 	stopServices(started)
 	calls = dockerCalls(t, state)
-	if !strings.Contains(calls, "stop minio createbucket mongo") || strings.Contains(calls, " rm") || strings.Contains(calls, "down") {
+	project := filepath.Base(parts[0].root)
+	if !strings.Contains(calls, "stop "+project+"-minio-1 "+project+"-createbucket-1 "+project+"-mongo-1") || strings.Contains(calls, " rm") || strings.Contains(calls, "down") {
 		t.Errorf("stop what was started, remove nothing:\n%s", calls)
 	}
 }

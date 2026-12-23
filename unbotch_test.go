@@ -29,6 +29,23 @@ func TestMain(m *testing.M) {
 	if out, err := exec.Command("go", append(args, ".")...).CombinedOutput(); err != nil {
 		panic(string(out))
 	}
+	// Off CI, no test may reach this machine's real Docker, whatever path it takes: a stand-in
+	// docker that always fails comes first on PATH. Tests that need docker put the fake one
+	// in front of it; real containers run only in CI.
+	if os.Getenv("CI") == "" {
+		stub := filepath.Join(dir, "nodocker")
+		exe := filepath.Join(stub, "docker")
+		if runtime.GOOS == "windows" {
+			exe += ".exe"
+		}
+		c := exec.Command("go", "build", "-o", exe, ".")
+		c.Dir = filepath.Join("testdata", "fakedocker")
+		if out, err := c.CombinedOutput(); err != nil {
+			panic(string(out))
+		}
+		os.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
+		os.Unsetenv("FAKE_DOCKER") // so the stand-in fails every call
+	}
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -131,7 +148,18 @@ func TestCases(t *testing.T) {
 			if c.needs != "" && !has(c.needs) {
 				t.Skip(c.needs + " not installed")
 			}
-			out, code, took := runIn(t, setup(t, c.files), strings.Fields(c.args)...)
+			dir := setup(t, c.files)
+			if c.name == "go map race" {
+				// What's tested is the line the race detector points at, which needs its build of
+				// the standard library. Built here, untimed, so a cold cache can't decide the result;
+				// a rerun that runs out of time is TestRaceRerunTooSlow's.
+				b := exec.Command("go", "build", "-race", "-o", filepath.Join(t.TempDir(), "race.exe"), ".")
+				b.Dir = dir
+				if out, err := b.CombinedOutput(); err != nil {
+					t.Skipf("no race detector here (it needs cgo): %v\n%s", err, out)
+				}
+			}
+			out, code, took := runIn(t, dir, strings.Fields(c.args)...)
 			t.Logf("exit %d in %s\n%s", code, took.Round(time.Millisecond), out)
 			if code != c.exit && !(c.exit == -1 && code != 0) {
 				t.Errorf("exit code %d, want %d", code, c.exit)

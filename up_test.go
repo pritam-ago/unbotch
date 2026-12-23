@@ -88,10 +88,10 @@ func TestUpChecks(t *testing.T) {
 // What a database that isn't answering gets told: how to start it, nothing started.
 func TestHowToStart(t *testing.T) {
 	dir := setup(t, map[string]string{"docker-compose.yml": "services:\n  db:\n    image: postgres:16\n    ports:\n      - \"5432:5432\"\n"})
-	if h := howToStart(dir, "postgres"); !strings.Contains(h, "docker compose up -d db") {
+	if h := howToStart(dir, need{Service: "postgres", Port: 5432}); !strings.Contains(h, "docker compose up -d --no-recreate db") {
 		t.Errorf("with a compose file: %q", h)
 	}
-	if h := howToStart(t.TempDir(), "postgres"); h == "" || strings.Contains(h, "docker compose") {
+	if h := howToStart(t.TempDir(), need{Service: "postgres", Port: 5432}); h == "" || strings.Contains(h, "docker compose") {
 		t.Errorf("without one: %q", h)
 	}
 }

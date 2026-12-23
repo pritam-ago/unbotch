@@ -21,7 +21,8 @@ jobs:
       - id: p
         env:
           LIST: ${{ inputs.list }}
-        run: echo "projects=$(grep -v '^#' "$LIST" | awk 'NF {printf "%s\"%s %s\"", (n++ ? "," : "["), $1, $2} END {print "]"}')" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "projects=$(grep -v '^#' "$LIST" | awk 'NF {printf "%s\"%s %s\"", (n++ ? "," : "["), $1, $2} END {print "]"}')" >> "$GITHUB_OUTPUT"
   try:
     needs: list
     runs-on: ubuntu-latest
