@@ -373,7 +373,7 @@ func scanNode(root, dir string) ([]*Part, bool) {
 		p.Build = run("build")
 		p.guess("build", `package.json script "build"`)
 	}
-	if t := pkg.Scripts["test"]; t != "" && !strings.Contains(t, "no test specified") {
+	if t := pkg.Scripts["test"]; t != "" && !strings.Contains(t, "no test specified") && (!testRunner.MatchString(t) || hasTestFiles(filepath.Join(root, dir))) {
 		p.Test = run("test")
 		p.guess("test", `package.json script "test"`)
 	}
@@ -1088,4 +1088,29 @@ func rootStartsAll(root string, pl *Plan) {
 		pl.Parts = keep
 		pl.Text = fmt.Sprintf("The root script (%s) starts the parts in %s, so they aren't listed on their own.", top.Run, strings.Join(folded, ", "))
 	}
+}
+
+// testRunner is Create React App's test script, which fails with "No tests found" when there
+// are none.
+var testRunner = regexp.MustCompile(`\breact-scripts test\b`)
+
+// hasTestFiles says whether dir has a test it would find, outside node_modules.
+func hasTestFiles(dir string) bool {
+	found := false
+	filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
+		if err != nil || found {
+			return filepath.SkipDir
+		}
+		if e.IsDir() {
+			if p != dir && (notTheApp[e.Name()] || strings.HasPrefix(e.Name(), ".")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if testFile.MatchString(e.Name()) || strings.Contains(filepath.ToSlash(p), "/__tests__/") {
+			found = true
+		}
+		return nil
+	})
+	return found
 }
