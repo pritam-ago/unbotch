@@ -17,12 +17,16 @@ ports=$(sed -nE 's/^  port +([0-9][0-9, ]*[0-9]|[0-9]) .*/\1/p' "$logs/plan.txt"
 echo "plan:"; cat "$logs/plan.txt"
 
 # unbotch up in a real terminal, answering y to every question (an empty line would be no).
+# One y a second: unbotch asks a few questions, and an endless stream (yes y) is echoed by the
+# terminal into the log as fast as it's read, which can fill the runner's disk.
 # What it shows goes into the job's log as it happens, so it's kept even if the runner dies.
 : > "$logs/up.log"
-( yes y | timeout 1080 script -qefc "$U up" "$logs/up.log" > /dev/null 2>&1 ) &
+( while true; do echo y; sleep 1; done | timeout 1080 script -qefc "$U up" "$logs/up.log" > /dev/null 2>&1 ) &
 up=$!
-tail -n +1 -f "$logs/up.log" | sed -u 's/^/up | /' &
+tail -n +1 -f "$logs/up.log" | grep --line-buffered -av '^y*.$' | sed -u 's/^/up | /' &
 follow=$!
+( while sleep 15; do echo "disk: $(df -h --output=avail "$RUNNER_TEMP" | tail -1) free; up.log $(du -h "$logs/up.log" | cut -f1)"; done ) &
+watch=$!
 result=""
 deadline=$(( $(date +%s) + 900 )) # 15 minutes by the clock, well inside the job's 30
 if [ -z "$ports" ]; then
@@ -41,5 +45,5 @@ else
 fi
 echo "$repo: $result" | tee -a "$GITHUB_STEP_SUMMARY"
 pkill -INT -f "$U up" ; sleep 10; pkill -KILL -f "$U" 2>/dev/null
-sleep 1; kill $follow 2>/dev/null
+sleep 1; kill $follow $watch 2>/dev/null
 case $result in RUNS*) exit 0 ;; *) exit 1 ;; esac
