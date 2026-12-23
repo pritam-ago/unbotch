@@ -36,6 +36,9 @@ type running struct {
 
 	mu      sync.Mutex
 	lastErr string // the last line of its output that looks like an error
+	dbLine  string // the first line saying its database isn't connected, and why
+	dbWhy   string
+	dbTold  bool
 }
 
 // errorLine marks output that looks like an error, for "its last error".
@@ -304,6 +307,16 @@ func (r *running) pump(rd io.Reader, lab *labels, brk *broker) {
 			r.mu.Unlock()
 		}
 		lab.line(r.Name, line)
+		if why := dbWhy(line); why != "" {
+			r.mu.Lock()
+			if r.dbLine == "" {
+				r.dbLine, r.dbWhy = line, why
+			}
+			r.mu.Unlock()
+			if isClosed(r.ready) {
+				r.tellDB()
+			}
+		}
 	}
 }
 
@@ -349,6 +362,7 @@ func (r *running) watchReady() {
 		if listening(fmt.Sprintf("127.0.0.1:%d", r.Port)) || listening(fmt.Sprintf("[::1]:%d", r.Port)) {
 			upSay(r.upPart, "ready", green(fmt.Sprintf("http://localhost:%d", r.Port)))
 			close(r.ready)
+			r.tellDB() // the port answering isn't enough
 			return
 		}
 		select {
@@ -383,4 +397,17 @@ func (r *running) stop(now bool) {
 	exited := make(chan error, 1)
 	go func() { <-r.stopped; exited <- nil }()
 	stopChild(r.c, exited, now)
+}
+
+// tellDB says, once, that a ready part is running without its database, and why.
+func (r *running) tellDB() {
+	r.mu.Lock()
+	line, why, told := r.dbLine, r.dbWhy, r.dbTold
+	if line != "" {
+		r.dbTold = true
+	}
+	r.mu.Unlock()
+	if line != "" && !told {
+		upSay(r.upPart, "ready", dbNote(why, line))
+	}
 }
