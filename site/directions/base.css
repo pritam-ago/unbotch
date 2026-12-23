@@ -1,0 +1,21 @@
+/* What botched and fixed mean, shared by every direction. Each step's ok-* class undoes one problem. */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; }
+.h, .err, .p2 { transition: transform .7s cubic-bezier(.3, 1.6, .5, 1), opacity .5s, background-color .5s, color .5s, border-color .5s, filter .5s; }
+.botched:not(.ok-heading) .h { transform: rotate(-3.5deg) translate(-10px, 6px); }
+.err .good { display: none; }
+.botched:not(.ok-error) .err .good, .fixed .err .bad, .ok-error .err .bad { display: none; }
+.fixed .err .good, .ok-error .err .good { display: inline; }
+.botched:not(.ok-error) .err .bad { display: inline; }
+.dead { display: none; font-style: normal; }
+.botched:not(.ok-panel) .p2 .dead { display: block; }
+.botched:not(.ok-panel) .p2 b, .botched:not(.ok-panel) .p2 span { opacity: .55; }
+.caret { display: inline-block; width: .55em; height: 1.05em; vertical-align: text-bottom; margin-left: .15em; background: currentColor; animation: blink 1s steps(1) infinite; }
+.fixed .caret { display: none; }
+@keyframes blink { 50% { opacity: 0; } }
+pre { white-space: pre-wrap; }
+button { font: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus, #1a5cff); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
