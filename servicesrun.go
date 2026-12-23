@@ -523,3 +523,16 @@ func lastLines(s string, n int) string {
 	}
 	return strings.Join(l, "\n")
 }
+
+// existingContainer looks for the container Compose has for service name in file, and the host
+// ports it publishes for target. known is false when Docker can't be asked; it never waits long.
+func existingContainer(file, name string, target int) (id string, ports []int, known bool) {
+	out, err := quiet(10*time.Second, nil, "docker", "compose", "-f", file, "ps", "-a", "-q", name)
+	if err != nil {
+		return "", nil, false
+	}
+	if id = strings.TrimSpace(out); id == "" {
+		return "", nil, true
+	}
+	return id, hostPorts(id, target), true
+}

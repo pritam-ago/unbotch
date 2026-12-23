@@ -108,7 +108,7 @@ func unreachableDB(d *Diagnosis, out string) {
 			continue
 		}
 		d.check("%s isn't answering on port %d, where the app expects it (%s)", serviceLabel(n.Service), n.Port, n.From)
-		d.advise("%s. Or run unbotch up, which offers to start it", howToStart(".", n.Service))
+		d.advise("%s. Or run unbotch up, which offers to start it", howToStart(".", n))
 		return
 	}
 	d.advise("check that the database is running, and the address in your settings")

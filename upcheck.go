@@ -128,7 +128,7 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		if n.From != "package" && n.From != "" {
 			where = " (" + n.From + ")"
 		}
-		p.warn(yellow(serviceLabel(n.Service)+" isn't answering on port "+port+where+". ") + howToStart(p.dir, n.Service))
+		p.warn(yellow(serviceLabel(n.Service)+" isn't answering on port "+port+where+". ") + howToStart(p.dir, n))
 	}
 	return ""
 }
@@ -169,20 +169,24 @@ var serviceNames = map[string]string{"postgres": "PostgreSQL", "mysql": "MySQL",
 	"rabbitmq": "RabbitMQ", "kafka": "Kafka", "elasticsearch": "Elasticsearch", "nats": "NATS",
 	"s3": "MinIO/S3 storage", "mail": "Mailpit/MailHog (mail)", "memcached": "Memcached", "meilisearch": "Meilisearch"}
 
-// howToStart says how to start a service a part needs. unbotch doesn't start it.
-func howToStart(dir, service string) string {
+// howToStart says how to start a service a part needs. unbotch doesn't start it. A compose
+// command it gives never replaces a container that exists: --no-recreate starts it as it is.
+// One that exists on another port than the app expects can't help as it is: that's said, with
+// the ways on, and the warning beside the one that loses data.
+func howToStart(dir string, n need) string {
+	service := n.Service
 	for d := dir; ; d = filepath.Dir(d) {
 		for _, f := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
-			s := strings.Join(readLines(filepath.Join(d, f)), "\n")
-			svc := find(`(?ms)^services:\n(.*?)(?:^\S|\z)`, s+"\n")
-			if svc == nil {
+			file := filepath.Join(d, f)
+			c, ok := composeFor(readCompose(file), n)
+			if !ok {
 				continue
 			}
-			img := map[string]string{"postgres": "postgres", "mysql": "mysql|mariadb", "redis": "redis", "mongodb": "mongo",
-				"rabbitmq": "rabbitmq", "kafka": "kafka", "elasticsearch": "elasticsearch", "nats": "nats"}[service]
-			if m := find(`(?m)^  ([\w.-]+):\s*\n(?:    .*\n)*?    image:\s*["']?(?:[\w./-]*/)?(?:`+img+`)\b`, svc[1]); m != nil {
-				return "Start it with: docker compose up -d " + m[1] + " (in " + d + ")"
+			p, hasPort := c.portFor(service)
+			if id, ports, known := existingContainer(file, c.Name, p.Target); known && id != "" && hasPort && n.Port != 0 && !containsInt(ports, n.Port) {
+				return svcStart{file: file}.cantUse(d, c, p, n, id, ports)
 			}
+			return "Start it with: docker compose up -d --no-recreate " + c.Name + " (in " + d + "; --no-recreate starts a container that exists as it is)"
 		}
 		if filepath.Dir(d) == d {
 			break

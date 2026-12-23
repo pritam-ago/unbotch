@@ -34,7 +34,7 @@ func diagnose(t *Target, r *Result) *Diagnosis {
 	for _, f := range rules {
 		if d := f(t, r); d != nil {
 			for _, c := range programSuggests(r.out) {
-				d.advise("the program itself suggests: %s", c)
+				d.advise("the program itself suggests: %s%s", c, dockerCost(c))
 			}
 			if d.File == "" {
 				d.File, d.Line = where(t, r)
@@ -353,7 +353,7 @@ func refused(t *Target, r *Result) *Diagnosis {
 	d.check("I tried connecting too: refused, so no server is running there")
 	for _, f := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
 		if exists(f) {
-			d.advise("%s is in this folder. If it runs this service: docker compose up -d", f)
+			d.advise("%s is in this folder. If it runs this service: docker compose up -d --no-recreate (it starts containers that exist as they are)", f)
 			return d
 		}
 	}

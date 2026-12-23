@@ -39,8 +39,10 @@ func TestCheckAdviceKeepsExistingContainer(t *testing.T) {
 	withInput(t, "")
 	out := captureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
 	noSilentRecreate(t, out)
-	for _, l := range strings.Split(out, "\n") {
-		if strings.Contains(l, "CACHE_PORT="+strconv.Itoa(want)) && !strings.Contains(l, "already exists") {
+	lines := strings.Split(out, "\n")
+	for i, l := range lines {
+		near := strings.Join(lines[max(i-3, 0):min(i+3, len(lines))], "\n") // the same message
+		if strings.Contains(l, "CACHE_PORT="+strconv.Itoa(want)) && (!strings.Contains(near, "already exists") || !strings.Contains(near, "Warning")) {
 			t.Errorf("advice to change CACHE_PORT, which makes Compose replace the existing cache, without saying so:\n%s", l)
 		}
 	}
@@ -57,7 +59,7 @@ func TestCheckAdviceWhenDockerCantBeAsked(t *testing.T) {
 	out := captureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
 	noSilentRecreate(t, out)
 	for _, l := range strings.Split(out, "\n") {
-		if strings.Contains(l, "CACHE_PORT="+strconv.Itoa(want)) && !strings.Contains(l, "If cache already exists") {
+		if strings.Contains(l, "CACHE_PORT="+strconv.Itoa(want)) && !strings.Contains(l, "Warning: if cache already exists") {
 			t.Errorf("advice to change CACHE_PORT without the warning:\n%s", l)
 		}
 	}
@@ -86,4 +88,27 @@ func TestRunAdviceKeepsExistingContainer(t *testing.T) {
 		t.Fatalf("no compose advice at all:\n%s", out)
 	}
 	noSilentRecreate(t, out[strings.Index(out, "Why it failed"):]) // before that, it's the program's own output
+}
+
+// Beside a docker command a program suggests: what it can delete or replace. Nothing beside one
+// that only starts or reads.
+func TestDockerCost(t *testing.T) {
+	for cmd, want := range map[string]string{
+		"docker compose up -d":                  "can replace them",
+		"docker-compose up -d":                  "can replace them",
+		"docker compose up -d --force-recreate": "Warning: this replaces",
+		"docker compose down -v":                "their data is deleted",
+		"docker compose down":                   "Warning: this removes the containers",
+		"docker rm -f db":                       "Warning: this deletes it",
+		"docker volume rm data":                 "Warning: this deletes it",
+		"docker system prune -a":                "Warning: this deletes everything",
+		"docker compose up -d --no-recreate":    "",
+		"docker compose start":                  "",
+		"docker ps":                             "",
+		"npm install":                           "",
+	} {
+		if got := dockerCost(cmd); want == "" && got != "" || want != "" && !strings.Contains(got, want) {
+			t.Errorf("%s: %q, want %q", cmd, got, want)
+		}
+	}
 }

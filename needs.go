@@ -595,10 +595,11 @@ func portMismatches(root, dir string, ns []need) []string {
 							serviceLabel(n.Service), n.Port, n.From, cf, p.Line, p.Published)
 					}
 					if fix := composePortFix(root, f, p, n.Port); fix != "" {
-						msg += " " + fix
+						msg += " " + fix + "."
 					} else {
 						msg += fmt.Sprintf(" Change one of them so they match.")
 					}
+					msg += replacedByPortChange(f, s.Name, p, n)
 					out = append(out, msg)
 					break files
 				}
@@ -708,4 +709,28 @@ func needsOf(p *upPart, all []*upPart) []need {
 		}
 	}
 	return ns
+}
+
+// replacedByPortChange warns, beside advice to change a compose port, that the next docker
+// compose up then replaces the service's container if it exists, and gives the way that keeps
+// it. When Docker can't be asked, it says so as a possibility.
+func replacedByPortChange(file, name string, p composePort, n need) string {
+	keep := fmt.Sprintf("use port %d in the app instead", p.Published)
+	if n.From != "" && n.From != "package" {
+		keep = fmt.Sprintf("use port %d in the app instead (%s)", p.Published, n.From)
+	}
+	id, ports, known := existingContainer(file, name, p.Target)
+	switch {
+	case !known:
+		return fmt.Sprintf(" Warning: if %s already exists in Docker, the next docker compose up after that change replaces it, deleting what it keeps outside a volume; to keep it as it is, %s.", name, keep)
+	case id == "":
+		return ""
+	}
+	on := ""
+	if len(ports) > 0 {
+		on = fmt.Sprintf(" on port %d", ports[0])
+		keep = strings.Replace(keep, strconv.Itoa(p.Published), strconv.Itoa(ports[0]), 1)
+	}
+	return fmt.Sprintf(" But %s already exists in Docker%s: after that change, the next docker compose up replaces it. %s To keep it as it is, %s.",
+		name, on, keptOnRecreate(name, id), keep)
 }
