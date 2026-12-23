@@ -64,7 +64,7 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 			why := fmt.Sprintf("port %d is busy: %s", port, strings.Join(append([]string{d.Cause}, d.Checks...), "; "))
 			upSay(p, "check", yellow(why))
 			if !fixBusyPort(p, all, port, i == 0, d, taken) {
-				return why
+				return fmt.Sprintf("port %d is busy, and nothing was changed", port)
 			}
 			if i == 0 {
 				port = p.Port // it may have moved
@@ -203,6 +203,9 @@ func fixBusyPort(p *upPart, all []*upPart, port int, main bool, d *Diagnosis, ta
 			upSay(p, "check", green("done: ")+f.Desc)
 			return true
 		case noOne:
+			if len(fixes)+len(d.Fixes) > 0 {
+				upSay(p, "check", dim("no fix applied: run unbotch up in a terminal to answer"))
+			}
 			return false
 		}
 	}
