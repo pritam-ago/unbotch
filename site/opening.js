@@ -116,6 +116,7 @@
     var t0 = 'translate(' + (from.x - s.w / 2) + 'px,' + (from.y - s.h) + 'px)';
     var t1 = 'translate(' + (x - s.w / 2) + 'px,' + (y - s.h) + 'px)';
     var frames = [{ transform: t0 }, { transform: t1 }];
+    if (phone.matches && !bot.classList.contains('out')) setTimeout(function () { bot.classList.add('out'); }, ms * .5);
     if (Math.abs(dy) > 4) {
       var top = Math.min(from.y, y) - s.h * .45;
       frames = [{ transform: t0 }, { transform: 'translate(' + (from.x + dx * .5 - s.w / 2) + 'px,' + (top - s.h) + 'px)', easing: 'ease-in' }, { transform: t1 }];
@@ -125,6 +126,7 @@
     var a = anim(bot, frames, ms, Math.abs(dy) > 4 ? 'ease-out' : INOUT);
     return done(a, t).then(function () {
       place(x, y, f); a.cancel();
+      bot.classList.add('out'); // clear of the terminal now, so it can pass in front of things
       anim(part('stand'), [{ transform: 'rotate(0deg)' }], 160, CLICK);
       anim(part('torso'), [{ transform: 'rotate(4deg)' }], 260, CLICK, { delay: 60 });
       squash(t).catch(function () {});
@@ -310,7 +312,7 @@
     var lineAnims = LINES.map(function (l, i) { return wait(90 * (i + 1), t).then(function () { showLine(i); }); });
     var queue = order();
     wait(200, t)
-      .then(function () { bot.classList.add('out'); return next(); })
+      .then(function () { return next(); })
       .then(function () { return Promise.all(lineAnims); })
       .catch(function (e) { if (e !== ABORT) { console.error(e); finish(); } });
 
