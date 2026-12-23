@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,6 +20,12 @@ func shellCmd(cmd string) *exec.Cmd {
 
 // stepCmd runs one of a part's commands in its folder. Its output is only shown if it fails.
 func stepCmd(p *upPart, cmd string) error {
+	_, err := stepOut(p, cmd)
+	return err
+}
+
+// stepOut runs a step like stepCmd, and gives its output too.
+func stepOut(p *upPart, cmd string) (string, error) {
 	c := shellCmd(cmd)
 	c.Dir = p.dir
 	c.Env = append(os.Environ(), p.Env...)
@@ -32,7 +39,7 @@ func stepCmd(p *upPart, cmd string) error {
 			say(dim(p.Name+" | ") + l)
 		}
 	}
-	return err
+	return string(out), err
 }
 
 // marker is a file in the config folder that remembers something about a part: when it was
@@ -85,7 +92,7 @@ func preparePart(p *upPart) bool {
 			upSay(p, "install", dim(why))
 		} else {
 			upSay(p, "install", p.Install+dim("  ("+why+")"))
-			if stepCmd(p, p.Install) != nil {
+			if out, err := stepOut(p, p.Install); err != nil && !installAgain(p, out) {
 				upSay(p, "install", red("failed, so it won't run"))
 				return false
 			}
@@ -125,4 +132,26 @@ func preparePart(p *upPart) bool {
 		}
 	}
 	return true
+}
+
+// installAgain explains a failed install, and asks to take the manager's own way past it, with
+// what it risks. It says whether the part's packages are installed now.
+func installAgain(p *upPart, out string) bool {
+	f := installWhy(out, p.Install)
+	if f == nil {
+		return false
+	}
+	upSay(p, "install", yellow("failed: ")+f.cause)
+	for _, c := range f.checks {
+		upSay(p, "install", dim("  "+c))
+	}
+	for _, a := range f.advice {
+		upSay(p, "install", dim("  "+a))
+	}
+	if f.way == "" || questions.confirm(fmt.Sprintf("%s: install again with %s? It risks this: %s", p.Name, f.way, f.risk)) != yes {
+		return false
+	}
+	upSay(p, "install", f.way)
+	_, err := stepOut(p, f.way)
+	return err == nil
 }

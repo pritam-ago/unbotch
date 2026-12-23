@@ -18,7 +18,7 @@ func diagnose(t *Target, r *Result) *Diagnosis {
 	case "python":
 		rules = append(rules, pythonMore, pythonRules)
 	case "node":
-		rules = append(rules, nodeMore, nodeRules)
+		rules = append(rules, nodeMore, installRule, nodeRules)
 	case "go":
 		rules = append(rules, goMore, goRules)
 	case "java":
