@@ -25,6 +25,7 @@ func scanProject(root string) *Plan {
 			pl.Libraries = append(pl.Libraries, dir)
 		}
 	}
+	readmeSetup(root, pl)
 	rootStartsAll(root, pl)
 	uniqueNames(pl.Parts)
 	linkParts(pl)
@@ -243,6 +244,12 @@ func linkParts(pl *Plan) {
 			backends = append(backends, p)
 		}
 	}
+	for _, p := range pl.Parts { // a backend that only reads its port from the environment: where its frontend sends calls
+		if p.role == "frontend" && p.talksTo > 0 && len(backends) == 1 && backends[0].Port == 0 {
+			backends[0].Port = p.talksTo
+			backends[0].guess("port", p.talksFrom+" sends API calls there")
+		}
+	}
 	for _, p := range pl.Parts {
 		if p.role != "frontend" || len(backends) == 0 {
 			continue
@@ -310,10 +317,14 @@ func scanNode(root, dir string) ([]*Part, bool) {
 		return nil, false
 	}
 	tool, lock := "npm", "package.json"
-	for _, l := range []struct{ file, tool string }{{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lockb", "bun"}, {"bun.lock", "bun"}, {"package-lock.json", "npm"}} {
-		if existsIn(root, dir, l.file) || existsIn(root, ".", l.file) {
-			tool, lock = l.tool, l.file
-			break
+	if existsIn(root, dir, "package-lock.json") || existsIn(root, ".", "package-lock.json") {
+		tool, lock = "npm", "package-lock.json" // with other lockfiles too, those are usually leftovers
+	} else {
+		for _, l := range []struct{ file, tool string }{{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lockb", "bun"}, {"bun.lock", "bun"}, {"package-lock.json", "npm"}} {
+			if existsIn(root, dir, l.file) || existsIn(root, ".", l.file) {
+				tool, lock = l.tool, l.file
+				break
+			}
 		}
 	}
 	run := func(script string) string {
@@ -455,13 +466,101 @@ var goServices = map[string]string{"github.com/lib/pq": "postgres", "github.com/
 	"github.com/go-sql-driver/mysql": "mysql", "gorm.io/driver/mysql": "mysql", "go.mongodb.org/mongo-driver": "mongodb",
 	"github.com/redis/go-redis": "redis", "github.com/go-redis/redis": "redis", "github.com/gomodule/redigo": "redis",
 	"github.com/rabbitmq/amqp091-go": "rabbitmq", "github.com/streadway/amqp": "rabbitmq", "github.com/segmentio/kafka-go": "kafka",
-	"github.com/IBM/sarama": "kafka", "github.com/Shopify/sarama": "kafka", "github.com/nats-io/nats.go": "nats"}
+	"github.com/IBM/sarama": "kafka", "github.com/Shopify/sarama": "kafka", "github.com/nats-io/nats.go": "nats",
+	"gorm/dialects/mysql": "mysql", "gorm/dialects/postgres": "postgres"}
 
 var goListen = regexp.MustCompile(`(?:ListenAndServe(?:TLS)?|Listen|\.Run|\.Start|Addr\s*:)\(?\s*"[^"]*:(\d{2,5})"`)
 
 // goPortLit: an address or port kept in a variable or a config default, like
 // defaultAddress = ":9090", port = "8080" or `conf:"default:0.0.0.0:3000"`.
+// Ports in config files (HttpPort = 8000, server_port: 8080, port: 5001) and Go constants.
+var (
+	configExts  = []string{".ini", ".yml", ".yaml", ".toml", ".conf"}
+	configPort  = regexp.MustCompile(`(?i)^\s*(?:http_?port|server_?port|app_?port|api_?port|port)\s*[:=]\s*["']?(\d{2,5})["']?\s*$`)
+	goPortConst = regexp.MustCompile(`(?i)\b\w*port\w*\s*(?:int\s*)?=\s*(\d{4,5})\b`)
+)
+
+var goFlagPort = regexp.MustCompile(`flag\.\w+\([^\n]*"(?:port|addr|listen|http)[\w-]*"[^\n]*?"[^"\s]*?:?(\d{2,5})"`)
+
 var goPortLit = regexp.MustCompile(`(?i)(?:addr|address|host|port|listen)\w*\W[^\n]*?"(?:default:)?[\w.\[\]]*:?(\d{4,5})"`)
+
+func anyService(imports string) bool {
+	for path := range goServices {
+		if strings.Contains(imports, path) {
+			return true
+		}
+	}
+	return false
+}
+
+// mainImports follows one program's imports through the module's own packages, so programs
+// sharing a go.mod each get only what they use.
+func mainImports(root, dir, modPath, main string) string {
+	var b strings.Builder
+	seen := map[string]bool{}
+	var visit func(pkg string)
+	visit = func(pkg string) {
+		if seen[pkg] {
+			return
+		}
+		seen[pkg] = true
+		files, _ := filepath.Glob(filepath.Join(root, dir, pkg, "*.go"))
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
+				continue
+			}
+			src, _ := os.ReadFile(f)
+			for _, m := range regexp.MustCompile(`"([\w./-]+)"`).FindAllStringSubmatch(goImportBlock(string(src)), -1) {
+				if modPath != "" && strings.HasPrefix(m[1], modPath+"/") {
+					visit(strings.TrimPrefix(m[1], modPath+"/"))
+				} else {
+					b.WriteString(m[1] + "\n")
+				}
+			}
+		}
+	}
+	visit(main)
+	return b.String()
+}
+
+// goImportBlock gives the import lines of a Go file.
+func goImportBlock(src string) string {
+	if m := find(`(?s)\nimport \((.*?)\)`, "\n"+src); m != nil {
+		return m[1]
+	}
+	var b strings.Builder
+	for _, m := range regexp.MustCompile(`(?m)^import\s+.*$`).FindAllString(src, -1) {
+		b.WriteString(m + "\n")
+	}
+	return b.String()
+}
+
+// goImports lists the import paths in a module's Go files, up to 3 folders down.
+func goImports(root, dir string) string {
+	var b strings.Builder
+	re := regexp.MustCompile(`^\s*(?:import\s+)?(?:_\s+|\w+\s+)?"([\w./-]+)"`)
+	filepath.WalkDir(filepath.Join(root, dir), func(p string, e os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if e.IsDir() {
+			if scanSkip[e.Name()] || strings.HasPrefix(e.Name(), ".") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
+			src, _ := os.ReadFile(p)
+			for _, l := range strings.Split(string(src), "\n") {
+				if m := re.FindStringSubmatch(l); m != nil {
+					b.WriteString(m[1] + "\n")
+				}
+			}
+		}
+		return nil
+	})
+	return b.String()
+}
 
 // Folders whose programs are helpers, not parts of the running project.
 var goNotParts = map[string]bool{"testdata": true, "tools": true, "tooling": true, "scripts": true, "hack": true,
@@ -473,9 +572,19 @@ func scanGo(root, dir string) ([]*Part, bool) {
 	if mod == "" {
 		return nil, false
 	}
-	modName := ""
+	for _, seg := range strings.Split(dir, "/") {
+		if goNotParts[seg] {
+			return nil, false // a module of its own under tools/ or examples/ is a helper too
+		}
+	}
+	modName, modPath := "", ""
 	if m := find(`(?m)^module\s+(\S+)`, mod); m != nil {
-		modName = m[1][strings.LastIndex(m[1], "/")+1:]
+		modPath = m[1]
+		parts := strings.Split(m[1], "/")
+		modName = parts[len(parts)-1]
+		if len(parts) > 1 && regexp.MustCompile(`^v\d+$`).MatchString(modName) { // example.com/glow/v3 is glow
+			modName = parts[len(parts)-2]
+		}
 	}
 	var mains []string
 	base := filepath.Join(root, dir)
@@ -508,6 +617,10 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		p.guess("test", "go.mod")
 		p.guess("run", "package main in "+filepath.ToSlash(filepath.Join(dir, m)))
 		direct := regexp.MustCompile(`(?m)^.*// indirect.*$`).ReplaceAllString(mod, "") // what a dependency needs, not this program
+		direct += goImports(root, dir)                                                  // unless the code imports it itself, or through gorm
+		if anyService(goImports(root, dir)) {                                           // the code shows its drivers: follow this program's own imports
+			direct = mainImports(root, dir, modPath, m)
+		}
 		for _, path := range sortedKeys(goServices) {
 			if strings.Contains(direct, path) {
 				p.needFrom(goServices[path], "go.mod requires "+path)
@@ -518,15 +631,33 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goListen); f != "" {
 			p.Port = atoi(sub[1])
 			p.guess("port", fmt.Sprintf("%s:%d", f, l))
+		} else if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goFlagPort); f != "" {
+			p.Port = atoi(sub[1])
+			p.guess("port", fmt.Sprintf("%s:%d, a flag's default", f, l))
 		} else if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goPortLit); f != "" {
 			p.Port = atoi(sub[1])
 			p.guess("port", fmt.Sprintf("%s:%d", f, l))
 		} else if f, l, _ := grepIn(root, mainDir, 1, []string{".go"}, regexp.MustCompile(`\.Run\(\s*\)`)); f != "" && strings.Contains(mod+readIn(root, mainDir, filepath.Base(f)), "gin-gonic/gin") {
 			p.Port = 8080
 			p.guess("port", fmt.Sprintf("gin's default, from %s:%d", f, l))
+		} else if f, l, sub := grepIn(root, mainDir, 1, configExts, configPort); f != "" {
+			p.Port = atoi(sub[1])
+			p.guess("port", fmt.Sprintf("%s:%d", f, l))
 		} else if n, why := envPort(root, dir); n > 0 {
 			p.Port = n
 			p.guess("port", why)
+		} else if len(mains) == 1 { // one program: its port may be anywhere in the module
+			for _, re := range []*regexp.Regexp{goPortConst, configPort} {
+				exts := []string{".go"}
+				if re == configPort {
+					exts = configExts
+				}
+				if f, l, sub := grepIn(root, dir, 3, exts, re); f != "" {
+					p.Port = atoi(sub[1])
+					p.guess("port", fmt.Sprintf("%s:%d", f, l))
+					break
+				}
+			}
 		}
 		if p.Port > 0 {
 			p.role = "backend"
@@ -537,6 +668,12 @@ func scanGo(root, dir string) ([]*Part, bool) {
 }
 
 // ---- Python ----
+
+// sqliteDefault: the app's settings fall back to SQLite, so a database server is optional.
+func sqliteDefault(root, dir string) bool {
+	f, _, _ := grepIn(root, dir, 2, []string{".py"}, regexp.MustCompile(`["']sqlite:///|["']django\.db\.backends\.sqlite3["']`))
+	return f != ""
+}
 
 // readReqs reads a requirements file and the files its -r lines include.
 func readReqs(path string, depth int) string {
@@ -567,7 +704,7 @@ func scanPython(root, dir string) ([]*Part, bool) {
 			break
 		}
 	}
-	deps += strings.ToLower(readReqs(filepath.Join(root, dir, reqs), 3))
+	deps += strings.ToLower(regexp.MustCompile(`(?m)#.*$`).ReplaceAllString(readReqs(filepath.Join(root, dir, reqs), 3), "")) // "# via redis" isn't a package
 	django := existsIn(root, dir, "manage.py")
 	if deps == "" && !django {
 		return nil, false
@@ -608,15 +745,21 @@ func scanPython(root, dir string) ([]*Part, bool) {
 		p.Setup = []string{"python manage.py migrate"}
 		p.guess("setup", "Django's migrations")
 		p.guess("port", "Django's default")
-		if !strings.Contains(deps, "pytest-django") {
+		if !strings.Contains(deps, "pytest-django") && !existsIn(root, dir, "pytest.ini") && !existsIn(root, dir, "conftest.py") {
 			p.Test = "python manage.py test"
 			p.guess("test", "Django's test runner")
 		}
-		if f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`ENGINE['"]?\s*[:=]\s*['"]django\.db\.backends\.(postgresql|mysql)`)); f != "" {
+		if f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`ENGINE['"]?\s*[:=]\s*['"]django\.db\.backends\.(postgresql|mysql)`)); f != "" && !sqliteDefault(root, dir) {
 			p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql"}[m[1]], f)
 		}
 	case strings.Contains(deps, "fastapi"):
 		f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`^(\w+)\s*=\s*FastAPI\(`))
+		if f == "" { // built by a function: app = get_application(), in a file that imports FastAPI
+			f, _, m = grepIn(root, dir, 3, py, regexp.MustCompile(`^(app|application)\s*=\s*\w+\(`))
+			if f != "" && !strings.Contains(readIn(root, ".", f), "FastAPI") {
+				f = ""
+			}
+		}
 		if f == "" {
 			return nil, true
 		}
@@ -626,7 +769,7 @@ func scanPython(root, dir string) ([]*Part, bool) {
 		p.guess("run", "FastAPI app in "+f)
 		p.guess("port", "uvicorn's default")
 	case strings.Contains(deps, "flask"):
-		f, _, _ := grepIn(root, dir, 3, py, regexp.MustCompile(`Flask\(__name__`))
+		f, _, _ := grepIn(root, dir, 3, py, regexp.MustCompile(`\bFlask\(`))
 		if f == "" {
 			return nil, true
 		}
@@ -668,14 +811,17 @@ func scanPython(root, dir string) ([]*Part, bool) {
 			return nil, existsIn(root, dir, "pyproject.toml") || existsIn(root, dir, "setup.py")
 		}
 	}
-	sqlite, _, _ := grepIn(root, dir, 2, py, regexp.MustCompile(`["']sqlite:///`))
+	sqlite, _, _ := grepIn(root, dir, 2, py, regexp.MustCompile(`["']sqlite:///|["']django\.db\.backends\.sqlite3["']`))
 	for _, s := range pyServices {
 		if sqlite != "" && (s.svc == "postgres" || s.svc == "mysql") {
 			continue // it falls back to SQLite; the server's driver is for deployment
 		}
-		if strings.Contains(deps, s.pkg) {
+		if regexp.MustCompile(`(?:^|[^\w.])` + regexp.QuoteMeta(s.pkg)).MatchString(deps) { // pypika isn't pika; django-redis is redis
 			p.needFrom(s.svc, "package "+s.pkg)
 		}
+	}
+	if f, _, _ := grepIn(root, dir, 3, py, regexp.MustCompile(`["']amqps?://`)); f != "" {
+		p.needFrom("rabbitmq", f+" uses an amqp:// broker")
 	}
 	envNeeds(root, dir, p)
 	if n, why := envPort(root, dir); n > 0 {
@@ -820,6 +966,47 @@ func installIn(install, folder string) string {
 }
 
 var startsAll = regexp.MustCompile(`concurrently|npm-run-all|\brun-p\b|\bturbo\b|nx run-many|lerna run|--workspaces|\s-ws\b|pnpm (?:-r|--recursive)|yarn workspaces|--prefix|--filter`)
+
+// Setup words in a README's commands: migrations, seed data, test data.
+var setupWord = regexp.MustCompile(`(?i)\b(?:migrate|migrations?|seed|forge|testdata|initdb|init-db|load_initial_data|loaddata|data:import|db:setup|db upgrade|db init)\b`)
+
+var (
+	// A command: a program name and arguments, not a folder tree or prose.
+	commandLike = regexp.MustCompile(`^[\w./-]+(?:\s+[^\s│├└─]+)*$`)
+	// Never offered as setup: containers, and commands that undo, wipe or create migrations.
+	notSetup = regexp.MustCompile(`(?i)docker|compose|kubectl|makemigrations|\b(?:down|reset|drop|rollback|destroy|fresh|new|remove|delete|undo)\b`)
+)
+
+// readmeSetup adds the setup commands a part's README shows, as commands in code blocks.
+// Some only the README knows, like flask forge.
+func readmeSetup(root string, pl *Plan) {
+	for _, p := range pl.Parts {
+		for _, name := range []string{"README.md", "readme.md", "README.rst", "README"} {
+			text := readIn(root, p.Folder, name)
+			if text == "" {
+				continue
+			}
+			inCode := false
+			for _, l := range strings.Split(text, "\n") {
+				t := strings.TrimSpace(l)
+				if strings.HasPrefix(t, "```") {
+					inCode = !inCode
+					continue
+				}
+				cmd := strings.TrimSpace(strings.TrimPrefix(t, "$"))
+				if !(inCode || strings.HasPrefix(t, "$ ")) || !setupWord.MatchString(cmd) || !commandLike.MatchString(cmd) ||
+					strings.ContainsAny(cmd, "#<>") || notSetup.MatchString(cmd) || contains(p.Setup, cmd) {
+					continue
+				}
+				p.Setup = append(p.Setup, cmd)
+				if from := filepath.ToSlash(filepath.Join(p.Folder, name)); !strings.Contains(p.Why["setup"], from) {
+					p.guess("setup", strings.TrimPrefix(p.Why["setup"]+"; ", "; ")+from)
+				}
+			}
+			break
+		}
+	}
+}
 
 // rootStartsAll: when the root's run script starts the other Node parts itself (concurrently,
 // turbo, workspaces), that script is the way to run the project, and the parts aren't listed twice.

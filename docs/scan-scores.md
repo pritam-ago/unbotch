@@ -1,5 +1,152 @@
 # How well `unbotch plan` reads real projects
 
+**Seen and unseen.** The first set below (20 projects) is *seen*: the fixes were made for those
+projects, so their score flatters the scanner. The real measure is the *unseen* sets in the
+next section, chosen and committed before any scan.
+
+## Unseen set A: chosen before scanning
+
+Picked and committed on 2026-12-23, before any of them was cloned or scanned. They'll be
+scored with the code exactly as it is at this commit, with no changes, and that's the real
+score. Then general fixes may follow, and a third set (B) of 10 new projects is scored once,
+with no fixes after it.
+
+**How each plan is judged**, decided now, against the project's README (or its config when the
+README says nothing). A plan is **fully right** only if all of these hold:
+- every runnable part is found, and nothing extra;
+- install, run and port are right for each part;
+- the needed services are all there, and none is made up;
+- the one-time setup steps the README lists are there.
+
+A plan that misses only a setup step counts as **not** fully right. Otherwise it's **partly
+right**, or **wrong** if a part is missing or its run command is wrong.
+
+MERN or Next.js:
+1. bradtraversy/proshop-v2
+2. bradtraversy/mern-tutorial
+3. burakorkmez/mern-ecommerce
+4. piyush-eon/mern-chat-app
+5. shadcn-ui/next-template
+6. vercel/nextjs-postgres-auth-starter
+
+Go:
+7. traefik/whoami
+8. eddycjy/go-gin-example
+9. qiangxue/go-rest-api
+10. ThreeDotsLabs/wild-workouts-go-ddd-example
+11. charmbracelet/glow
+12. thangchung/go-coffeeshop
+
+Python:
+13. nsidnev/fastapi-realworld-example-app
+14. testdrivenio/django-on-docker
+15. greyli/bluelog
+16. taigaio/taiga-back
+
+Java:
+17. spring-guides/gs-rest-service
+18. jhipster/jhipster-sample-app
+19. callicoder/spring-boot-mysql-rest-api-tutorial
+20. apache/commons-lang
+
+Replaced before scanning, without looking at their contents: helloflask/bluelog (gone; its
+author's greyli/bluelog instead), square/okhttp (it now resolves to another owner's
+repository), and saleor/saleor (very large; taigaio/taiga-back instead).
+
+### Set A result: 7 of 20 fully right (unseen, no code changes)
+
+Scanned with the code at commit 5a38381, exactly as committed with the list above. **This is
+the real score: 7 fully right, 11 partly right, 2 wrong.** The seen set's 13 of 20 was
+flattered by fixes made for those projects.
+
+| # | Project (commit) | Verdict | What's wrong |
+|---|------------------|---------|--------------|
+| 1 | proshop-v2 (e23e3a8) | partly | says pnpm: pnpm-lock.yaml sorts first, but package-lock.json is there too and the README uses npm |
+| 2 | mern-tutorial (2580969) | right | |
+| 3 | mern-ecommerce (3cccaac) | right | the README documents build and start; the plan's dev commands, ports, MongoDB and Redis are right |
+| 4 | mern-chat-app (ae4103f) | partly | backend port missed (only from the environment; the frontend's proxy says 5000); yarn, where the README says npm |
+| 5 | next-template (d117bd0) | right | |
+| 6 | nextjs-postgres-auth-starter (fde8ecf) | right | |
+| 7 | whoami (1ce75d0) | partly | port 80 missed: a flag default, two digits |
+| 8 | go-gin-example (4f5174c) | partly | MySQL missed: its driver is `// indirect` in go.mod but used through gorm's dialect; port 8000 in conf/app.ini missed |
+| 9 | go-rest-api (c310133) | partly | port in config/local.yml missed; README setup (make db-start, make testdata) missing |
+| 10 | wild-workouts (8ecfcdf) | partly | the three services are right; tools/c4 listed as a part; Firestore unknown; ports from env missing; README runs it with docker-compose |
+| 11 | glow (6ede681) | right | a command-line program, so `go run .` is right; but the part is named v3, after the module's /v3 |
+| 12 | go-coffeeshop (22d3319) | partly | the six services are right; ports (from config) missing; proxy and web wrongly need PostgreSQL and RabbitMQ (one shared go.mod) |
+| 13 | fastapi-realworld (029eb77) | wrong | "only libraries": the app is `app = get_application()`, not a `FastAPI(` line |
+| 14 | django-on-docker (26be9cd) | partly | "needs" PostgreSQL though its settings fall back to sqlite3; README runs it with docker-compose and .env.dev |
+| 15 | bluelog (18859a4) | wrong | "only libraries": `Flask('bluelog')`, not `Flask(__name__)`, so .flaskenv was never read; setup `flask forge` missing |
+| 16 | taiga-back (105f952) | partly | PostgreSQL right; RabbitMQ (Celery's amqp broker) missed; Redis doubtful; tests use pytest (pytest.ini), not manage.py test |
+| 17 | gs-rest-service (331517b) | partly | a guide with four alternative copies; the README runs only `complete`, but all four are listed to start together, all on 8080 |
+| 18 | jhipster-sample-app (cd6f935) | right | Angular on 4200 after Spring on 8080; dev uses in-memory H2 |
+| 19 | spring-boot-mysql tutorial (842e644) | partly | run, port and MySQL right; the README's "create the database" step missing |
+| 20 | commons-lang (9f8fbc0) | right | a library |
+
+Most common mistakes: ports kept in config files or flags (5 projects); needs wrong both
+ways (6); apps found only by a narrow pattern (2 missed entirely); setup steps only the
+README knows (4).
+
+## Unseen set B: chosen before scanning, scored once
+
+After set A's score, the scanner got 17 general fixes (each with its own made-up test in
+scanfix_test.go, seen failing first). Set A is *seen* from then on. Set B is 10 more new
+projects, listed here and committed before any of them was cloned. They'll be scanned once,
+with the code at this commit, judged by the same rule as set A, and there will be **no fixes
+after it**.
+
+**Gate for Task 9**: if fewer than 5 of these 10 are fully right (a plan missing only a setup
+step counts as not right), unbotch up won't be started.
+
+1. vercel/chatbot (Next.js; was vercel/ai-chatbot)
+2. adrianhajdin/project_3D_developer_portfolio (Vite, React)
+3. ixartz/Next-js-Boilerplate (Next.js)
+4. go-chi/chi (Go)
+5. benbjohnson/wtf (Go; instead of pocketbase/pocketbase, archived and very large)
+6. gofiber/boilerplate (Go)
+7. miguelgrinberg/flask-celery-example (Python)
+8. cookiecutter/cookiecutter (Python)
+9. khoubyari/spring-boot-rest-example (Java)
+10. spring-petclinic/spring-petclinic-rest (Java)
+
+### Set B result: 6 of 10 fully right (unseen, scanned once, no fixes after)
+
+Scanned once with the code at commit c56d795. **6 fully right, 4 partly right, 0 wrong.** The
+gate for unbotch up (5 of 10) is passed.
+
+**One judgement decides the gate, so it's stated here.** Creating a `.env` file is counted as
+configuration, not as a setup step: Task 7 defined setup as one-time steps like migrations and
+seed data, unbotch up checks `.env` on its own, and set A was judged the same way. If a
+README's "create a .env file" counted as a setup step, the chatbot and the 3D portfolio would
+fail, and set B would score **4 of 10, under the gate**.
+
+| # | Project (commit) | Verdict | What's wrong |
+|---|------------------|---------|--------------|
+| 1 | vercel/chatbot (a8989b5) | right | pnpm install, db:migrate as setup, dev on 3000, PostgreSQL and Redis as .env.example lists (the port came from playwright.config.ts, which happens to agree) |
+| 2 | 3D developer portfolio (9985e4b) | right | its README also has you create a .env (see above) |
+| 3 | Next-js-Boilerplate (bdb82ed) | partly | port 3008 from playwright.config.ts (README: 3000); "needs" PostgreSQL though its dev script starts a file-based database itself |
+| 4 | go-chi/chi (7a71d40) | right | a library; its _examples left out |
+| 5 | benbjohnson/wtf (05bc90c) | partly | wtfd, the server, has no port; wtf (a client) and wtf-storybook (a dev tool) are listed as parts |
+| 6 | gofiber/boilerplate (c1d7e56) | right | port 3000 from a flag default |
+| 7 | flask-celery-example (76f785e) | partly | the Celery worker, a second process in the README, is missing |
+| 8 | cookiecutter (c88fbe9) | partly | a command-line tool and library: `python __main__.py` works, but it's used as `cookiecutter <template>` |
+| 9 | spring-boot-rest-example (c10defe) | right | port 8090, in-memory H2 |
+| 10 | spring-petclinic-rest (476026a) | right | port 9966, in-memory H2 |
+
+Still wrong most often: ports taken from test configs (playwright), helper programs (clients,
+dev tools, workers) told apart from the main one, and background workers that need their
+own process.
+
+### All three scores
+
+| Set | Seen or unseen | Fully right |
+|-----|----------------|-------------|
+| First 20 (below), after the fixes made for them | seen | 13 of 20 |
+| Set A, before any fix for it | **unseen** | **7 of 20** |
+| Set A, after its 17 fixes (re-judged quickly) | seen | about 12 of 20 |
+| Set B, scanned once, no fixes after | **unseen** | **6 of 10** (4 of 10 if creating .env counted as setup) |
+
+## Seen set: the projects the first fixes were made for
+
 20 public projects, cloned with `git clone --depth 1` into a temporary folder outside this
 repository, scanned with `unbotch plan`, and then deleted. Nothing in them was installed,
 built or run. Each plan was judged against the project's own README (or, where the README

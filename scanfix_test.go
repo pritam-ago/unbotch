@@ -109,6 +109,90 @@ var scanFixes = []struct {
 	{"HTTP_PORT in .env.example", map[string]string{
 		"go.mod": "module x\n\ngo 1.22\n", "cmd/app/main.go": "package main\n\nfunc main() {}\n", ".env.example": "PG_PORT=5432\nHTTP_PORT=8080\n"},
 		func(pl *Plan) string { return wantField(pl, "app", "port", "8080") }},
+	{"several lockfiles: npm's own wins", map[string]string{
+		"package.json": `{"name":"two","scripts":{"dev":"node s.js"}}`, "package-lock.json": "{}", "pnpm-lock.yaml": ""},
+		func(pl *Plan) string { return wantField(pl, "two", "install", "npm install") }},
+	{"a backend's port from its frontend's proxy", map[string]string{
+		"package.json":          `{"name":"chat","scripts":{"start":"node server.js"},"dependencies":{"express":"4"}}`,
+		"server.js":             "app.listen(process.env.PORT)\n",
+		"frontend/package.json": `{"scripts":{"start":"react-scripts start"},"proxy":"http://127.0.0.1:5000","dependencies":{"react":"18","react-scripts":"5"}}`},
+		func(pl *Plan) string { return wantField(pl, "chat", "port", "5000") }},
+	{"go port as a flag default", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "app.go": "package main\n\nimport \"flag\"\n\nfunc main() {\n\tflag.StringVar(&port, \"port\", getEnv(\"WHOAMI_PORT_NUMBER\", \"80\"), \"port\")\n}\n"},
+		func(pl *Plan) string { return wantField(pl, "x", "port", "80") }},
+	{"go port in a config file or constant", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "cmd/server/main.go": "package main\n\nfunc main() {}\n",
+		"internal/config/config.go": "package config\n\nconst defaultServerPort = 8080\n"},
+		func(pl *Plan) string { return wantField(pl, "server", "port", "8080") }},
+	{"a driver used through gorm's dialect", map[string]string{
+		"go.mod":  "module x\n\ngo 1.12\n\nrequire (\n\tgithub.com/go-sql-driver/mysql v1.4.1 // indirect\n\tgithub.com/jinzhu/gorm v1.9.0\n)\n",
+		"main.go": "package main\n\nimport _ \"github.com/jinzhu/gorm/dialects/mysql\"\n\nfunc main() {}\n"},
+		func(pl *Plan) string { return wantField(pl, "x", "needs", "mysql") }},
+	{"a separate module under tools", map[string]string{
+		"svc/go.mod": "module svc\n\ngo 1.22\n", "svc/main.go": "package main\n\nfunc main() {}\n",
+		"tools/c4/go.mod": "module c4\n\ngo 1.22\n", "tools/c4/main.go": "package main\n\nfunc main() {}\n"},
+		func(pl *Plan) string {
+			if len(pl.Parts) != 1 {
+				return "the tool module isn't a part"
+			}
+			return ""
+		}},
+	{"a module's major version isn't its name", map[string]string{
+		"go.mod": "module charm.land/glow/v3\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {}\n"},
+		func(pl *Plan) string { return wantField(pl, "glow", "run", "go run .") }},
+	{"a FastAPI app built by a function", map[string]string{
+		"pyproject.toml": "[tool.poetry]\nname = \"rw\"\n\n[tool.poetry.dependencies]\nfastapi = \"*\"\n",
+		"app/main.py":    "from fastapi import FastAPI\n\ndef get_application() -> FastAPI:\n    return FastAPI()\n\napp = get_application()\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "run", "uvicorn app.main:app --reload") }},
+	{"a Flask app not named __name__", map[string]string{
+		"requirements.txt": "Flask==3.0\n", ".flaskenv": "FLASK_APP=bluelog\n",
+		"bluelog/__init__.py": "from flask import Flask\n\ndef create_app():\n    app = Flask('bluelog')\n    return app\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "run", "flask run") }},
+	{"Django falls back to SQLite", map[string]string{
+		"manage.py": "", "requirements.txt": "Django\npsycopg2-binary\n",
+		"app/settings.py": "DATABASES = {'default': {'ENGINE': os.environ.get('SQL_ENGINE', 'django.db.backends.sqlite3')}}\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
+	{"RabbitMQ from an amqp:// URL", map[string]string{
+		"manage.py": "", "requirements.txt": "Django\ncelery\n",
+		"settings/config.py": "CELERY_BROKER_URL = f\"amqp://{user}:{pw}@{host}:5672/taiga\"\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "rabbitmq") }},
+	{"comments in requirements aren't packages", map[string]string{
+		"manage.py": "", "requirements.txt": "Django==5.0\n    # via redis-py-cluster\nkombu==5.0\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
+	{"Django tested with pytest", map[string]string{
+		"manage.py": "", "requirements.txt": "Django\n", "pytest.ini": "[pytest]\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "test", "pytest") }},
+	{"setup steps the README names", map[string]string{
+		"requirements.txt": "flask\n", ".flaskenv": "FLASK_APP=blog\n", "blog/__init__.py": "from flask import Flask\napp = Flask('blog')\n",
+		"README.md": "# Blog\n\n```\n$ pip install -r requirements.txt\n$ flask forge\n$ flask run\n```\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "setup", "flask forge") }},
+	{"each Go program needs what it imports", map[string]string{
+		"go.mod":            "module shop\n\ngo 1.22\n\nrequire (\n\tgithub.com/lib/pq v1.10.0\n\tgithub.com/rabbitmq/amqp091-go v1.9.0\n)\n",
+		"cmd/api/main.go":   "package main\n\nimport _ \"shop/internal/db\"\n\nfunc main() {}\n",
+		"internal/db/db.go": "package db\n\nimport _ \"github.com/lib/pq\"\n",
+		"cmd/proxy/main.go": "package main\n\nimport \"net/http\"\n\nfunc main() { http.ListenAndServe(\":5000\", nil) }\n"},
+		func(pl *Plan) string {
+			if m := wantField(pl, "api", "needs", "postgres"); m != "" {
+				return m
+			}
+			return wantField(pl, "proxy", "needs", "")
+		}},
+	{"pypika isn't pika", map[string]string{
+		"requirements.txt": "fastapi\npypika==0.48\n", "main.py": "from fastapi import FastAPI\napp = FastAPI()\n"},
+		func(pl *Plan) string { return wantField(pl, pl.Name, "needs", "") }},
+	{"only safe setup commands from a README", map[string]string{
+		"go.mod": "module x\n\ngo 1.22\n", "cmd/server/main.go": "package main\n\nfunc main() {}\n",
+		"README.md": "# x\n\n```\n├── migrations           database migrations\n└── testdata             test data scripts\n```\n\n```shell\nmake testdata\nmake migrate\nmake migrate-down\nmake migrate-reset\nmake migrate-new\n```\n"},
+		func(pl *Plan) string {
+			p := pl.Parts[0]
+			if got := strings.Join(p.Setup, " | "); got != "make testdata | make migrate" {
+				return "setup: " + got
+			}
+			if p.Why["setup"] != "README.md" {
+				return "why: " + p.Why["setup"]
+			}
+			return ""
+		}},
 }
 
 func TestScanFixes(t *testing.T) {
