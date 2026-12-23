@@ -264,9 +264,17 @@ func (r *running) pump(rd io.Reader, lab *labels, brk *broker) {
 var noPortReady = 3 * time.Second
 
 // watchReady closes ready when the part's port answers. A part without a port is ready once
-// it has kept running for noPortReady: one that crashes at once isn't.
+// its own program has kept running for noPortReady: one that crashes at once isn't. The time
+// before its program starts, while go run compiles it say, doesn't count.
 func (r *running) watchReady() {
 	if r.Port == 0 {
+		for !programRunning(r.c.Process.Pid) {
+			select {
+			case <-r.stopped:
+				return
+			case <-time.After(250 * time.Millisecond):
+			}
+		}
 		select {
 		case <-r.stopped:
 		case <-time.After(noPortReady):
@@ -286,6 +294,25 @@ func (r *running) watchReady() {
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
+}
+
+// notTheProgram are the processes that start a part's program, or build it, but aren't it.
+var notTheProgram = map[string]bool{"unbotch": true, "cmd": true, "conhost": true, "sh": true, "bash": true,
+	"dash": true, "zsh": true, "go": true, "compile": true, "link": true, "asm": true, "cgo": true, "vet": true,
+	"gcc": true, "cc": true, "cc1": true, "collect2": true, "ld": true, "as": true}
+
+// programRunning says whether root's tree holds the part's own program yet: a process that
+// isn't unbotch, a shell, or a build tool.
+func programRunning(root int) bool {
+	tree, names := procTreeNames(root)
+	self, _ := os.Executable()
+	for pid := range tree {
+		n := toolName(names[pid])
+		if n != "" && !notTheProgram[n] && n != toolName(self) {
+			return true
+		}
+	}
+	return false
 }
 
 // stop ends a part: see stopChild.

@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -155,6 +157,67 @@ func TestUpOthersKeepRunningOnlyIfTrue(t *testing.T) {
 			if !strings.Contains(out, "a          stopped  exit") || strings.Contains(out, "keep running") || strings.Contains(out, "b ran") {
 				t.Errorf("nothing else runs, so don't say it does:\n%s", out)
 			}
+		})
+	}
+}
+
+// stand builds a program called name that sleeps for d, then exits with code.
+func stand(t *testing.T, name string, d time.Duration, code int) string {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src")
+	os.MkdirAll(src, 0o755)
+	os.WriteFile(filepath.Join(src, "go.mod"), []byte("module stand\n\ngo 1.22\n"), 0o644)
+	os.WriteFile(filepath.Join(src, "main.go"), []byte(fmt.Sprintf(
+		"package main\n\nimport (\n\t\"os\"\n\t\"time\"\n)\n\nfunc main() {\n\ttime.Sleep(%d)\n\tos.Exit(%d)\n}\n", d, code)), 0o644)
+	exe := filepath.Join(dir, name)
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	b := exec.Command("go", "build", "-o", exe, ".")
+	b.Dir = src
+	if out, err := b.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	return exe
+}
+
+// A part without a port is ready once its own program has kept running for noPortReady. Time
+// spent compiling it (go run) doesn't count: a program that crashes at once after a slow build
+// isn't ready, so parts that wait for it don't start.
+func TestPortlessReadyNotWhileBuilding(t *testing.T) {
+	if !has("go") {
+		t.Skip("go not installed")
+	}
+	old := noPortReady
+	noPortReady = 300 * time.Millisecond
+	defer func() { noPortReady = old }()
+	for _, c := range []struct {
+		name  string
+		exe   string
+		ready bool
+	}{
+		{"still building, then crashes", stand(t, "go", 2*time.Second, 1), false}, // looks like go run compiling
+		{"its own program runs", stand(t, "worker", 2*time.Second, 0), true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cmd := exec.Command(c.exe)
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			r := &running{upPart: &upPart{Part: &Part{Name: "db"}}, c: cmd, ready: make(chan struct{}), started: make(chan struct{}), stopped: make(chan struct{})}
+			go func() { cmd.Wait(); close(r.stopped) }()
+			go r.watchReady()
+			select {
+			case <-r.ready:
+				if !c.ready {
+					t.Error("ready while it was still building")
+				}
+			case <-r.stopped:
+				if c.ready {
+					t.Error("it ran for 2s, well past noPortReady, and never counted as ready")
+				}
+			}
+			<-r.stopped
 		})
 	}
 }
