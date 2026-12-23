@@ -1,0 +1,15 @@
+# Ten new public projects for the second real-run score: repository, commit.
+#
+# The rule, written before any search was run (2026-12-24):
+# - Three GitHub repository searches, each sorted by stars, most first:
+#     A. topic:mern                  fork:false archived:false pushed:>=2025-06-01   -> take 4
+#     B. topic:nextjs topic:mongodb  fork:false archived:false pushed:>=2025-06-01   -> take 3
+#     C. topic:express topic:mongodb fork:false archived:false pushed:>=2025-06-01   -> take 3
+# - Take results in order, skipping any that:
+#     - is in ci/real-projects.txt, or already taken by an earlier search;
+#     - has a primary language other than JavaScript or TypeScript;
+#     - has template, boilerplate, starter, awesome, course or tutorial in its name or description;
+#     - is over 200 MB.
+# - Pin each to its default branch's latest commit at the time of the search.
+# - Only repository metadata is read to choose: no code is opened or run before the score.
+# Run only in the manual real-projects workflow, with no secrets.
