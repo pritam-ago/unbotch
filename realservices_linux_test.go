@@ -184,3 +184,122 @@ func TestRealServicesCtrlC(t *testing.T) {
 		t.Errorf("the volume is kept: %v", err)
 	}
 }
+
+// The whole story on a made-up project laid out like a real one: a client, a server that needs
+// MongoDB on a port that isn't the usual one and MinIO, and a compose file one folder up whose
+// MongoDB port comes from ${MONGO_PORT:-27017}. Nothing runs at first and MONGO_PORT isn't set.
+// unbotch up, answered yes in a real terminal, must end with every part answering.
+func TestRealGumbo(t *testing.T) {
+	realDocker(t)
+	if !has("script") || !has("node") {
+		t.Skip("needs script and node")
+	}
+	mongo, minio, server, client := freeTestPort(t), freeTestPort(t), freeTestPort(t), freeTestPort(t)
+	ms, mn, sv, cl := strconv.Itoa(mongo), strconv.Itoa(minio), strconv.Itoa(server), strconv.Itoa(client)
+	root := filepath.Join(t.TempDir(), "gumbo")
+	files := map[string]string{
+		"docker-compose.yml": `services:
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  createbucket:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "mc alias set local http://minio:9000 minioadmin minioadmin && mc mb --ignore-existing local/gumbo"
+  mongo:
+    image: mongo:7
+    ports:
+      # Override if you already run mongod on 27017:
+      #   MONGO_PORT=27018 docker compose up -d
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+volumes:
+  minio-data:
+  mongo-data:
+`,
+		"server/package.json": `{"name":"server","scripts":{"dev":"node server.js"},"dependencies":{"mongoose":"7"}}`,
+		"server/.env":         "PORT=" + sv + "\nMONGODB_URI=mongodb://127.0.0.1:" + ms + "/gumbo\nS3_ENDPOINT=http://127.0.0.1:" + mn + "\n",
+		"server/server.js": `const net = require('net'), http = require('http')
+const env = Object.fromEntries(require('fs').readFileSync('.env', 'utf8').trim().split('\n').map(l => l.split('=')))
+const port = a => +new URL(a).port
+const reach = p => new Promise((ok, no) => { const s = net.connect(p, '127.0.0.1', () => { s.end(); ok() }); s.on('error', no) })
+Promise.all([reach(port(env.MONGODB_URI)), reach(port(env.S3_ENDPOINT))]).then(() => {
+  http.createServer((q, s) => s.end('ok')).listen(+env.PORT, '127.0.0.1', () => console.log('server up'))
+}, e => { console.error(e.message); console.error('Is MongoDB running? ` + "`docker compose up -d`" + ` starts one locally.'); process.exit(1) })
+`,
+		"client/package.json": `{"name":"client","scripts":{"dev":"node client.js"}}`,
+		"client/.env":         "NEXT_PUBLIC_API_BASE_URL=http://localhost:" + sv + "\n",
+		"client/client.js":    "require('http').createServer((q, s) => s.end('client')).listen(" + cl + ", '127.0.0.1', () => console.log('client up'))\n",
+	}
+	for name, body := range files {
+		os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o755)
+		os.WriteFile(filepath.Join(root, name), []byte(body), 0o644)
+	}
+	compose := filepath.Join(root, "docker-compose.yml")
+	t.Cleanup(func() { exec.Command("docker", "compose", "-f", compose, "down", "-v").Run() }) // CI only
+	runmd := "# gumbo\n\n## server\n- folder: server\n- run: node server.js\n- port: " + sv + "\n- needs: mongodb, s3\n\n" +
+		"## client\n- folder: client\n- run: node client.js\n- port: " + cl + "\n- after: server\n"
+	os.WriteFile(filepath.Join(root, "RUN.md"), []byte(runmd), 0o644)
+	cfg := t.TempDir()
+	t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
+	if err := trust(root, planHash(runmd)); err != nil {
+		t.Fatal(err)
+	}
+	c := exec.Command("script", "-qec", bin+" up", "/dev/null")
+	c.Dir = root
+	c.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+cfg)
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	stdin, _ := c.StdinPipe()
+	var out tail
+	c.Stdout, c.Stderr = &out, &out
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { syscall.Kill(-c.Process.Pid, syscall.SIGKILL) })
+	text := waitOut(t, &out, "Start MongoDB and MinIO/S3 storage with the project's compose file")
+	for _, w := range []string{"MONGO_PORT=" + ms, "docker-compose.yml:", "server/.env:3 MONGODB_URI"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("before starting, the port difference and its .env line: missing %q:\n%s", w, text)
+		}
+	}
+	stdin.Write([]byte("y\n"))
+	text = waitOut(t, &out, "server up", "client up")
+	for _, w := range []string{"createbucket ran and finished (exit 0): done", "mongo is ready", "minio is ready"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("missing %q:\n%s", w, text)
+		}
+	}
+	if !listening("127.0.0.1:"+sv) || !listening("127.0.0.1:"+cl) {
+		t.Errorf("every part answers:\n%s", text)
+	}
+	stdin.Write([]byte{3}) // Ctrl+C
+	done := make(chan error, 1)
+	go func() { done <- c.Wait() }()
+	select {
+	case <-done:
+	case <-time.After(90 * time.Second):
+		t.Fatal("unbotch up didn't end after Ctrl+C")
+	}
+	b, _ := out.snapshot()
+	t.Logf("the terminal showed:\n%s", b)
+	ps, _ := exec.Command("docker", "compose", "-f", compose, "ps", "-a", "--format", "{{.Service}} {{.State}}").CombinedOutput()
+	if strings.Contains(string(ps), "running") || !strings.Contains(string(ps), "mongo") {
+		t.Errorf("stopped, not removed:\n%s", ps)
+	}
+}
