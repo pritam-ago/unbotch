@@ -1,0 +1,31 @@
+name: It missed an error
+description: unbotch didn't recognise an error, or said it didn't know.
+labels: ["missed error"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Real error text is what turns into a new rule.
+        Run `unbotch report <your command>` and paste unbotch-report.md below.
+        **Read it for secrets first.** unbotch takes out .env values, tokens, passwords in URLs
+        and your name in paths, but it can miss things: check for keys, hostnames and anything private.
+  - type: textarea
+    id: report
+    attributes:
+      label: unbotch report output
+      description: The contents of unbotch-report.md, checked for secrets.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: cause
+    attributes:
+      label: What was the cause?
+      description: If you found out what was wrong, and what fixed it, say so. It helps a lot.
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Checked
+      options:
+        - label: I read the report and removed anything secret or private.
+          required: true
