@@ -138,3 +138,23 @@ func TestUpCheckWarnings(t *testing.T) {
 		t.Errorf("web had nothing to warn about:\n%s", out)
 	}
 }
+
+// "The other parts keep running" only when another part is running or will still start.
+func TestUpOthersKeepRunningOnlyIfTrue(t *testing.T) {
+	if !has("go") {
+		t.Skip("go not installed")
+	}
+	t.Setenv("UNBOTCH_WAIT_LIMIT", "20s")
+	for _, c := range []struct{ name, runmd string }{
+		{"the only part", "# one\n\n## a\n- folder: a\n- run: go run .\n"},
+		{"the only other part waits for it", "# two\n\n## a\n- folder: a\n- run: go run .\n\n## b\n- folder: b\n- run: go run .\n- after: a\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := goParts(t, c.runmd, map[string]string{"a": "\tos.Exit(3)", "b": "\tprintln(\"b ran\")"})
+			out, _, _ := runIn(t, dir, "up")
+			if !strings.Contains(out, "a          stopped  exit") || strings.Contains(out, "keep running") || strings.Contains(out, "b ran") {
+				t.Errorf("nothing else runs, so don't say it does:\n%s", out)
+			}
+		})
+	}
+}

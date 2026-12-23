@@ -28,6 +28,7 @@ type running struct {
 	c       *exec.Cmd
 	stdin   io.WriteCloser
 	ready   chan struct{} // closed when its port answers (see watchReady)
+	started chan struct{} // closed when it got past its waits and started
 	stopped chan struct{} // closed when it ended, or won't start
 	code    int
 }
@@ -64,7 +65,7 @@ func startParts(parts []*upPart, o options) int {
 	var order []*running
 	lab := &labels{}
 	for _, p := range parts {
-		r := &running{upPart: p, ready: make(chan struct{}), stopped: make(chan struct{})}
+		r := &running{upPart: p, ready: make(chan struct{}), started: make(chan struct{}), stopped: make(chan struct{})}
 		runs[p.Name], order = r, append(order, r)
 		lab.width = max(lab.width, len(p.Name))
 		if why := checkPart(p, parts, taken); why != "" {
@@ -170,6 +171,7 @@ func (r *running) start(runs map[string]*running, o options, lab *labels, brk *b
 	}
 	started()
 	r.c, r.stdin = c, stdin
+	close(r.started)
 	var pumps sync.WaitGroup
 	pumps.Add(2)
 	go func() { defer pumps.Done(); r.pump(stdout, lab, brk) }()
@@ -179,12 +181,41 @@ func (r *running) start(runs map[string]*running, o options, lab *labels, brk *b
 	r.code = exitCode(c.Wait())
 	if !isClosed(quit) {
 		msg := fmt.Sprintf("exit %d", r.code)
-		if r.code != 0 {
+		if r.code != 0 && r.othersGoOn(runs) {
 			msg = red(msg + ". The other parts keep running")
+		} else if r.code != 0 {
+			msg = red(msg)
 		}
 		upSay(r.upPart, "stopped", msg)
 	}
 	close(r.stopped)
+}
+
+// othersGoOn says whether another part is still running, or will still start, now r stopped.
+// One that hasn't started and waits for r, even through another part, won't.
+func (r *running) othersGoOn(runs map[string]*running) bool {
+	for _, o := range runs {
+		if o != r && !o.isStopped() && (isClosed(o.started) || isClosed(r.ready) || !o.waitsFor(r.Name, runs, map[string]bool{})) {
+			return true
+		}
+	}
+	return false
+}
+
+// waitsFor says whether r comes after the part called name, directly or through others.
+func (r *running) waitsFor(name string, runs map[string]*running, seen map[string]bool) bool {
+	for _, a := range r.After {
+		if a == name {
+			return true
+		}
+		if dep := runs[a]; dep != nil && !seen[a] {
+			seen[a] = true
+			if dep.waitsFor(name, runs, seen) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // isReadyOrWait waits for r to be ready, for up to waitLimit, telling waiter what it waits for.
