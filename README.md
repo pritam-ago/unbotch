@@ -17,10 +17,6 @@ A folder with an Express `server/` and a Vite `client/`, no config, first run
       server     install  npm install
       server     run      npm start
     Run them? [y/N] y
-    server     check    ok
-    client     check    ok
-    server     install  npm install  (not installed by unbotch up yet)
-    client     install  npm install  (not installed by unbotch up yet)
     client     wait     for server
     server     run      npm start
     server | api listening on 4000
@@ -32,14 +28,37 @@ A folder with an Express `server/` and a Vite `client/`, no config, first run
     unbotch up: stopping every part
     unbotch up: everything stopped
 
-It started the client after the server because `vite.config.js` points at
-port 4000. Some npm and Vite output is cut.
+The client waits: `vite.config.js` points at the server's port.
+
+Something broken: another program holds the port.
+
+    > unbotch node server.js
+    Error: listen EADDRINUSE: address already in use 127.0.0.1:8000
+
+    Why it failed: port 8000 is already in use
+      checked  python.exe (PID 10640) is listening on it
+      checked  your code reads the PORT variable (server.js:3)
+      try      if you don't need it: taskkill /PID 10640 /F
+    Fix: run on port 8001 instead
+    Apply it and run again? [y/N] y
+
+    Fixing: run on port 8001 instead
+    > [PORT=8001] node server.js
+    listening on 8001
+
+Some output is cut from both demos.
 
 ## Install
 
+Download it from [Releases](https://github.com/pritam-ago/unbotch/releases/latest)
+for Windows, Linux or macOS and put it on your PATH. No Go needed. Windows may
+warn you, because the file isn't signed.
+
+Or with Go 1.22+:
+
     go install github.com/pritam-ago/unbotch@latest
 
-You need Go 1.22 or newer. Status: early (0.4.0).
+Status: early (0.4.0).
 
 ## Main commands
 
@@ -53,31 +72,31 @@ You need Go 1.22 or newer. Status: early (0.4.0).
 
 ## What it fixes
 
-Packages declared but not installed, a `.env` nothing loaded, a busy port
-(another port if your code reads PORT, or stopping its owner after asking), the
-wrong Python, missing linker flags, and steps like `npm rebuild`. For Python,
+Packages declared but not installed, a `.env` nothing loaded, a busy port, the
+wrong Python, missing linker flags, steps like `npm rebuild`. For Python,
 JavaScript, TypeScript, Go, Java, C, C++ and basic Rust.
 
 ## What it explains
 
 Crashes in your code, with the exact line, and setup problems it can't safely
-fix: database passwords, DNS, certificates, Docker not running, Java versions.
+fix, like a wrong database password or Docker not running.
 
 ## What it can't do
 
 - Start databases. It checks whether they answer and says how to start one.
 - Run parts that aren't Node or Go with `unbotch up`.
-- Always read a project right. On 30 public projects it had never seen, its plan
-  was fully right for 13. Check what it writes.
+- Always read a project right: on 30 public projects it had never seen, its plan
+  was fully right for 13.
 - Notice a wrong answer, or recognise every error. It never edits your code.
 
 ## How it works
 
-No LLM inside: hand-written rules, each with a test, then a check on your
-machine. Nothing is sent anywhere; it goes online only to install packages your
-project lists.
+No LLM inside: plain rules, each with a test, then a check on your machine.
+Nothing is sent anywhere. It installs packages your project already lists, and
+asks before installing anything else.
 
-It was built with help from Claude Code.
+Idea, design and real-world testing by @pritam-ago. Much of the code was written
+with Claude Code.
 
 ## Links
 
@@ -85,5 +104,4 @@ It was built with help from Claude Code.
 - [How it works](docs/how-it-works.md): a tour of the code
 - [Scores](docs/scan-scores.md): the 30 plans, judged
 - [Contributing](CONTRIBUTING.md): adding a rule
-- [Build logs](docs/dev/)
 - License: MIT
