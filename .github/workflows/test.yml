@@ -14,6 +14,8 @@ jobs:
           go-version: stable
           cache: false
       - run: go version
+      - name: every workflow file parses
+        run: python3 -c 'import sys, yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]' .github/workflows/*.yml
       - name: gofmt -l
         run: |
           f=$(gofmt -l .)
