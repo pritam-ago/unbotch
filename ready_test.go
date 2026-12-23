@@ -35,3 +35,15 @@ func TestComposeReadyOnTheContainersOwnPort(t *testing.T) {
 		t.Errorf("cache ready, asked on 7000; helperdb not waited on:\n%s", out)
 	}
 }
+
+// The port asked inside a container follows the compose file, for each kind unbotch pings.
+func TestReadyCommandPort(t *testing.T) {
+	for kind, want := range map[string]string{"redis": "-p 7000", "mongodb": "--port 7000", "postgres": "-p 7000", "mysql": "-P 7000"} {
+		if got := strings.Join(readyCommand(kind, 7000), " "); !strings.Contains(got, want) {
+			t.Errorf("%s: %q, want %q", kind, got, want)
+		}
+	}
+	if got := strings.Join(readyCommand("redis", 0), " "); !strings.Contains(got, "-p 6379") {
+		t.Errorf("no port given: the usual one: %q", got)
+	}
+}
