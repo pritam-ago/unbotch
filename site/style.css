@@ -235,6 +235,33 @@ a { color: inherit; }
 .mini dt { font: 700 14px/1.4 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; color: var(--dark); margin-top: 6px; }
 .mini dt:first-child { margin-top: 0; }
 .mini dd { margin: 0; font-size: 14px; color: var(--dark-soft); }
+/* Download and run steps. Without JS: every file, and the steps for every system. */
+.card.run, .card.then { grid-column: span 2; }
+.card code, .card .cmd { font: 13px/1.45 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; }
+.card code { background: rgba(19, 37, 27, .1); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+.card .cmd { margin: 6px 0 10px; background: var(--term); color: var(--mint); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card .cmd code { background: none; padding: 0; font: inherit; }
+.dl-main { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 12px; }
+.dl-main .btn.big { text-align: left; line-height: 1.2; }
+.dl-main .btn small { display: block; font-size: 12.5px; font-weight: 700; opacity: .8; margin-top: 3px; }
+.card p.dl-hint { font-size: 14px; }
+.dl-other summary { cursor: pointer; font-weight: 800; padding: 4px 0; width: fit-content; }
+.dl-list { margin: 6px 0 8px; padding-left: 1.2em; }
+.dl-list li { margin: 4px 0; }
+.dl-list span { color: var(--dark-soft); font-size: 14.5px; }
+.card p.dl-sums { font-size: 14px; margin-bottom: 4px; }
+.card p.dl-note { margin-top: 12px; color: var(--dark); font-weight: 700; }
+.card .tab { color: var(--dark); border-color: var(--card-lip); }
+.card .tab[aria-selected="true"] { border-color: var(--orange); }
+.os-tabs { margin-bottom: 12px; }
+.os-h { margin: 14px 0 4px; font-size: 16px; }
+#os-win .os-h { margin-top: 0; }
+.dl-main[hidden], .os[hidden], .os-tabs[hidden] { display: none; }
+.no-js .os-tabs:not([hidden]) { display: flex; }
+.os[data-tabbed] .os-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.steps { margin: 0 0 10px; padding-left: 1.4em; }
+.steps li { margin: 4px 0; }
+.card p.path { margin: 6px 0; }
 .cant-h { margin: 34px 0 8px; font-size: 22px; }
 .cant { margin: 0; padding-left: 1.2em; color: var(--soft); max-width: 44em; }
 .cant li { margin: 4px 0; }
@@ -280,6 +307,7 @@ a { color: inherit; }
   .sec { padding: 40px 0 12px; }
   .sub { font-size: 16px; }
   .scene, .torchbox, .cards { grid-template-columns: minmax(0, 1fr); }
+  .card.run, .card.then { grid-column: auto; }
   .bench { padding: 14px; }
   .log { font-size: 12px; padding: 12px; }
   .tray { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 10px; }

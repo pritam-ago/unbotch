@@ -366,16 +366,70 @@ worker  up
     <h2 id="install-h">Try it</h2>
     <p class="sub">It's early: version 0.4.0. No LLM inside: plain rules, each with a test, then a check on your machine. Nothing is sent anywhere.</p>
     <div class="cards">
-      <div class="card">
+      <div class="card dl" id="dl">
         <h3>Download</h3>
-        <p>Get it from <a class="link" href="https://github.com/pritam-ago/unbotch/releases/latest">Releases</a> for Windows, Linux or macOS and put it on your PATH. No Go needed. Windows may warn you, because the file isn't signed.</p>
+        <div class="dl-main" id="dl-main" hidden></div>
+        <details class="dl-other" id="dl-other" open>
+          <summary id="dl-other-s">Pick your system</summary>
+          <ul class="dl-list">
+            <li><a class="link" data-dl="windows-amd64" href="https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-windows-amd64.zip">Windows</a> <span>most PCs, Intel or AMD</span></li>
+            <li><a class="link" data-dl="windows-arm64" href="https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-windows-arm64.zip">Windows on ARM</a> <span>Snapdragon</span></li>
+            <li><a class="link" data-dl="darwin-arm64" href="https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-darwin-arm64.tar.gz">Mac with Apple chip</a> <span>M1 or newer</span></li>
+            <li><a class="link" data-dl="darwin-amd64" href="https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-darwin-amd64.tar.gz">Mac with Intel</a></li>
+            <li><a class="link" data-dl="linux-amd64" href="https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-linux-amd64.tar.gz">Linux</a> <span>most PCs</span></li>
+            <li><a class="link" data-dl="linux-arm64" href="https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-linux-arm64.tar.gz">Linux on ARM</a></li>
+          </ul>
+          <p class="dl-sums">Version 0.4.0. <a class="link" href="https://github.com/pritam-ago/unbotch/releases/tag/v0.4.0">Release notes and checksums</a></p>
+        </details>
+        <p class="dl-note">It's a terminal tool, so don't double-click it. Run it from a terminal, like this:</p>
+      </div>
+      <div class="card run" id="run-it">
+        <h3>Run it</h3>
+        <div class="tabs os-tabs" id="os-tabs" role="tablist" aria-label="Your system" hidden>
+          <button class="tab" role="tab" id="ot-win" aria-controls="os-win" aria-selected="true" type="button">Windows</button>
+          <button class="tab" role="tab" id="ot-mac" aria-controls="os-mac" aria-selected="false" tabindex="-1" type="button">Mac</button>
+          <button class="tab" role="tab" id="ot-linux" aria-controls="os-linux" aria-selected="false" tabindex="-1" type="button">Linux</button>
+        </div>
+        <div class="os" id="os-win" role="tabpanel" aria-labelledby="ot-win">
+          <h4 class="os-h">Windows</h4>
+          <ol class="steps">
+            <li>Right-click the .zip and choose <b>Extract All</b>.</li>
+            <li>Open the new folder, right-click an empty spot and choose <b>Open in Terminal</b>.</li>
+            <li>Run <code>.\unbotch -v</code>. It answers <code>unbotch 0.4.0</code>.</li>
+          </ol>
+          <p class="path"><b>To run it from any folder</b>, paste this in the same terminal, then open a new one and run <code>unbotch -v</code>:</p>
+          <pre class="cmd"><code>mkdir ~\bin -Force; move unbotch.exe ~\bin
+[Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ";$HOME\bin", 'User')</code></pre>
+          <p class="path">Windows may warn you, because the file isn't signed.</p>
+        </div>
+        <div class="os" id="os-mac" role="tabpanel" aria-labelledby="ot-mac">
+          <h4 class="os-h">Mac</h4>
+          <ol class="steps">
+            <li>Double-click the .tar.gz in Downloads. That only unpacks it (Safari may have done it already).</li>
+            <li>Open <b>Terminal</b>, type <code>cd</code> and a space, drag the new folder into the window and press Return.</li>
+            <li>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.4.0</code>.</li>
+          </ol>
+          <p class="path"><b>If macOS blocks it</b>, because the file isn't signed: click Done. Open System Settings › Privacy &amp; Security, scroll down to Security and click <b>Open Anyway</b> (it's there for about an hour), then enter your login password. Run <code>./unbotch -v</code> again and click <b>Open</b>.</p>
+          <p class="path"><b>To run it from any folder:</b></p>
+          <pre class="cmd"><code>sudo mkdir -p /usr/local/bin &amp;&amp; sudo mv unbotch /usr/local/bin/</code></pre>
+        </div>
+        <div class="os" id="os-linux" role="tabpanel" aria-labelledby="ot-linux">
+          <h4 class="os-h">Linux</h4>
+          <ol class="steps">
+            <li>Right-click the .tar.gz and choose <b>Extract Here</b>, or run <code>tar -xzf unbotch-*.tar.gz</code>.</li>
+            <li>Open a terminal in the new folder, or <code>cd</code> into it.</li>
+            <li>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.4.0</code>.</li>
+          </ol>
+          <p class="path"><b>To run it from any folder:</b></p>
+          <pre class="cmd"><code>sudo mv unbotch /usr/local/bin/</code></pre>
+        </div>
       </div>
       <div class="card">
         <h3>Or with Go 1.22+</h3>
         <div class="cmdline"><code id="goget">go install github.com/pritam-ago/unbotch@latest</code><button class="btn small" type="button" id="copy">Copy</button></div>
         <p class="copied" id="copied" aria-live="polite"></p>
       </div>
-      <div class="card">
+      <div class="card then">
         <h3>Then</h3>
         <dl class="mini">
           <dt>unbotch app.py</dt><dd>run it; if it fails, diagnose, fix, run again</dd>
@@ -403,5 +457,6 @@ worker  up
 </footer>
 <script src="opening.js"></script>
 <script src="sections.js"></script>
+<script src="download.js"></script>
 </body>
 </html>

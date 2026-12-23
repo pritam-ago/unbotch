@@ -52,9 +52,22 @@ Some output is cut from both demos.
 
 ## Install
 
-Download it from [Releases](https://github.com/pritam-ago/unbotch/releases/latest)
-for Windows, Linux or macOS and put it on your PATH. No Go needed. Windows may
-warn you, because the file isn't signed.
+No Go needed. Pick the file for your computer:
+
+| Your computer | Download |
+| --- | --- |
+| Windows (most PCs, Intel or AMD) | [windows-amd64](https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-windows-amd64.zip) |
+| Windows on ARM (Snapdragon) | [windows-arm64](https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-windows-arm64.zip) |
+| Mac with Apple chip (M1 or newer) | [darwin-arm64](https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-darwin-arm64.tar.gz) |
+| Mac with Intel | [darwin-amd64](https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-darwin-amd64.tar.gz) |
+| Linux (most PCs) | [linux-amd64](https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-linux-amd64.tar.gz) |
+| Linux on ARM | [linux-arm64](https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-linux-arm64.tar.gz) |
+
+It's a terminal tool, so don't double-click it: unpack it, open a terminal in
+that folder and run `.\unbotch -v` (Windows) or `./unbotch -v`. The file isn't
+signed, so Windows may warn you and macOS may block it. The
+[website](https://pritam-ago.github.io/unbotch/#install) has the steps for each
+system, and how to put it on your PATH.
 
 Or with Go 1.22+:
 
