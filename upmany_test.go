@@ -221,3 +221,29 @@ func TestPortlessReadyNotWhileBuilding(t *testing.T) {
 		})
 	}
 }
+
+// A part without a port can't tell its build from its program when both run as node, as in
+// "npm run build && node worker.js". The way round it is a build line in RUN.md: a failed build
+// stops the part before it runs, so the parts waiting for it don't start.
+func TestUpBuildLineStopsWaitingParts(t *testing.T) {
+	if !has("npm") {
+		t.Skip("npm not installed")
+	}
+	runmd := "# x\n\n## worker\n- folder: worker\n- build: npm run build\n- run: node worker.js\n\n## b\n- folder: b\n- run: node b.js\n- after: worker\n"
+	dir := setup(t, map[string]string{
+		"RUN.md":              runmd,
+		"worker/package.json": `{"scripts":{"build":"node build.js"}}`,
+		"worker/build.js":     "setTimeout(() => { console.error('build failed'); process.exit(1) }, 2000)\n",
+		"worker/worker.js":    "console.log('worker ran')\n",
+		"b/b.js":              "console.log('b ran')\n",
+	})
+	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
+	if err := trust(dir, planHash(runmd)); err != nil {
+		t.Fatal(err)
+	}
+	out, code, _ := runIn(t, dir, "up")
+	if !strings.Contains(out, "worker     build    failed, so it won't run") || !strings.Contains(out, "worker stopped, so b isn't started") ||
+		strings.Contains(out, "worker ran") || strings.Contains(out, "b ran") || code == 0 {
+		t.Errorf("exit %d: the build failed, so neither part runs:\n%s", code, out)
+	}
+}

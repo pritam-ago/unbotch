@@ -118,6 +118,14 @@ build, test, run, ready.
   usual; output is labelled `server | `, and questions name their part. A part
   with `after` waits until the other part's port answers (up to 60 seconds). If
   one part fails, the others keep running (and it says so only when one is).
+- **Parts without a port** count as ready once their own program has kept
+  running for 3 seconds. For Go, time spent compiling (`go run`) doesn't count.
+  For Node it can't tell a build from the program, because npm runs as node: a
+  part run as `npm run build && node worker.js` counts as ready while it is
+  still building, even if the build then fails. Give such a part a port, or move
+  the build to a `- build: npm run build` line in RUN.md: a build there must
+  succeed before the part runs, and the parts waiting for it don't start if it
+  fails.
 - **Stopping.** Ctrl+C stops every part and everything they started. If unbotch
   itself is killed, its programs stop too (a job object on Windows; elsewhere a
   pipe each child watches, plus Linux's parent-death signal).

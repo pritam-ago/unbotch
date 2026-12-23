@@ -193,6 +193,11 @@ In reading order:
   parts, puts them in `after` order (`upOrder`), and prints the steps for `-n`.
 - **trust.go**: `askTrust` shows the commands and asks; the answer is a line in
   `trusted.txt` in your config folder: the plan's SHA-256 hash and the folder.
+- **Ready without a port**: `watchReady` waits for `programRunning`, a process in the
+  part's tree that isn't unbotch, a shell or a Go build tool (`notTheProgram`,
+  using `procTreeNames`), then 3 more seconds. This can't work for Node: npm and the
+  build it runs are both `node`, so `npm run build && node worker.js` counts as
+  ready while it builds. The README says to add a port or a `build` line instead.
 - **upcheck.go**: `checkPart`: tools, ports, .env, databases. A busy port goes to
   `fixBusyPort`, which offers another port (when `readsPort` finds the part reading
   PORT) and `stopFix`, asking each time even under -y. When `pointsAt` finds other
