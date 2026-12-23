@@ -17,16 +17,21 @@ ports=$(sed -nE 's/^  port +([0-9][0-9, ]*[0-9]|[0-9]) .*/\1/p' "$logs/plan.txt"
 echo "plan:"; cat "$logs/plan.txt"
 
 # unbotch up in a real terminal, answering y to every question (an empty line would be no).
-( yes y | timeout 1500 script -qefc "$U up" "$logs/up.log" > /dev/null 2>&1 ) &
+# What it shows goes into the job's log as it happens, so it's kept even if the runner dies.
+: > "$logs/up.log"
+( yes y | timeout 1080 script -qefc "$U up" "$logs/up.log" > /dev/null 2>&1 ) &
 up=$!
+tail -n +1 -f "$logs/up.log" | sed -u 's/^/up | /' &
+follow=$!
 result=""
+deadline=$(( $(date +%s) + 900 )) # 15 minutes by the clock, well inside the job's 30
 if [ -z "$ports" ]; then
 	result="FAIL: the plan names no port"
 else
-	for i in $(seq 1 180); do
+	while [ "$(date +%s)" -lt "$deadline" ]; do
 		missing=""
 		for p in $ports; do
-			curl -s -o /dev/null --max-time 3 "http://127.0.0.1:$p/" || nc -z 127.0.0.1 "$p" 2>/dev/null || missing="$missing $p"
+			curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/" || nc -z -w 2 127.0.0.1 "$p" 2>/dev/null || missing="$missing $p"
 		done
 		[ -z "$missing" ] && { result="RUNS: every port answers ($ports)"; break; }
 		kill -0 $up 2>/dev/null || { result="FAIL: unbotch up ended; ports not answering:$missing"; break; }
@@ -35,6 +40,6 @@ else
 	[ -z "$result" ] && result="FAIL: after 15 minutes, ports not answering:$missing"
 fi
 echo "$repo: $result" | tee -a "$GITHUB_STEP_SUMMARY"
-tail -60 "$logs/up.log"
 pkill -INT -f "$U up" ; sleep 10; pkill -KILL -f "$U" 2>/dev/null
+sleep 1; kill $follow 2>/dev/null
 case $result in RUNS*) exit 0 ;; *) exit 1 ;; esac
