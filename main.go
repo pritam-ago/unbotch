@@ -78,6 +78,9 @@ func main() {
 		}
 		os.Exit(1)
 	}
+	if len(args) > 0 && args[0] == "up" {
+		os.Exit(upCommand(args[1:], o))
+	}
 	if len(args) > 0 && (args[0] == "plan" || args[0] == "init") {
 		os.Exit(planCommand(args[0], args[1:]))
 	}
