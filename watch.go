@@ -72,6 +72,7 @@ func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, st
 		}
 		if len(ports) > 0 {
 			running = true
+			t.seenPorts = ports
 			fmt.Fprintln(w, dim(fmt.Sprintf("running: http://localhost:%d", ports[0])))
 		} else if !quietSaid && seen == 0 && time.Since(start) >= slow {
 			quietSaid = true

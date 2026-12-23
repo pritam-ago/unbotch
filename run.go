@@ -25,15 +25,16 @@ var pyHook string
 
 // Target is what we are running, in a form fixes can change.
 type Target struct {
-	Lang  string
-	Cmd   []string
-	Env   []string        // extra KEY=VALUE
-	Src   []string        // sources we compile ourselves (C, C++, Rust)
-	Flags []string        // extra compiler flags
-	Args  []string        // program arguments for compiled targets
-	auto  bool            // unbotch picked the command itself
-	yes   bool            // -y: safe fixes found while it runs may stop and restart it
-	tried map[string]bool // fixes already applied: not worth stopping it again for
+	Lang      string
+	Cmd       []string
+	Env       []string        // extra KEY=VALUE
+	Src       []string        // sources we compile ourselves (C, C++, Rust)
+	Flags     []string        // extra compiler flags
+	Args      []string        // program arguments for compiled targets
+	auto      bool            // unbotch picked the command itself
+	seenPorts []int           // where the program listened, as the watcher saw
+	yes       bool            // -y: safe fixes found while it runs may stop and restart it
+	tried     map[string]bool // fixes already applied: not worth stopping it again for
 
 	runner func(*Target) *Result // tests replace running the program
 	tmp    string
@@ -169,6 +170,7 @@ func (t *tail) snapshot() ([]byte, int64) {
 var ansi = regexp.MustCompile("\x1b\\[[0-9;?]*[A-Za-z]")
 
 func (t *Target) runOnce() *Result {
+	t.seenPorts = nil // each run starts with none seen
 	if t.runner != nil {
 		return t.runner(t)
 	}
