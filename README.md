@@ -1,185 +1,107 @@
 # unbotch
 
-Runs your program. If it fails, unbotch works out why, checks the guess against
-your actual machine, offers a fix, and runs the program again.
-
-Everything is local: no LLM, no API, no telemetry. It only goes online when you
-let it install a missing package.
+Runs your project; when it fails, unbotch works out why, checks the guess on your
+machine, offers a fix and runs it again.
 
 ![tests](https://github.com/pritam-ago/unbotch/actions/workflows/test.yml/badge.svg)
 
-    > unbotch app.py
-    KeyError: 'DATABASE_URL'
+## Demo
 
-    Why it failed: the environment variable DATABASE_URL isn't set
-      checked  DATABASE_URL is in your .env file, but nothing loaded that file
+A folder with an Express `server/` and a Vite `client/`, no config, first run
+(real output, Windows):
 
-    Fix: load .env for this run
+    > unbotch up
+    unbotch up will run these commands (from a scan of this folder (there's no RUN.md), new or changed since you last said yes):
+      client     install  npm install
+      client     run      npm run dev
+      server     install  npm install
+      server     run      npm start
+    Run them? [y/N] y
+    client     wait     for server
+    server     run      npm start
+    server | api listening on 4000
+    server     ready    http://localhost:4000
+    client     run      npm run dev
+    client |   VITE v5.4.21  ready in 362 ms
+    client     ready    http://localhost:5173
+
+    unbotch up: stopping every part
+    unbotch up: everything stopped
+
+The client waits: `vite.config.js` points at the server's port.
+
+Something broken: another program holds the port.
+
+    > unbotch node server.js
+    Error: listen EADDRINUSE: address already in use 127.0.0.1:8000
+
+    Why it failed: port 8000 is already in use
+      checked  python.exe (PID 10640) is listening on it
+      checked  your code reads the PORT variable (server.js:3)
+      try      if you don't need it: taskkill /PID 10640 /F
+    Fix: run on port 8001 instead
     Apply it and run again? [y/N] y
 
-    connected to postgres://demo
+    Fixing: run on port 8001 instead
+    > [PORT=8001] node server.js
+    listening on 8001
 
-**Status: early (0.1).** It handles common setup errors and crashes in Python,
-JavaScript, Go, Java, C and C++, with basic Rust. Expect gaps, and please open an
-issue with the error it missed.
+Some output is cut from both demos.
 
 ## Install
 
+Download it from [Releases](https://github.com/pritam-ago/unbotch/releases/latest)
+for Windows, Linux or macOS and put it on your PATH. No Go needed. Windows may
+warn you, because the file isn't signed.
+
+Or with Go 1.22+:
+
     go install github.com/pritam-ago/unbotch@latest
 
-## Use
+Status: early (0.4.0).
 
-    unbotch                     detect the project in this folder and run it
-    unbotch app.py              one file: .py .js .ts .go .java .c .cpp .rs
-    unbotch npm run dev         any command
-    unbotch PORT=3000 go run .  bash-style variables, on Windows too
-    unbotch port 8080           what is blocking this port?
-    unbotch plan [folder]       how to run this project, worked out from its files
-    unbotch init [folder]       write that as RUN.md
-    unbotch up [part]           start the project's Node and Go parts, in order
-    unbotch report app.py       run it once and write unbotch-report.md to share
+## Main commands
 
-    -y   apply safe fixes without asking
-    -n   only diagnose
+    unbotch [file or command]   run it; if it fails, diagnose, fix, run again
+    unbotch up [part]           start every Node and Go part of a project, in order
+    unbotch plan                how to run this project, worked out from its files
+    unbotch init                write that plan as RUN.md
+    unbotch report app.py       write unbotch-report.md to share, secrets removed
 
-## What it fixes itself
-- packages that are declared but not installed (pip into a .venv, npm, yarn, pnpm, go mod)
-- a .env file that nothing loaded
-- a busy port, if your code reads PORT: it runs on a free one for that run
-- the wrong Python, missing linker flags, C or Go files left out of the build
-- a few setup steps with one clear fix: `npm rebuild` after a Node upgrade,
-  `prisma generate`, JAVA_HOME for one run, Node's `--openssl-legacy-provider`
+`-y` applies safe fixes without asking; `-n` only diagnoses.
 
-When a fix is offered and you say no, the next one is offered; it stops when
-you've refused them all.
+## What it fixes
 
-## What it asks about first, even with -y
-- Stopping the program that holds a port, with everything it started. It checks
-  that the same program still holds the port right before stopping it. It won't
-  offer to stop system processes, unbotch itself, or the editor or terminal it
-  runs in. For a Windows service or a Docker container it gives the command.
-- Running your project's own database migrations when a table is missing.
-- Moving to another port when other files point at the old one.
-- Anything that downloads or changes more than this run.
+Packages declared but not installed, a `.env` nothing loaded, a busy port, the
+wrong Python, missing linker flags, steps like `npm rebuild`. For Python,
+JavaScript, TypeScript, Go, Java, C, C++ and basic Rust.
 
-## What it explains, for you to fix
-Crashes in your own code, with the exact line. For Python it also shows the
-variables on that line. For C and C++ it rebuilds with memory checks (or uses
-gdb) to find the line of a segfault. For Go map races it runs the race detector.
+## What it explains
 
-It also explains common setup problems: database passwords, missing databases,
-Atlas IP lists, localhost reaching IPv6, DNS failures, Docker service names used
-outside Docker, untrusted HTTPS certificates (it never suggests turning the check
-off), Docker not running, Windows line endings in shell scripts, Go versions,
-cgo, private Go modules, pip needing a compiler, JAVA_HOME and Java versions.
-When it can only explain, it says so.
-
-## While a program keeps running
-- Started with plain `unbotch` in a terminal, it says `running: http://localhost:N`
-  once the program listens, or that it's still starting if it's quiet for 15s.
-- Dev servers that log an error and carry on (nodemon, Vite, webpack, tsc --watch,
-  apps that can't reach their database) get a diagnosis, once per cause. With -y
-  and a safe fix it restarts the program; otherwise it asks after you press Ctrl+C.
-- If the output says a setting is missing and your .env has it, it says once
-  that the app didn't load .env, without showing the value.
-
-## plan and init
-`unbotch plan` reads a project (up to 3 folders deep) and works out each part
-that can run: install, one-time setup steps (migrations, seed data), build, test,
-run, its ports, what it needs (databases, from packages and .env) and what it
-waits for. It says where each guess came from. `unbotch init` writes that as
-RUN.md, and never overwrites one. Neither runs anything from the project.
-A part run by a dev server (vite, next dev, nodemon, tsx watch and the like)
-gets no build step, since the server builds as it goes; a part that runs built
-files (next start, node dist/...) keeps it.
-
-How good are the guesses? On 30 public projects it had never seen, a plan was
-fully right for 13 (7 of 20, then 6 of 10 after fixes). Check what it writes.
-[docs/scan-scores.md](docs/scan-scores.md) has every project and what went wrong.
-
-## up
-`unbotch up` starts a project's Node and Go parts from RUN.md (or from a scan when
-there's none). For each part, one short line per step: check, install, setup,
-build, test, run, ready.
-
-- **Trust first.** The first time, and whenever RUN.md changes, it shows every
-  command and asks. The answer is kept in your config folder, never in the
-  project. -y doesn't skip this.
-- **Checks.** Tools on PATH, ports free (and who holds them), two parts on one
-  port, a missing .env when there's a .env.example (offered, never overwritten),
-  databases answering (it says how to start one; it doesn't start it). A busy
-  port gets the same fixes as plain unbotch: another port if the code reads
-  PORT, or stopping its owner. When another part points at the busy port,
-  stopping the owner is offered first, and the move second, with a warning.
-  These are always asked, even with -y. Values that both .env and
-  .env.example leave empty are listed by name, and it waits for you to fill
-  them in. A part whose check warned says `check  1 warning`, not `check ok`.
-- **Steps.** Install only when the lock file changed since the last install.
-  Setup steps are asked about once each. A build error stops that part; a test
-  failure only warns.
-- **Running.** Each part runs as its own unbotch, so crashes are diagnosed as
-  usual; output is labelled `server | `, and questions name their part. A part
-  with `after` waits until the other part's port answers (up to 60 seconds). If
-  one part fails, the others keep running (and it says so only when one is).
-- **Parts without a port** count as ready once their own program has kept
-  running for 3 seconds. For Go, time spent compiling (`go run`) doesn't count.
-  For Node it can't tell a build from the program, because npm runs as node: a
-  part run as `npm run build && node worker.js` counts as ready while it is
-  still building, even if the build then fails. Give such a part a port, or move
-  the build to a `- build: npm run build` line in RUN.md: a build there must
-  succeed before the part runs, and the parts waiting for it don't start if it
-  fails.
-- **Stopping.** Ctrl+C stops every part and everything they started. If unbotch
-  itself is killed, its programs stop too (a job object on Windows; elsewhere a
-  pipe each child watches, plus Linux's parent-death signal).
-
-`unbotch up api` starts one part; `unbotch up -n` prints the steps and runs nothing.
-
-## report
-`unbotch report` runs the program once, fixes nothing, and writes
-unbotch-report.md: system, tool versions, command, error and diagnosis. Secrets
-and personal details are taken out (.env values, tokens, passwords in URLs, your
-name in paths). Read it before you share it. unbotch never sends it anywhere.
+Crashes in your code, with the exact line, and setup problems it can't safely
+fix, like a wrong database password or Docker not running.
 
 ## What it can't do
-- Notice a wrong answer. If the program exits normally, unbotch stays quiet.
-- Edit your source code. It never does.
-- Recognise every error. When it doesn't know, it says so.
 
-## Good to know
-- It runs your program again after a fix, and sometimes once more to find a
-  crash. Don't use it on something that charges cards.
-- `-y` never installs a package that isn't already in your project files,
-  because misspelled package names are a real way to get malware.
-- On Windows it checks ports without listening on the network, so Windows
-  Firewall doesn't ask about it.
-- On Windows, colours need a console that understands escape codes. unbotch
-  switches them on; in the legacy console, which can't, it shows no colours.
-  `NO_COLOR=1` turns them off anywhere.
-- On Windows, after Ctrl+C, npm's batch file may ask "Terminate batch job
-  (Y/N)?". Once your program has stopped, unbotch ends it for you, so nothing is
-  left waiting.
+- Start databases. It checks whether they answer and says how to start one.
+- Run parts that aren't Node or Go with `unbotch up`.
+- Always read a project right: on 30 public projects it had never seen, its plan
+  was fully right for 13.
+- Notice a wrong answer, or recognise every error. It never edits your code.
 
-## Build and test
-    go build .
-    go test ./...
+## How it works
 
-To include unbotch itself in a race-detector run (it needs a C compiler):
+No LLM inside: plain rules, each with a test, then a check on your machine.
+Nothing is sent anywhere. It installs packages your project already lists, and
+asks before installing anything else.
 
-    UNBOTCH_TEST_RACE=1 go test -race ./...
+Idea, design and real-world testing by @pritam-ago. Much of the code was written
+with Claude Code.
 
-The Express + Vite test project installs packages from npm, so it runs only when
-asked, and so does starting and stopping each test project 20 times:
+## Links
 
-    UNBOTCH_TEST_NODE=1 UNBOTCH_SOAK=20 go test -run TestProve ./...
-
-New to the code? [docs/how-it-works.md](docs/how-it-works.md) walks through it.
-
-## Adding a rule
-Rules live in `diagnose.go` (every language), `languages.go` and `more_rules.go`.
-A rule reads the output and returns a Diagnosis, or nil if the error isn't its
-business. Add the real error text to `moreCases` in `more_rules_test.go`, or a
-small broken program to `cases` in `unbotch_test.go`.
-
-## License
-MIT
+- [Reference](docs/reference.md): everything in detail
+- [How it works](docs/how-it-works.md): a tour of the code
+- [Scores](docs/scan-scores.md): the 30 plans, judged
+- [Contributing](CONTRIBUTING.md): adding a rule
+- License: MIT

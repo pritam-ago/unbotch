@@ -77,7 +77,7 @@ depend on Windows' language.
 
 Go idea: **mutex**. The watcher reads the `tail` while the program writes to it.
 Two goroutines touching the same memory at once is a data race, so every access
-takes `t.mu.Lock()` first. `go test -race` checks for races; see the README.
+takes `t.mu.Lock()` first. `go test -race` checks for races; see [reference.md](reference.md#build-and-test).
 
 Go idea: **go:embed**. The line `//go:embed hook.py` above `var pyHook string`
 puts hook.py's text into the program when it's built, so unbotch is a single file.
@@ -211,7 +211,7 @@ In reading order:
   part's tree that isn't unbotch, a shell or a Go build tool (`notTheProgram`,
   using `procTreeNames`), then 3 more seconds. This can't work for Node: npm and the
   build it runs are both `node`, so `npm run build && node worker.js` counts as
-  ready while it builds. The README says to add a port or a `build` line instead.
+  ready while it builds. [reference.md](reference.md#up) says to add a port or a `build` line instead.
 - **upcheck.go**: `checkPart`: tools, ports, .env, databases. A busy port goes to
   `fixBusyPort`, which offers another port (when `readsPort` finds the part reading
   PORT) and `stopFix`, asking each time even under -y. When `pointsAt` finds other

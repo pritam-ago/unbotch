@@ -1,0 +1,33 @@
+name: It got it wrong
+description: A wrong diagnosis, a fix that didn't help, or a plan that misread a project.
+labels: ["wrong"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Run `unbotch report <your command>` and paste unbotch-report.md below.
+        **Read it for secrets first.** unbotch takes out .env values, tokens, passwords in URLs
+        and your name in paths, but it can miss things: check for keys, hostnames and anything private.
+        For a wrong `unbotch plan`, paste the plan's output instead, with a link to the project if it's public.
+  - type: textarea
+    id: report
+    attributes:
+      label: unbotch report output (or plan output)
+      description: Checked for secrets.
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What was wrong?
+      description: What it said or did, and what the real cause or the right answer was.
+    validations:
+      required: true
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Checked
+      options:
+        - label: I read the output and removed anything secret or private.
+          required: true
