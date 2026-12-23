@@ -18,9 +18,12 @@ type svcStart struct {
 	needs []need // what it starts
 
 	// compose
-	file  string
-	names []string // its services to start, in the file's order
-	env   []string // variables for this run, like MONGO_PORT=27018
+	file   string
+	svcs   []composeSvc    // the file's services
+	wanted map[string]need // its services the app needs, by name
+	names  []string        // what starts, in the file's order: wanted, what they depend on, their one-time helpers
+	deps   map[string]bool // in names only because something there depends on it
+	env    []string        // variables for this run, like MONGO_PORT=27018
 
 	// winservice
 	winName string
@@ -69,41 +72,21 @@ func planStarts(root, project string, dirs []string, missing []need, winService 
 		}
 	}
 	for _, f := range files {
-		svcs := readCompose(f)
-		s := svcStart{kind: "compose", file: f}
-		chosen := map[string]bool{}
+		s := svcStart{kind: "compose", file: f, svcs: readCompose(f), wanted: map[string]need{}}
 		for _, n := range missing {
 			if covered[n.Service] {
 				continue
 			}
-			for _, c := range svcs {
-				if c.Service != n.Service {
-					continue
-				}
-				chosen[c.Name], covered[n.Service] = true, true
+			if c, ok := composeFor(s.svcs, n); ok {
+				covered[n.Service] = true
+				s.wanted[c.Name] = n
 				s.needs = append(s.needs, n)
-				usual, _ := strconv.Atoi(servicePort[n.Service])
-				for _, p := range c.Ports {
-					if (p.Target == usual || len(c.Ports) == 1) && p.Published != n.Port && p.Var != "" && p.VarFrom != "shell" {
-						s.env = append(s.env, fmt.Sprintf("%s=%d", p.Var, n.Port))
-					}
-				}
-				break
 			}
 		}
-		if len(chosen) == 0 {
+		if len(s.wanted) == 0 {
 			continue
 		}
-		for _, c := range svcs { // one-shot helpers of what's started, like a job that makes a bucket
-			if !chosen[c.Name] && len(c.Ports) == 0 && len(c.DependsOn) > 0 && allIn(c.DependsOn, chosen) {
-				chosen[c.Name] = true
-			}
-		}
-		for _, c := range svcs {
-			if chosen[c.Name] {
-				s.names = append(s.names, c.Name)
-			}
-		}
+		s.fill()
 		out = append(out, s)
 	}
 	for _, n := range missing {
@@ -136,6 +119,89 @@ func allIn(names []string, set map[string]bool) bool {
 		}
 	}
 	return true
+}
+
+// composeFor finds the compose service that meets n: one of its kind that publishes n's port,
+// else one that publishes a port, else any.
+func composeFor(svcs []composeSvc, n need) (composeSvc, bool) {
+	best, score := composeSvc{}, -1
+	for _, c := range svcs {
+		if c.Service != n.Service {
+			continue
+		}
+		sc := 0
+		if len(c.Ports) > 0 {
+			sc = 1
+		}
+		if p, ok := c.portFor(n.Service); ok && p.Published == n.Port {
+			sc = 2
+		}
+		if sc > score {
+			best, score = c, sc
+		}
+	}
+	return best, score >= 0
+}
+
+// portFor is the port of c that serves kind: its usual one, or its only one.
+func (c composeSvc) portFor(kind string) (composePort, bool) {
+	usual, _ := strconv.Atoi(servicePort[kind])
+	for _, p := range c.Ports {
+		if p.Target == usual || len(c.Ports) == 1 {
+			return p, true
+		}
+	}
+	return composePort{}, false
+}
+
+func (s svcStart) svc(name string) (composeSvc, bool) {
+	for _, c := range s.svcs {
+		if c.Name == name {
+			return c, true
+		}
+	}
+	return composeSvc{}, false
+}
+
+// fill works out everything that starts with the wanted services, as Compose would start it:
+// what they depend on, all the way down, and their one-time helpers, like a job that makes a
+// bucket. And the variables that put a new container on the port the app expects.
+func (s *svcStart) fill() {
+	chosen := map[string]bool{}
+	s.deps, s.env, s.names = map[string]bool{}, nil, nil
+	var add func(name string, dep bool)
+	add = func(name string, dep bool) {
+		if chosen[name] {
+			return
+		}
+		chosen[name], s.deps[name] = true, dep
+		c, _ := s.svc(name)
+		for _, d := range c.DependsOn {
+			add(d, true)
+		}
+	}
+	wanted := map[string]bool{}
+	for _, c := range s.svcs {
+		n, ok := s.wanted[c.Name]
+		if !ok {
+			continue
+		}
+		wanted[c.Name] = true
+		add(c.Name, false)
+		if p, ok := c.portFor(n.Service); ok && p.Published != n.Port && p.Var != "" && p.VarFrom != "shell" {
+			s.env = append(s.env, fmt.Sprintf("%s=%d", p.Var, n.Port))
+		}
+	}
+	for _, c := range s.svcs {
+		if !chosen[c.Name] && len(c.Ports) == 0 && len(c.DependsOn) > 0 && allIn(c.DependsOn, wanted) {
+			chosen[c.Name] = true
+		}
+	}
+	for _, c := range s.svcs {
+		if chosen[c.Name] {
+			s.names = append(s.names, c.Name)
+		}
+	}
 }
 
 // containerLogin reads the login details the app uses from the .env line the need came from,
@@ -226,6 +292,11 @@ func (s svcStart) question() string {
 	switch s.kind {
 	case "compose":
 		q := fmt.Sprintf("Start %s with the project's compose file (%s: %s)", s.labels(), filepath.Base(s.file), strings.Join(s.names, ", "))
+		for _, d := range s.names {
+			if s.deps[d] {
+				q += fmt.Sprintf("; %s starts because %s depends on it", d, strings.Join(s.dependents(d), " and "))
+			}
+		}
 		if len(s.env) > 0 {
 			q += fmt.Sprintf(", with %s for this run, so it's on the port the app expects", strings.Join(s.env, " "))
 		}
@@ -235,6 +306,17 @@ func (s svcStart) question() string {
 			s.labels(), s.container, s.port, s.volume)
 	}
 	return ""
+}
+
+// dependents names what in this start depends on d, directly.
+func (s svcStart) dependents(d string) []string {
+	var out []string
+	for _, n := range s.names {
+		if c, _ := s.svc(n); contains(c.DependsOn, d) {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 // adminHint is how to start an installed Windows service. unbotch doesn't elevate itself.
@@ -256,8 +338,10 @@ func (s svcStart) runArgs() []string {
 }
 
 // composeArgs is the docker command that starts the compose services.
+// --no-recreate: a container that exists is started as it is, never replaced, even when the
+// file or the variables changed since it was made; replacing it deletes what's inside it.
 func (s svcStart) composeArgs() []string {
-	return append([]string{"compose", "-f", s.file, "up", "-d"}, s.names...)
+	return append([]string{"compose", "-f", s.file, "up", "-d", "--no-recreate"}, s.names...)
 }
 
 // winServices finds installed Windows services for a service kind, by their usual names.

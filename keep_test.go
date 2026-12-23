@@ -117,3 +117,39 @@ func TestComposeDependsOnAfterPorts(t *testing.T) {
 		t.Errorf("cache depends on helperdb: %+v", svcs)
 	}
 }
+
+// Two services of one kind: the one that publishes the app's port meets the need, not the first.
+func TestComposeForPrefersThePublishedPort(t *testing.T) {
+	root := setup(t, map[string]string{"docker-compose.yml": "services:\n" +
+		"  queue:\n    image: redis:7\n" +
+		"  testcache:\n    image: redis:7\n    ports:\n      - \"6390:6379\"\n" +
+		"  cache:\n    image: redis:7\n    ports:\n      - \"6380:6379\"\n"})
+	svcs := readCompose(filepath.Join(root, "docker-compose.yml"))
+	for port, want := range map[int]string{6380: "cache", 6390: "testcache", 6400: "testcache"} {
+		if c, _ := composeFor(svcs, need{Service: "redis", Port: port}); c.Name != want {
+			t.Errorf("port %d: %s, want %s", port, c.Name, want)
+		}
+	}
+}
+
+// Docker starts only after the question: what exists is looked at then, before anything starts.
+func TestComposeKeepsExistingWhenDockerStartsLate(t *testing.T) {
+	state := fakeDocker(t)
+	have, want := freeTestPort(t), freeTestPort(t)
+	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": keepCompose(have)})
+	project := filepath.Base(parts[0].root)
+	cache := project + "-cache-1"
+	fakeExisting(state, cache, "exited 0", have, 6379, "kept")
+	fakeExisting(state, project+"-helperdb-1", "exited 0", 0, 0, "")
+	down := filepath.Join(state, "down")
+	os.WriteFile(down, nil, 0o644)
+	q := typed(t, key("y\n"), func() string { os.Remove(down); return "\n" })
+	out := captureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	calls := dockerCalls(t, state)
+	if len(q.asked) != 1 || !strings.Contains(q.asked[0], "helperdb starts because cache depends on it") {
+		t.Errorf("asked, naming both: %q", q.asked)
+	}
+	if strings.Contains(calls, " up ") || strings.Contains(calls, "RECREATE") || fakeRead(state, cache+".data") != "kept" || !strings.Contains(out, "cache already exists on port") {
+		t.Errorf("once Docker runs, the existing cache is seen and left alone:\n%s\n%s", calls, out)
+	}
+}

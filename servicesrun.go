@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -27,9 +29,8 @@ var loginTries = 5
 
 // startedSvc is something unbotch up started, and stops again at the end. It never removes it.
 type startedSvc struct {
-	file      string   // a compose file, with names: the services it started
-	names     []string // compose services
-	container string   // or a container
+	names []string // what people know them by: compose services, or unbotch's container
+	ids   []string // the containers, stopped by id: "docker compose stop" would stop what depends on them too
 }
 
 // docker runs docker with args and extra environment, and gives its output.
@@ -104,7 +105,16 @@ func startServices(root, project string, parts []*upPart) []startedSvc {
 			}
 			continue
 		case "compose", "container":
+			// What exists is looked at before asking, so the question names what will really
+			// start. If Docker isn't running yet, that waits until it is.
+			checked := s.kind == "compose" && dockerDown() == ""
+			if checked && !s.keepExisting(root) {
+				continue
+			}
 			if questions.confirm("services: "+s.question()) != yes || !waitForDocker() {
+				continue
+			}
+			if s.kind == "compose" && !checked && !s.keepExisting(root) {
 				continue
 			}
 			if s.kind == "compose" {
@@ -127,13 +137,120 @@ func (s svcStart) answering() bool {
 	return true
 }
 
-// startCompose starts the compose services, waits for each, and returns the ones that weren't
-// running before.
+// keepExisting looks at the containers Compose already has for the services the app needs.
+// One that publishes another port than the app expects can't work as it is, and replacing it
+// deletes what's inside it: it is left alone, with what the user can do, and so is what was
+// there only for it. It says whether anything is left to start.
+func (s *svcStart) keepExisting(root string) bool {
+	for _, c := range s.svcs {
+		n, ok := s.wanted[c.Name]
+		if !ok {
+			continue
+		}
+		p, ok := c.portFor(n.Service)
+		id := s.composeID(c.Name)
+		if !ok || id == "" {
+			continue
+		}
+		ports := hostPorts(id, p.Target)
+		if containsInt(ports, n.Port) {
+			continue
+		}
+		say(yellow("services: ") + s.cantUse(root, c, p, n, id, ports))
+		delete(s.wanted, c.Name)
+		var left []need
+		for _, m := range s.needs {
+			if m != n {
+				left = append(left, m)
+			}
+		}
+		s.needs = left
+	}
+	s.fill()
+	return len(s.wanted) > 0
+}
+
+// cantUse says why an existing container isn't started, and the two ways on: the app uses the
+// container's port, or the user recreates the container, knowing what that deletes.
+func (s svcStart) cantUse(root string, c composeSvc, p composePort, n need, id string, ports []int) string {
+	has := "publishes no port for " + strconv.Itoa(p.Target)
+	if len(ports) > 0 {
+		has = "on port " + strconv.Itoa(ports[0])
+	}
+	from := ""
+	if n.From != "" && n.From != "package" {
+		from = " (" + n.From + ")"
+	}
+	msg := fmt.Sprintf("%s already exists %s, but the app expects %d%s. unbotch won't start it as it is (the app couldn't reach it), and won't replace it (that deletes what's inside it). Either:\n",
+		c.Name, has, n.Port, from)
+	if len(ports) > 0 {
+		if n.From != "" && n.From != "package" {
+			msg += fmt.Sprintf("  - use the container's port in the app: in %s, use port %d instead of %d\n", n.From, ports[0], n.Port)
+		} else {
+			msg += fmt.Sprintf("  - use the container's port in the app: %d instead of %d\n", ports[0], n.Port)
+		}
+	}
+	how := composePortFix(root, s.file, p, n.Port)
+	if how == "" {
+		how = fmt.Sprintf("Change its port in %s:%d to %d.", filepath.ToSlash(relTo(root, s.file)), p.Line, n.Port)
+	} else {
+		how += "."
+	}
+	msg += fmt.Sprintf("  - or recreate it yourself on port %d. %s Then run: docker compose -f %s up -d --force-recreate %s\n    %s",
+		n.Port, how, s.file, c.Name, keptOnRecreate(c.Name, id))
+	return msg
+}
+
+// keptOnRecreate says, plainly, what of a container's data survives recreating it.
+func keptOnRecreate(name, id string) string {
+	out, _ := docker(nil, "inspect", "-f", "{{range .Mounts}}{{.Type}}|{{.Name}}|{{.Source}}|{{.Destination}};{{end}}", id)
+	var kept []string
+	for _, m := range strings.Split(strings.TrimSpace(out), ";") {
+		f := strings.Split(m, "|")
+		if len(f) != 4 {
+			continue
+		}
+		switch {
+		case f[0] == "bind":
+			kept = append(kept, fmt.Sprintf("%s in the folder %s", f[3], f[2]))
+		case f[0] == "volume" && regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(f[1]):
+			kept = append(kept, fmt.Sprintf("%s in an unnamed volume (Compose carries it over when it recreates)", f[3]))
+		case f[0] == "volume":
+			kept = append(kept, fmt.Sprintf("%s in the volume %s", f[3], f[1]))
+		}
+	}
+	if len(kept) == 0 {
+		return fmt.Sprintf("Warning: %s has no volume: everything it stores is inside the container, and recreating it deletes that.", name)
+	}
+	return fmt.Sprintf("Warning: %s keeps %s; everything else it stores is inside the container, and recreating it deletes that.", name, strings.Join(kept, ", "))
+}
+
+// hostPorts are the host ports a container publishes for target, as it was made: known even
+// while it's stopped.
+func hostPorts(id string, target int) []int {
+	out, _ := docker(nil, "inspect", "-f", "{{range $p, $b := .HostConfig.PortBindings}}{{$p}}={{range $b}}{{.HostIp}}:{{.HostPort}} {{end}};{{end}}", id)
+	var ports []int
+	for _, e := range strings.Split(out, ";") {
+		k, v, ok := strings.Cut(strings.TrimSpace(e), "=")
+		if !ok || !strings.HasPrefix(k, strconv.Itoa(target)+"/") {
+			continue
+		}
+		for _, b := range strings.Fields(v) {
+			if p, err := strconv.Atoi(b[strings.LastIndex(b, ":")+1:]); err == nil && !containsInt(ports, p) {
+				ports = append(ports, p)
+			}
+		}
+	}
+	return ports
+}
+
+// startCompose starts the compose services, waits for each, and returns the containers that
+// weren't running before: those, and only those, are stopped at the end.
 func (s svcStart) startCompose(root string) []startedSvc {
-	var before []string
+	running := map[string]bool{}
 	for _, n := range s.names {
 		if id := s.composeID(n); id != "" && strings.HasPrefix(inspectState(id), "running") {
-			before = append(before, n)
+			running[n] = true
 		}
 	}
 	say(dim("services: docker " + strings.Join(s.composeArgs(), " ")))
@@ -141,32 +258,23 @@ func (s svcStart) startCompose(root string) []startedSvc {
 		say(red("services: docker compose failed: ") + lastLines(out, 15))
 		return nil
 	}
-	st := startedSvc{file: s.file}
-	for _, n := range s.names {
-		if !contains(before, n) {
-			st.names = append(st.names, n)
-		}
-	}
+	var st startedSvc
 	for _, name := range s.names {
-		kind := ""
-		for _, c := range readCompose(s.file) {
-			if c.Name == name {
-				kind = c.Service
-			}
+		id := s.composeID(name)
+		if !running[name] && id != "" {
+			st.names, st.ids = append(st.names, name), append(st.ids, id)
 		}
-		port := 0
-		for _, n := range s.needs {
-			if n.Service == kind {
-				port = n.Port
-			}
-		}
-		if kind == "" && port == 0 {
-			port = -1 // a helper with no ports, like a job that makes a bucket: wait for it to finish
+		c, _ := s.svc(name)
+		port := 0 // running is enough, unless there's a better sign
+		if n, ok := s.wanted[name]; ok {
+			port = n.Port
+		} else if !s.deps[name] {
+			port = -1 // a one-time helper, like a job that makes a bucket: wait for it to finish
 		}
 		// No login check: the project's compose file sets up its own users, if any.
-		s.waitReady(name, s.composeID(name), kind, port, nil)
+		s.waitReady(name, id, c.Service, port, nil)
 	}
-	if len(st.names) == 0 {
+	if len(st.ids) == 0 {
 		return nil
 	}
 	return []startedSvc{st}
@@ -203,7 +311,7 @@ func (s svcStart) startContainer(root string) *startedSvc {
 		}
 	}
 	s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.secretEnv)
-	return &startedSvc{container: s.container}
+	return &startedSvc{names: []string{s.container}, ids: []string{s.container}}
 }
 
 // scrub takes login values out of text.
@@ -356,16 +464,12 @@ func (s svcStart) waitReady(label, id, kind string, port int, login []string) {
 	say(green("services: ") + label + " is ready")
 }
 
-// stopServices stops what this run started. It never removes a container or a volume.
+// stopServices stops what this run started, by container id, and nothing else: not what was
+// running before, and not what depends on it. It never removes a container or a volume.
 func stopServices(started []startedSvc) {
 	for _, st := range started {
-		if st.container != "" {
-			say(dim("services: docker stop " + st.container))
-			docker(nil, "stop", st.container)
-			continue
-		}
-		say(dim("services: docker compose -f " + st.file + " stop " + strings.Join(st.names, " ")))
-		docker(nil, append([]string{"compose", "-f", st.file, "stop"}, st.names...)...)
+		say(dim("services: stopping " + strings.Join(st.names, ", ") + ": docker stop " + strings.Join(st.ids, " ")))
+		docker(nil, append([]string{"stop"}, st.ids...)...)
 	}
 }
 

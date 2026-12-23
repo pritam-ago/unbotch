@@ -351,7 +351,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	if state(cache) != "exited" || state(helper) != "exited" {
 		t.Errorf("other port: nothing should start: cache %s, helperdb %s", state(cache), state(helper))
 	}
-	for _, s := range []string{"cache already exists on port " + strconv.Itoa(have), "--force-recreate cache", "no volume"} {
+	for _, s := range []string{"cache already exists on port " + strconv.Itoa(have), "--force-recreate cache", "recreating it deletes that"} {
 		if !strings.Contains(out, s) {
 			t.Errorf("other port: missing %q", s)
 		}
