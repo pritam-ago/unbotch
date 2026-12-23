@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // In a real console, unbotch up asks before running a new RUN.md. It used to say "Not run:
@@ -104,6 +105,149 @@ func TestConsoleColours(t *testing.T) {
 				if strings.Contains(s, junk) {
 					t.Errorf("the console shows %q: it didn't understand a colour code:\n%s", junk, s)
 				}
+			}
+		})
+	}
+}
+
+// trustedNodeApp is a project with one Node part, trusted as if the user had said yes, with
+// files added.
+func trustedNodeApp(t *testing.T, files map[string]string) (dir string, env []string) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	runmd := "# x\n\n## app\n- folder: .\n- run: node app.js\n"
+	all := map[string]string{"RUN.md": runmd, "app.js": "console.log('app ran')\n", "package.json": `{"name":"x"}`}
+	for k, v := range files {
+		all[k] = v
+	}
+	dir = setup(t, all)
+	cfg := t.TempDir()
+	t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
+	if err := trust(dir, planHash(runmd)); err != nil {
+		t.Fatal(err)
+	}
+	return dir, []string{"UNBOTCH_CONFIG_DIR=" + cfg}
+}
+
+func TestConsoleCreateEnv(t *testing.T) {
+	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, env := trustedNodeApp(t, map[string]string{".env.example": "A=1\n"})
+			con := startConsole(t, dir, env, "up")
+			con.waitFor("app: there's no .env, only .env.example. Create .env from it? [y/N]")
+			con.typeKeys(c.keys)
+			code := con.wait()
+			s := con.waitFor("app ran")
+			if created := existsIn(dir, ".", ".env"); created != (c.keys == "y\r") || code != 0 {
+				t.Errorf("exit %d, .env created: %v:\n%s", code, created, s)
+			}
+		})
+	}
+}
+
+func TestConsoleFillInEnv(t *testing.T) {
+	for _, filled := range []bool{true, false} {
+		t.Run(map[bool]string{true: "filled in", false: "left empty"}[filled], func(t *testing.T) {
+			dir, env := trustedNodeApp(t, map[string]string{".env.example": "TOKEN=\n", ".env": "TOKEN=\n"})
+			con := startConsole(t, dir, env, "up")
+			con.waitFor("app: fill in TOKEN in .env, then press Enter")
+			if filled {
+				os.WriteFile(filepath.Join(dir, ".env"), []byte("TOKEN=typed-by-hand\n"), 0o600)
+			}
+			con.typeKeys("\r")
+			con.wait()
+			s := con.waitFor("app ran")
+			if still := strings.Contains(s, "still empty in .env: TOKEN"); still == filled {
+				t.Errorf("after Enter, .env is read again (filled in: %v):\n%s", filled, s)
+			}
+			if strings.Contains(s, "typed-by-hand") {
+				t.Errorf("a value was shown:\n%s", s)
+			}
+		})
+	}
+}
+
+// holdPort starts a node program that listens on a free port, and returns the port.
+func holdPort(t *testing.T) int {
+	p := freeTestPort(t)
+	h := exec.Command("node", "-e", "require('net').createServer().listen("+strconv.Itoa(p)+", '127.0.0.1')")
+	if err := h.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { h.Process.Kill(); h.Wait() })
+	for i := 0; i < 100 && !listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	return p
+}
+
+func TestConsoleStopPortOwner(t *testing.T) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {
+		t.Run(c.name, func(t *testing.T) {
+			p := holdPort(t)
+			con := startConsole(t, t.TempDir(), nil, "port", strconv.Itoa(p))
+			con.waitFor("stop node.exe (PID", "Apply it and run again? [y/N]")
+			con.typeKeys(c.keys)
+			code := con.wait()
+			s := con.screen()
+			time.Sleep(300 * time.Millisecond)
+			free := !listening("127.0.0.1:" + strconv.Itoa(p))
+			if free != (c.keys == "y\r") || (code == 0) != free {
+				t.Errorf("exit %d, port free: %v:\n%s", code, free, s)
+			}
+		})
+	}
+}
+
+func TestConsoleInstall(t *testing.T) {
+	if !has("npm") {
+		t.Skip("npm not installed")
+	}
+	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := setup(t, map[string]string{"package.json": `{"scripts":{"start":"node i.js"},"dependencies":{"unbotch-test-dep":"file:./dep"}}`,
+				"i.js": "require('unbotch-test-dep'); console.log(['it', 'loaded'].join(' '))\n", "dep/package.json": `{"name":"unbotch-test-dep","version":"1.0.0"}`, "dep/index.js": ""})
+			con := startConsole(t, dir, nil, "npm", "start")
+			con.waitFor("Apply it and run again? [y/N]")
+			con.typeKeys(c.keys)
+			code := con.wait()
+			s := con.screen()
+			installed := existsIn(dir, "node_modules", "unbotch-test-dep")
+			if installed != (c.keys == "y\r") || strings.Contains(s, "it loaded") != installed || (code == 0) != installed {
+				t.Errorf("exit %d, installed: %v:\n%s", code, installed, s)
+			}
+		})
+	}
+}
+
+// While it runs, the program says it couldn't connect to a port that answers by now. After
+// Ctrl+C, unbotch offers to run it again.
+func TestConsoleLiveFixAfterCtrlC(t *testing.T) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {
+		t.Run(c.name, func(t *testing.T) {
+			p := strconv.Itoa(holdPort(t))
+			dir := setup(t, map[string]string{"app.js": "const fs = require('fs')\n" +
+				"if (fs.existsSync('ran')) { console.log('second run'); process.exit(0) }\n" +
+				"fs.writeFileSync('ran', '')\n" +
+				"console.error('Error: connect ECONNREFUSED 127.0.0.1:" + p + "')\n" +
+				"setInterval(() => {}, 1000)\n"})
+			con := startConsole(t, dir, nil, "app.js")
+			con.waitFor("Stop the program (Ctrl+C) and I'll ask")
+			con.typeKeys("\x03")
+			con.waitFor("Apply it and run again? [y/N]")
+			con.typeKeys(c.keys)
+			code := con.wait()
+			s := con.screen()
+			again := strings.Contains(s, "second run")
+			if again != (c.keys == "y\r") || (code == 0) != again {
+				t.Errorf("exit %d, ran again: %v:\n%s", code, again, s)
 			}
 		})
 	}

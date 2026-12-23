@@ -21,6 +21,7 @@ var (
 	initProcThreadAttrList    = kernel32.NewProc("InitializeProcThreadAttributeList")
 	updateProcThreadAttribute = kernel32.NewProc("UpdateProcThreadAttribute")
 	deleteProcThreadAttrList  = kernel32.NewProc("DeleteProcThreadAttributeList")
+	setConsoleCtrlHandler     = kernel32.NewProc("SetConsoleCtrlHandler")
 )
 
 const (
@@ -101,6 +102,11 @@ func startConsoleExe(t *testing.T, exe, dir string, env []string, args ...string
 		block = append(block, syscall.StringToUTF16(e)...) // each ends in a 0
 	}
 	block = append(block, 0)
+	// A process started with Ctrl+C ignored passes that on to what it starts, and test runners
+	// often are. A shell in a console window has it on: so must what runs here.
+	if r, _, err := setConsoleCtrlHandler.Call(0, 0); r == 0 {
+		t.Log("couldn't switch Ctrl+C on: ", err)
+	}
 	var pi syscall.ProcessInformation
 	if err := syscall.CreateProcess(nil, syscall.StringToUTF16Ptr(cmdLine), nil, nil, false,
 		extendedStartupInfoPresent|createUnicodeEnvironment, &block[0], syscall.StringToUTF16Ptr(dir),
@@ -172,6 +178,12 @@ func (c *console) ended() bool {
 	}
 	time.Sleep(500 * time.Millisecond)
 	return true
+}
+
+// endsWithin waits up to d for the program to end. It says whether it did.
+func (c *console) endsWithin(d time.Duration) bool {
+	ev, _ := syscall.WaitForSingleObject(c.proc, uint32(d.Milliseconds()))
+	return ev == syscall.WAIT_OBJECT_0
 }
 
 // wait waits up to 90s for the program to end, and returns its exit code.
