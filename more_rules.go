@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"net"
 	"os"
@@ -209,7 +210,7 @@ func netRules(t *Target, r *Result) *Diagnosis {
 	}
 	if host := lookupFailed(r.out); host != "" {
 		d := &Diagnosis{Cause: "it couldn't find the address of " + host}
-		if _, err := net.LookupHost(host); err == nil {
+		if _, err := lookupHost(context.Background(), host); err == nil {
 			d.check("%s resolves now, so the network or DNS was down for a moment", host)
 			d.Fixes = []Fix{{Desc: "run it again", Safe: true, Apply: func() error { return nil }}}
 			return d
@@ -227,6 +228,9 @@ func netRules(t *Target, r *Result) *Diagnosis {
 	}
 	return nil
 }
+
+// lookupHost looks a name up on this machine; tests replace it.
+var lookupHost = net.DefaultResolver.LookupHost
 
 // lookupFailed finds the host name a failed DNS lookup was for.
 func lookupFailed(out string) string {

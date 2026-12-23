@@ -69,6 +69,10 @@ func main() {
 	}
 	switch args[0] {
 	case "info":
+		if f := read("infofail"); f != "" { // Docker answers, but with an error unbotch must not guess about
+			fmt.Fprintln(os.Stderr, f)
+			os.Exit(1)
+		}
 		if exists("down") {
 			fmt.Fprintln(os.Stderr, `error during connect: Get "http://%2F%2F.%2Fpipe%2FdockerDesktopLinuxEngine/v1.47/info": open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.`)
 			os.Exit(1)
@@ -149,6 +153,30 @@ func main() {
 			}
 			c = args[i]
 			break
+		}
+		// "missing" lists tools the image doesn't have, like mongosh in mongo:4.2.
+		if cmd := args[len(args)-1]; exists("missing") {
+			first := ""
+			for i := 1; i < len(args); i++ {
+				if args[i] == c && i+1 < len(args) {
+					first = args[i+1]
+					break
+				}
+			}
+			for _, tool := range strings.Fields(read("missing")) {
+				if first == tool {
+					fmt.Fprintf(os.Stderr, "OCI runtime exec failed: exec failed: unable to start container process: exec: %q: executable file not found in $PATH: unknown\n", tool)
+					os.Exit(126)
+				}
+				if first == "sh" && (strings.HasPrefix(cmd, tool+" ") || strings.Contains(cmd, " "+tool+" ")) {
+					fmt.Fprintf(os.Stderr, "sh: 1: %s: not found\n", tool)
+					os.Exit(127)
+				}
+			}
+		}
+		if exists("loginerror") && strings.Contains(strings.Join(args, " "), "UNBOTCH_LOGIN") {
+			fmt.Fprintln(os.Stderr, "MongoServerSelectionError: connect ECONNREFUSED 127.0.0.1:27017")
+			os.Exit(1)
 		}
 		if n, _ := strconv.Atoi(read("notready-" + c)); n > 0 {
 			write("notready-"+c, strconv.Itoa(n-1))
@@ -248,6 +276,11 @@ func main() {
 				}
 			}
 		case "ps":
+			if n, _ := strconv.Atoi(read("psfail")); n > 0 { // Docker slow to answer, a few times
+				write("psfail", strconv.Itoa(n-1))
+				fmt.Fprintln(os.Stderr, "Error response from daemon: i/o timeout")
+				os.Exit(1)
+			}
 			n := rest[len(rest)-1]
 			if exists("containers/" + project + "-" + n + "-1") {
 				fmt.Println(project + "-" + n + "-1")
