@@ -24,7 +24,9 @@ type Part struct {
 	Name                      string
 	Folder                    string
 	Install, Build, Test, Run string
-	Port                      int
+	Setup                     []string // one-time steps, like migrations: never run without asking
+	Port                      int      // the main port
+	MorePorts                 []int    // any others, like a frontend a root script starts too
 	Needs, Env, After         []string
 	Why                       map[string]string // key -> where the guess came from
 
@@ -54,11 +56,18 @@ func (p *Part) fields() [][2]string {
 	}
 	add("folder", p.Folder)
 	add("install", p.Install)
+	for _, s := range p.Setup {
+		add("setup", s)
+	}
 	add("build", p.Build)
 	add("test", p.Test)
 	add("run", p.Run)
 	if p.Port > 0 {
-		add("port", strconv.Itoa(p.Port))
+		ports := []string{strconv.Itoa(p.Port)}
+		for _, n := range p.MorePorts {
+			ports = append(ports, strconv.Itoa(n))
+		}
+		add("port", strings.Join(ports, ", "))
 	}
 	add("needs", strings.Join(p.Needs, ", "))
 	for _, e := range p.Env {
@@ -68,7 +77,7 @@ func (p *Part) fields() [][2]string {
 	return f
 }
 
-var planKeys = []string{"folder", "install", "build", "test", "run", "port", "needs", "env", "after"}
+var planKeys = []string{"folder", "install", "setup", "build", "test", "run", "port", "needs", "env", "after"}
 
 // RunMD writes the plan in RUN.md's format.
 func (pl *Plan) RunMD() string {
@@ -169,18 +178,29 @@ func (p *Part) set(k, v string) string {
 		p.Folder = v
 	case "install":
 		p.Install = v
+	case "setup":
+		p.Setup = append(p.Setup, v)
 	case "build":
 		p.Build = v
 	case "test":
 		p.Test = v
 	case "run":
 		p.Run = v
-	case "port":
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 || n > 65535 {
-			return "port must be a number from 1 to 65535"
+	case "port": // one, or several: 5000, 3000
+		var ports []int
+		for _, s := range list() {
+			n, err := strconv.Atoi(s)
+			if err != nil || n < 1 || n > 65535 {
+				return "port must be a number from 1 to 65535, or several separated by commas"
+			}
+			ports = append(ports, n)
 		}
-		p.Port = n
+		if len(ports) > 0 {
+			p.Port, p.MorePorts = ports[0], ports[1:]
+			if len(p.MorePorts) == 0 {
+				p.MorePorts = nil
+			}
+		}
 	case "needs":
 		p.Needs = append(p.Needs, list()...)
 	case "env":
@@ -217,6 +237,12 @@ func (pl *Plan) Explain() string {
 				line = fmt.Sprintf("%-40s %s", line, dim("from "+why))
 			}
 			b.WriteString(line + "\n")
+		}
+	}
+	for _, p := range pl.Parts {
+		if len(p.Setup) > 0 {
+			b.WriteString(dim("\nsetup lines are one-time steps: unbotch asks before running them.") + "\n")
+			break
 		}
 	}
 	if len(pl.Libraries) > 0 && len(pl.Parts) > 0 {

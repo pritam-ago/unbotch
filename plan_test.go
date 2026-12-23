@@ -63,3 +63,29 @@ func stripWhy(p *Plan) *Plan {
 	}
 	return &c
 }
+
+// One-time setup steps and several ports, and RUN.md files written before either existed.
+func TestRunMDSetupAndPorts(t *testing.T) {
+	p := &Plan{Name: "Shop", Parts: []*Part{{Name: "app", Folder: ".", Install: "npm install",
+		Setup: []string{"npx prisma migrate deploy", "npm run seed"}, Run: "npm run dev", Port: 5000, MorePorts: []int{3000}}}}
+	text := p.RunMD()
+	for _, w := range []string{"- setup: npx prisma migrate deploy\n- setup: npm run seed\n", "- port: 5000, 3000\n"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("missing %q in:\n%s", w, text)
+		}
+	}
+	back, errs := parseRunMD(text)
+	if len(errs) > 0 || !reflect.DeepEqual(stripWhy(back), stripWhy(p)) {
+		t.Errorf("read back differently (%v):\n%s", errs, back.RunMD())
+	}
+	old := "# Shop\n\n## server\n- folder: server\n- run: npm start\n- port: 5000\n"
+	if pl, errs := parseRunMD(old); len(errs) > 0 || pl.Parts[0].Port != 5000 || len(pl.Parts[0].MorePorts) != 0 || pl.RunMD() != old {
+		t.Errorf("an old RUN.md: %v\n%s", errs, pl.RunMD())
+	}
+	if _, errs := parseRunMD("# x\n## a\n- port: 5000, web\n"); len(errs) != 1 || !strings.Contains(errs[0].Error(), "line 3: port") {
+		t.Errorf("a bad port in a list: %v", errs)
+	}
+	if e := p.Explain(); !strings.Contains(e, "setup    npx prisma migrate deploy") || !strings.Contains(e, "one-time steps: unbotch asks before running them") {
+		t.Errorf("plan should show setup steps and say they're asked about:\n%s", e)
+	}
+}

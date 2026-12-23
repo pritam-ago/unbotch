@@ -130,6 +130,15 @@ func grepIn(root, dir string, depth int, exts []string, re *regexp.Regexp) (stri
 
 var testFile = regexp.MustCompile(`_test\.go$|\.(?:test|spec)\.[jt]sx?$|^test_.*\.py$|_test\.py$`)
 
+func containsInt(s []int, n int) bool {
+	for _, x := range s {
+		if x == n {
+			return true
+		}
+	}
+	return false
+}
+
 // sortedKeys gives a map's keys in order: Go's map order changes between runs, and a plan must not.
 func sortedKeys(m map[string]string) []string {
 	var ks []string
@@ -326,10 +335,7 @@ func scanNode(root, dir string) ([]*Part, bool) {
 	}
 	p.Install = tool + " install"
 	p.guess("install", lock)
-	if pkg.Scripts["setup"] != "" { // a project's own first-time step, like creating its database
-		p.Install += " && " + run("setup")
-		p.guess("install", lock+`, then package.json script "setup"`)
-	}
+	nodeSetup(root, dir, pkg, p, run)
 	if pkg.Scripts["build"] != "" {
 		p.Build = run("build")
 		p.guess("build", `package.json script "build"`)
@@ -405,6 +411,42 @@ func scanNode(root, dir string) ([]*Part, bool) {
 		}
 	}
 	return []*Part{p}, false
+}
+
+// nodeSetup finds one-time steps: the project's own setup script, migrations, seed data.
+func nodeSetup(root, dir string, pkg *nodePkg, p *Part, run func(string) string) {
+	var why []string
+	add := func(cmd, from string) {
+		p.Setup = append(p.Setup, cmd)
+		why = append(why, from)
+	}
+	if pkg.Scripts["setup"] != "" {
+		add(run("setup"), `package.json script "setup"`)
+	}
+	migrated := false
+	for _, s := range []string{"migrate", "db:migrate", "migrate:latest", "migration:run", "migrate:deploy"} {
+		if pkg.Scripts[s] != "" {
+			add(run(s), fmt.Sprintf("package.json script %q", s))
+			migrated = true
+			break
+		}
+	}
+	schema := filepath.Dir(filepath.Join("prisma", "schema.prisma"))
+	if pkg.Prisma.Schema != "" {
+		schema = filepath.Dir(pkg.Prisma.Schema)
+	}
+	if !migrated && existsIn(root, dir, filepath.Join(schema, "migrations")) {
+		add("npx prisma migrate deploy", filepath.ToSlash(filepath.Join(dir, schema, "migrations"))) // deploy only applies; dev can reset data
+	}
+	for _, s := range []string{"seed", "db:seed", "data:import"} {
+		if pkg.Scripts[s] != "" {
+			add(run(s), fmt.Sprintf("package.json script %q", s))
+			break
+		}
+	}
+	if len(why) > 0 {
+		p.guess("setup", strings.Join(why, "; "))
+	}
 }
 
 // ---- Go ----
@@ -563,6 +605,8 @@ func scanPython(root, dir string) ([]*Part, bool) {
 	case django:
 		p.Run, p.Port, p.role = "python manage.py runserver", 8000, "backend"
 		p.guess("run", "manage.py: a Django project")
+		p.Setup = []string{"python manage.py migrate"}
+		p.guess("setup", "Django's migrations")
 		p.guess("port", "Django's default")
 		if !strings.Contains(deps, "pytest-django") {
 			p.Test = "python manage.py test"
@@ -798,6 +842,12 @@ func rootStartsAll(root string, pl *Plan) {
 			continue
 		}
 		folded = append(folded, p.Folder)
+		for _, n := range append([]int{p.Port}, p.MorePorts...) { // the root script starts it, so its ports are the root's too
+			if n > 0 && n != top.Port && !containsInt(top.MorePorts, n) {
+				top.MorePorts = append(top.MorePorts, n)
+				top.guess("port", top.Why["port"]+fmt.Sprintf("; %d from %s (%s)", n, p.Folder, p.Why["port"]))
+			}
+		}
 		if len(pkg.Workspaces) == 0 && p.Install != "" { // without workspaces, each folder installs on its own
 			top.Install += " && " + strings.Replace(p.Install, " install", " install "+installIn(p.Install, p.Folder), 1)
 			top.guess("install", top.Why["install"]+", and "+p.Folder+" has its own package.json")
