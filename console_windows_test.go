@@ -80,6 +80,9 @@ func main() {
 	return exe
 }
 
+// A user's console: none of what turns colour off is set, whatever this test runs under.
+var userConsole = []string{"CI", "NO_COLOR", "UNBOTCH_THEME", "TERM"}
+
 // Colours in a real console: the codes must be understood, not shown as "←[31;1m". In a pseudo
 // console escape codes work from the start; in a classic console window they don't, until a
 // program switches them on.
@@ -88,9 +91,9 @@ func TestConsoleColours(t *testing.T) {
 		name  string
 		start func(dir string, args ...string) *console
 	}{
-		{"pseudo console", func(dir string, args ...string) *console { return startConsole(t, dir, nil, args...) }},
+		{"pseudo console", func(dir string, args ...string) *console { return startConsole(t, dir, userConsole, args...) }},
 		{"escape codes off, as in a classic window", func(dir string, args ...string) *console {
-			return startConsoleExe(t, vtOff(t), dir, nil, append([]string{bin}, args...)...)
+			return startConsoleExe(t, vtOff(t), dir, userConsole, append([]string{bin}, args...)...)
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -107,6 +110,23 @@ func TestConsoleColours(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The same console with CI set: no colour codes at all, and none shown as text.
+func TestConsoleNoColoursInCI(t *testing.T) {
+	p := busy(t)
+	con := startConsole(t, t.TempDir(), []string{"CI=true", "NO_COLOR", "UNBOTCH_THEME", "TERM"}, "-n", "port", strconv.Itoa(p))
+	con.wait()
+	s := con.waitFor("Why it failed")
+	if con.colours() {
+		b, _ := con.out.snapshot()
+		t.Errorf("colour codes with CI set:\n%q", b)
+	}
+	for _, junk := range []string{"[31", "[33", "[0m", "[1m", "\u2190", "\x1b"} {
+		if strings.Contains(s, junk) {
+			t.Errorf("the console shows %q:\n%s", junk, s)
+		}
 	}
 }
 

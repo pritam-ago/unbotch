@@ -29,10 +29,12 @@ func TestMain(m *testing.M) {
 	if out, err := exec.Command("go", append(args, ".")...).CombinedOutput(); err != nil {
 		panic(string(out))
 	}
-	// Off CI, no test may reach this machine's real Docker, whatever path it takes: a stand-in
-	// docker that always fails comes first on PATH. Tests that need docker put the fake one
-	// in front of it; real containers run only in CI.
-	if os.Getenv("CI") == "" {
+	// No test may reach a real Docker unless it was asked for in CI: a stand-in docker that always
+	// fails comes first on PATH. Tests that need docker put the fake one in front of it. Real
+	// containers run only in CI, and only in the jobs that ask: UNBOTCH_TEST_DOCKER (the real
+	// services) or UNBOTCH_BREAK. CI alone isn't enough, so CI=true on a developer's machine
+	// still never reaches its Docker.
+	if !realDockerAsked() {
 		stub := filepath.Join(dir, "nodocker")
 		exe := filepath.Join(stub, "docker")
 		if runtime.GOOS == "windows" {
@@ -49,6 +51,12 @@ func TestMain(m *testing.M) {
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
+}
+
+// realDockerAsked says whether this run may use the machine's real Docker: only in CI, and only
+// in a job that asks for real containers.
+func realDockerAsked() bool {
+	return os.Getenv("CI") != "" && (os.Getenv("UNBOTCH_TEST_DOCKER") == "1" || os.Getenv("UNBOTCH_BREAK") != "")
 }
 
 type tcase struct {
