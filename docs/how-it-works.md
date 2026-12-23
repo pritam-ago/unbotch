@@ -235,7 +235,44 @@ In reading order:
   stop if unbotch up is killed. Go idea: `syscall.NewLazyDLL` calls a Windows
   function Go has no wrapper for, here `CreateJobObjectW`.
 
-## 13. Tests
+## 13. Services: what a part needs, and starting them
+
+- **needs.go**: `findNeeds` gives a part's needs, each with its port and where it
+  was found:
+  - addresses in its .env (`addressesIn` skips any `user:pass@`; `X_HOST` and
+    `X_PORT` pairs count);
+  - default addresses in its source (`sourceAddresses`);
+  - its packages, at the usual port, unless an address already places them.
+
+  Remote hosts are kept apart. `composeFiles` finds compose files from a part's
+  folder up to the root; `readCompose` reads their services, ports and
+  depends_on, working out `${VAR:-default}` as Compose does (`expandVar`).
+  `portMismatches` names both files and lines when the app and compose disagree,
+  and the .env line that fixes it.
+- **dualbind.go**: on Windows, `doubleHeld` reads `netstat -ano` for a port held by
+  two programs on different addresses.
+- **remote.go**: `remoteState` tries a remote host once, within 3 seconds, and
+  `dialState` words what went wrong.
+- **services.go**: `planStarts` picks how to start each missing service: compose,
+  a Windows service, or a new container (`containerLogin` reads login details from
+  the .env line, to pass by name).
+- **servicesrun.go**: `startServices` asks, waits for Docker, starts, waits until
+  each accepts commands (`waitReady`), tries the app's login on its own
+  containers, and returns what it started; `stopServices` stops only that.
+
+## 14. When it runs, and when no rule knows
+
+- **watch.go**: `triggerWindows` explains each new error line on its own, so a
+  second error isn't hidden behind the first.
+- **advice.go**: `programSuggests` finds commands the program itself tells you to
+  run, from tools a project uses only.
+- **patterns.go**: `patternRules` explains families of problems worded many ways
+  (can't reach the database, SRV lookups, ES modules, Windows npm scripts, ...).
+- **lastgood.go**: after a run that works, `recordGood` keeps a snapshot in the
+  config folder; `diagnoseWithChanges` adds, when no rule knows an error, the
+  first error line and `changesSince` that run.
+
+## 15. Tests
 
 Go idea: **tests**. Files ending in `_test.go` are only built by `go test`. Each
 `func TestXxx(t *testing.T)` is a test; `t.Errorf` marks it failed and carries on,
@@ -256,5 +293,10 @@ and `t.Fatalf` stops it.
   conpty_windows_test.go), answered by typing, Ctrl+C included. They check every
   question with yes and no, colours (also with escape codes off, as in a classic
   window), and Ctrl+C with npm and pnpm.
+- needs_test.go and services*_test.go use made-up projects and a fake docker
+  (testdata/fakedocker) that logs every call. realservices_linux_test.go runs real
+  databases, and a made-up project with a compose file, only in CI on Linux.
+- break_test.go breaks one thing per case and scores unbotch: FIXED, EXPLAINED,
+  DOESN'T KNOW or WRONG. It runs only in CI, since it answers questions itself.
 - Tests never depend on this machine. They use ports they just found free, and
   stop only processes they started themselves.

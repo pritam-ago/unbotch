@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-const version = "0.4.0"
+const version = "0.6.0"
 
 const usage = `unbotch - run it, find out why it failed, fix the setup, run it again
 

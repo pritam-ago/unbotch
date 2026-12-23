@@ -73,7 +73,7 @@ Or with Go 1.22+:
 
     go install github.com/pritam-ago/unbotch@latest
 
-Status: early (0.4.0).
+Status: early (0.6.0).
 
 ## Main commands
 
@@ -94,11 +94,19 @@ JavaScript, TypeScript, Go, Java, C, C++ and basic Rust.
 ## What it explains
 
 Crashes in your code, with the exact line, and setup problems it can't safely
-fix, like a wrong database password or Docker not running.
+fix, like a wrong database password or Docker not running. When no rule knows
+an error, it shows the first error line, and what changed since the program last
+worked (packages, tool versions, .env names, commits), as facts, not a guess.
+
+How often is it right? On [100 common setup problems](docs/problems.md), broken
+on purpose: of 62 it worked on, it fixed or explained 51, and was wrong once. Of
+28 it never saw, it fixed or explained only 10, and was wrong 3 times.
 
 ## What it can't do
 
-- Start databases. It checks whether they answer and says how to start one.
+- Start a service without asking. `unbotch up` offers to start what a project
+  needs: with the project's compose file, or a new container for MongoDB,
+  PostgreSQL, MySQL or Redis. It never removes one.
 - Run parts that aren't Node or Go with `unbotch up`.
 - Always read a project right: on 30 public projects it had never seen, its plan
   was fully right for 13.
@@ -118,5 +126,6 @@ with Claude Code.
 - [Reference](docs/reference.md): everything in detail
 - [How it works](docs/how-it-works.md): a tour of the code
 - [Scores](docs/scan-scores.md): the 30 plans, judged
+- [Problems](docs/problems.md): 100 common setup problems, and what unbotch does
 - [Contributing](CONTRIBUTING.md): adding a rule
 - License: MIT

@@ -49,6 +49,25 @@ off), Docker not running, Windows line endings in shell scripts, Go versions,
 cgo, private Go modules, pip needing a compiler, JAVA_HOME and Java versions.
 When it can only explain, it says so.
 
+More, explained by pattern: a refused connection names the service the app
+expects on that port (from .env or the source, whatever the port); "can't reach
+the database" in its many forms (Prisma P1001, Mongoose buffering timeouts);
+logins refused (Prisma P1000 too); MongoDB addresses in the wrong form; failed
+mongodb+srv:// lookups; MySQL 8's login method; a DNS server that didn't answer
+(EAI_AGAIN); require() of an ES-module-only package; NAME=value in a Windows npm
+script; PowerShell's script policy; a missing @types package; container scripts
+with Windows line endings. A command the program itself suggests (like
+`docker compose up -d`) is shown as its own advice.
+
+When no rule knows an error, it shows the first line that reads as an error, your
+own file and line, and what changed since the program last worked: packages,
+tool versions, .env names (never values), git commits, a port it no longer
+listens on. These are facts, not necessarily the cause. The record of the last
+run that worked is kept in unbotch's config folder, not in your project.
+
+[problems.md](problems.md) lists 100 common setup problems, and how it scored on
+them.
+
 ## While a program keeps running
 - Started with plain `unbotch` in a terminal, it says `running: http://localhost:N`
   once the program listens, or that it's still starting if it's quiet for 15s.
@@ -82,13 +101,36 @@ build, test, run, ready.
   project. -y doesn't skip this.
 - **Checks.** Tools on PATH, ports free (and who holds them), two parts on one
   port, a missing .env when there's a .env.example (offered, never overwritten),
-  databases answering (it says how to start one; it doesn't start it). A busy
+  and what each part needs (below). A busy
   port gets the same fixes as plain unbotch: another port if the code reads
   PORT, or stopping its owner. When another part points at the busy port,
   stopping the owner is offered first, and the move second, with a warning.
   These are always asked, even with -y. Values that both .env and
   .env.example leave empty are listed by name, and it waits for you to fill
   them in. A part whose check warned says `check  1 warning`, not `check ok`.
+- **Needs.** Each part's needs, with their real ports: addresses in its .env
+  (X_HOST and X_PORT pairs too), default addresses in its source, then its
+  packages at the usual port. Remote hosts are listed apart. Compose files are
+  read from the part's folder up to the project's, with ports worked out as
+  Compose does (`${MONGO_PORT:-27017}`: your shell, then the .env beside the
+  compose file, then the default). Where the app and compose disagree on a port,
+  it says so before starting, naming both files and lines, and the .env line
+  that fixes it. Remote hosts are tried once each (3 seconds): the name doesn't
+  exist, no answer, or refused; a warning, never a stop. On Windows it warns
+  when two programs hold a service's port (a local one on 127.0.0.1 and Docker on
+  0.0.0.0), naming both.
+- **Services.** For a local service that isn't answering, it offers, always
+  asking, even with -y: the project's compose file (one question naming every
+  service it starts, only those, with a port variable for this run when the app
+  expects another port); an installed Windows service (it shows the admin
+  command, and waits); or a new container for MongoDB, PostgreSQL, MySQL or
+  Redis, named unbotch-<project>-<service>, on 127.0.0.1 only, its data in a
+  named volume, login details from .env passed by name (never in a command
+  line), and reused next time. Ready means it accepts commands (a health check,
+  mongosh ping, pg_isready, ...), or for others that its port answers; a
+  one-time job must finish with 0. If Docker isn't running it says so and waits
+  for Enter. At the end, or on Ctrl+C, it stops only what it started, and never
+  removes a container or volume.
 - **Steps.** Install only when the lock file changed since the last install.
   Setup steps are asked about once each. A build error stops that part; a test
   failure only warns.
@@ -96,6 +138,8 @@ build, test, run, ready.
   usual; output is labelled `server | `, and questions name their part. A part
   with `after` waits until the other part's port answers (up to 60 seconds). If
   one part fails, the others keep running (and it says so only when one is).
+  When a part's port hasn't opened after 20 seconds of its program running, it
+  says so once, with the part's last error line.
 - **Parts without a port** count as ready once their own program has kept
   running for 3 seconds. For Go, time spent compiling (`go run`) doesn't count.
   For Node it can't tell a build from the program, because npm runs as node: a
@@ -147,6 +191,12 @@ The Express + Vite test project installs packages from npm, so it runs only when
 asked, and so does starting and stopping each test project 20 times:
 
     UNBOTCH_TEST_NODE=1 UNBOTCH_SOAK=20 go test -run TestProve ./...
+
+Some tests run only in CI: real databases in real containers (the `services`
+job, on Linux), and the break harness that scores unbotch on broken projects
+(the `break` job, on Windows), since it answers unbotch's questions by itself.
+The `real-projects` workflow tries `unbotch up` on public projects, run by hand
+from GitHub's Actions tab.
 
 New to the code? [how-it-works.md](how-it-works.md) walks through it.
 
