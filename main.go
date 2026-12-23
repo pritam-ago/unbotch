@@ -62,6 +62,14 @@ func main() {
 		if d.ok {
 			return
 		}
+		if len(d.Fixes) > 0 && !o.dry && ask(d.Fixes[0]) {
+			if err := d.Fixes[0].Apply(); err != nil {
+				say(red("That fix failed: ") + err.Error())
+				os.Exit(1)
+			}
+			say(green("\nOK: ") + fmt.Sprintf("port %d is free now", p))
+			return
+		}
 		os.Exit(1)
 	}
 	t, err := resolve(args)
@@ -130,7 +138,11 @@ func loop(t *Target, o options) int {
 
 func ask(f Fix) bool {
 	if !isTTY(os.Stdin) {
-		say(dim("\nNot applied. Run it in a terminal, or use -y for safe fixes."))
+		how := ", or use -y for safe fixes"
+		if !f.Safe {
+			how = ": this one always asks first"
+		}
+		say(dim("\nFix: " + f.Desc + "\nNot applied. Run it in a terminal" + how + "."))
 		return false
 	}
 	note := ""

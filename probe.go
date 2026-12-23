@@ -16,24 +16,33 @@ import (
 
 // ---- ports ----
 
-func bindErr(port int) error {
-	for _, h := range []string{"127.0.0.1", ""} {
-		l, err := net.Listen("tcp", net.JoinHostPort(h, strconv.Itoa(port)))
-		if err != nil {
-			return err
-		}
-		l.Close()
-	}
-	return nil
-}
+// bindErr says why port can't be opened, or nil if it can.
+func bindErr(port int) error { return systemListeners().bindErr(port) }
 
 func freePort(from int) int {
+	l := systemListeners() // one look at the system's list for every port tried
 	for p := from + 1; p < from+200 && p < 65536; p++ {
-		if bindErr(p) == nil {
+		if l.bindErr(p) == nil {
 			return p
 		}
 	}
 	return 0
+}
+
+// netstatListening reads `netstat -ano`: listening TCP port -> PID, on any address.
+// A listening socket has a foreign port of 0, whatever the language of the state column.
+func netstatListening(out string) map[int]int {
+	m := map[int]int{}
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 5 || f[0] != "TCP" || !strings.HasSuffix(f[2], ":0") {
+			continue
+		}
+		if p, err := strconv.Atoi(f[1][strings.LastIndexByte(f[1], ':')+1:]); err == nil {
+			m[p], _ = strconv.Atoi(f[len(f)-1])
+		}
+	}
+	return m
 }
 
 type owner struct {
@@ -148,30 +157,7 @@ func explainPort(port int, names []string) *Diagnosis {
 	}
 	if o := portOwner(port); o != nil {
 		d.Cause = fmt.Sprintf("port %d is already in use", port)
-		if o.pid == 0 {
-			d.check("something is listening on it, but it belongs to another user")
-			return d
-		}
-		name := o.name
-		if name == "" {
-			name = "a process"
-		}
-		who := fmt.Sprintf("%s (PID %d) is listening on it", name, o.pid)
-		if sameProg(o.name, names) {
-			who = fmt.Sprintf("another copy of this app is already running (PID %d)", o.pid)
-		}
-		if o.service != "" {
-			who += fmt.Sprintf(", as the Windows service %q", o.service)
-			d.check("%s", who)
-			d.advise("stop it from an admin PowerShell: Stop-Service '%s'", o.service)
-		} else {
-			d.check("%s", who)
-			if runtime.GOOS == "windows" {
-				d.advise("if you don't need it: taskkill /PID %d /F", o.pid)
-			} else {
-				d.advise("if you don't need it: kill %d", o.pid)
-			}
-		}
+		describeOwner(d, port, o, names)
 		return d
 	}
 	if runtime.GOOS == "windows" {
@@ -193,6 +179,48 @@ func explainPort(port int, names []string) *Diagnosis {
 	d.check("no process is listening on it and it isn't in a reserved range")
 	d.advise("security software can block ports like this. The quick way out is another port")
 	return d
+}
+
+// describeOwner says who holds port, and how to free it.
+func describeOwner(d *Diagnosis, port int, o *owner, names []string) {
+	if o.pid == 0 {
+		d.check("something is listening on it, but it belongs to another user")
+		return
+	}
+	name := o.name
+	if name == "" {
+		name = "a process"
+	}
+	who := fmt.Sprintf("%s (PID %d) is listening on it", name, o.pid)
+	if sameProg(o.name, names) {
+		who = fmt.Sprintf("another copy of this app is already running (PID %d)", o.pid)
+	}
+	switch {
+	case o.service != "":
+		who += fmt.Sprintf(", as the Windows service %q", o.service)
+		d.check("%s", who)
+		d.advise("stop it from an admin PowerShell: Stop-Service '%s'", o.service)
+	case dockerProcs[toolName(o.name)]:
+		d.check("%s: that's Docker, holding the port for a container", who)
+		if c := containerNames(dockerPS(port)); c != "" {
+			d.check("the container publishing it: %s", c)
+			d.advise("if you don't need it: docker stop %s", strings.ReplaceAll(c, ",", ""))
+		} else {
+			d.advise("find the container with: docker ps --filter publish=%d", port)
+		}
+	default:
+		d.check("%s", who)
+		if why := cantStop(o); why != "" {
+			d.check("%s", why)
+		} else {
+			d.Fixes = append(d.Fixes, stopFix(port, o))
+		}
+		if runtime.GOOS == "windows" {
+			d.advise("if you don't need it: taskkill /PID %d /F", o.pid)
+		} else {
+			d.advise("if you don't need it: kill %d", o.pid)
+		}
+	}
 }
 
 // Runners like these run any program, so their name proves nothing.
