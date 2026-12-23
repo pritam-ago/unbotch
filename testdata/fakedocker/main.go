@@ -80,8 +80,44 @@ func main() {
 		}
 	case "run":
 		envNames(args)
-		write("containers/"+flag(args, "--name"), "running 0")
+		n := flag(args, "--name")
+		if exists("containers/" + n) {
+			fmt.Fprintf(os.Stderr, "docker: Error response from daemon: Conflict. The container name \"/%s\" is already in use.\n", n)
+			os.Exit(125)
+		}
+		write("containers/"+n, "running 0")
+		if p := strings.Split(flag(args, "-p"), ":"); len(p) == 3 {
+			write("containers/"+n+".port", p[1])
+			write("containers/"+n+".target", p[2])
+		}
+		if flag(args, "--label") == "made-by=unbotch" {
+			write("containers/"+n+".label", "unbotch")
+		}
+		if v := strings.Split(flag(args, "-v"), ":")[0]; v != "" && !exists("volumes/"+v) {
+			write("volumes/"+v, "") // docker run makes a missing volume, without labels
+		}
 		fmt.Println("0123456789ab")
+	case "volume":
+		v := args[len(args)-1]
+		switch args[1] {
+		case "inspect":
+			if !exists("volumes/" + v) {
+				fmt.Fprintf(os.Stderr, "Error response from daemon: get %s: no such volume\n", v)
+				os.Exit(1)
+			}
+			if l := read("volumes/" + v); l != "" {
+				fmt.Println(l)
+			} else {
+				fmt.Println("<no value>")
+			}
+		case "create":
+			label := ""
+			if flag(args, "--label") == "made-by=unbotch" {
+				label = "unbotch"
+			}
+			write("volumes/"+v, label)
+			fmt.Println(v)
+		}
 	case "start":
 		write("containers/"+args[1], "running 0")
 	case "stop":

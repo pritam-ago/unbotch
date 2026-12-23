@@ -289,10 +289,27 @@ func (s svcStart) composeID(name string) string {
 }
 
 // startContainer starts unbotch's own container for the service: again if it exists, else new.
+// A container or volume by that name that unbotch didn't make is left alone, and so is its own
+// container when it publishes another port than the app now expects.
 func (s svcStart) startContainer(root string) *startedSvc {
 	out, _ := docker(nil, "ps", "-a", "--filter", "name=^/"+s.container+"$", "--format", "{{.Names}}")
 	switch {
 	case strings.TrimSpace(out) == s.container:
+		if l, _ := docker(nil, "inspect", "-f", `{{index .Config.Labels "made-by"}}`, s.container); strings.TrimSpace(l) != "unbotch" {
+			say(yellow("services: ") + fmt.Sprintf("a container named %s already exists, and unbotch didn't make it: it's left alone. Start %s yourself, on port %d.", s.container, s.labels(), s.port))
+			return nil
+		}
+		if ports := hostPorts(s.container, s.target); !containsInt(ports, s.port) {
+			back := "make it publish a port again: docker rm " + s.container + ", then unbotch up"
+			has := "publishes no port"
+			if len(ports) > 0 {
+				has = "is on port " + strconv.Itoa(ports[0])
+				back = fmt.Sprintf("use port %d in the app again, or recreate it on %d: docker rm %s, then unbotch up", ports[0], s.port, s.container)
+			}
+			say(yellow("services: ") + fmt.Sprintf("%s (made by unbotch before) %s, but the app now expects %d. It's left as it is. Either %s. "+
+				"Its data is in the volume %s, which docker rm doesn't touch.", s.container, has, s.port, back, s.volume))
+			return nil
+		}
 		if strings.HasPrefix(inspectState(s.container), "running") {
 			say(dim("services: " + s.container + " is already running"))
 			s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.secretEnv)
@@ -304,6 +321,15 @@ func (s svcStart) startContainer(root string) *startedSvc {
 			return nil
 		}
 	default:
+		if l, err := docker(nil, "volume", "inspect", "-f", `{{index .Labels "made-by"}}`, s.volume); err == nil && strings.TrimSpace(l) != "unbotch" {
+			say(yellow("services: ") + fmt.Sprintf("a volume named %s already exists, and unbotch didn't make it: unbotch won't put a database in it. Start %s yourself, on port %d.", s.volume, s.labels(), s.port))
+			return nil
+		} else if err != nil {
+			if out, err := docker(nil, "volume", "create", "--label", "made-by=unbotch", s.volume); err != nil {
+				say(red("services: docker volume create failed: ") + lastLines(out, 15))
+				return nil
+			}
+		}
 		say(dim("services: docker " + strings.Join(s.runArgs(), " ")))
 		if out, err := docker(s.secretEnv, s.runArgs()...); err != nil {
 			say(red("services: docker run failed: ") + lastLines(scrub(out, s.secretEnv), 15))
