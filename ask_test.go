@@ -24,13 +24,19 @@ func TestTerminalAnswers(t *testing.T) {
 
 // counting answers through a real terminal reading input, and counts the questions.
 type counting struct {
-	term  *terminal
-	asked []string
+	term   *terminal
+	asked  []string
+	waited []string
 }
 
 func (c *counting) confirm(q string) answer {
 	c.asked = append(c.asked, q)
 	return c.term.confirm(q)
+}
+
+func (c *counting) wait(msg string) bool {
+	c.waited = append(c.waited, msg)
+	return c.term.wait(msg)
 }
 
 // withInput answers this test's questions from input, as typed at a terminal.

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -68,6 +69,16 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 			upSay(p, "check", yellow("no .env: ")+"the app may miss its settings")
 		}
 	}
+	if names := emptyInBoth(env, example); len(names) > 0 {
+		list := strings.Join(names, ", ")
+		if questions.wait(p.Name + ": fill in " + list + " in .env, then press Enter") {
+			if names = emptyInBoth(env, example); len(names) > 0 {
+				upSay(p, "check", yellow("still empty in .env: "+strings.Join(names, ", ")))
+			}
+		} else {
+			upSay(p, "check", yellow("empty in .env: "+list)+". Fill them in if the app needs them")
+		}
+	}
 
 	// Databases: say how to start one that isn't answering. Never start it.
 	for _, n := range p.Needs {
@@ -78,6 +89,23 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		upSay(p, "check", yellow(n+" isn't answering on port "+port+". ")+howToStart(p.dir, n))
 	}
 	return ""
+}
+
+// emptyInBoth lists the names .env leaves empty that .env.example leaves empty too: values
+// the user is meant to fill in. Only names: values are never shown.
+func emptyInBoth(env, example string) []string {
+	if !exists(env) || !exists(example) {
+		return nil
+	}
+	have, want := parseEnvFile(env), parseEnvFile(example)
+	var names []string
+	for k, v := range have {
+		if w, ok := want[k]; ok && v == "" && w == "" {
+			names = append(names, k)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // copyNew copies a file to a path that must not exist yet.

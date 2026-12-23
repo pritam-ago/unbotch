@@ -211,3 +211,63 @@ func TestUpBusyPortFixes(t *testing.T) {
 		})
 	}
 }
+
+// typing is someone at a terminal: each Read is the next thing they do.
+type typing []func() string
+
+func (t *typing) Read(b []byte) (int, error) {
+	if len(*t) == 0 {
+		return 0, io.EOF
+	}
+	s := (*t)[0]()
+	*t = (*t)[1:]
+	return copy(b, s), nil
+}
+
+// Empty values in .env that .env.example leaves empty too: list the names, never the values,
+// wait for Enter, and read .env again. Without a terminal, list them and carry on.
+func TestUpEmptyEnvValues(t *testing.T) {
+	dir := setup(t, map[string]string{
+		"api/.env.example": "API_KEY=\nDEBUG=1\nSECRET=\n",
+		"web/.env.example": "TOKEN=\n", "web/.env": "TOKEN=\nLOCAL_ONLY=\n",
+		"ok/.env.example": "A=\n", "ok/.env": "A=set-already\n",
+	})
+	part := func(name string) *upPart {
+		return &upPart{Part: &Part{Name: name, Folder: name, Run: "go run ."}, kind: "go", dir: filepath.Join(dir, name)}
+	}
+
+	// A new .env from .env.example: the user fills in API_KEY, then presses Enter.
+	in := typing{func() string { return "y\n" }, func() string {
+		os.WriteFile(filepath.Join(dir, "api", ".env"), []byte("API_KEY=sk-typed-in\nDEBUG=1\nSECRET=\n"), 0o600)
+		return "\n"
+	}}
+	q := &counting{term: &terminal{in: &in, tty: true}}
+	old := questions
+	questions = q
+	defer func() { questions = old }()
+	out := captureStderr(t, func() { checkPart(part("api"), nil, map[int]string{}) })
+	if len(q.waited) != 1 || !strings.Contains(q.waited[0], "API_KEY, SECRET") || !strings.Contains(q.waited[0], "Enter") {
+		t.Errorf("wait for the user to fill in API_KEY and SECRET: %q\n%s", q.waited, out)
+	}
+	if strings.Contains(out, "sk-typed-in") || strings.Contains(out, "DEBUG") {
+		t.Errorf("names of empty values only, never values:\n%s", out)
+	}
+	if i := strings.LastIndex(out, "Enter"); i < 0 || !strings.Contains(out[i:], "SECRET") || strings.Contains(out[i:], "API_KEY") {
+		t.Errorf("after Enter, .env is read again: only SECRET is still empty:\n%s", out)
+	}
+
+	// .env exists: only names empty in both files. Without a terminal: list them, carry on.
+	questions = &counting{term: &terminal{in: strings.NewReader(""), tty: false}}
+	var why string
+	out = captureStderr(t, func() { why = checkPart(part("web"), nil, map[int]string{}) })
+	if why != "" || !strings.Contains(out, "TOKEN") || strings.Contains(out, "LOCAL_ONLY") {
+		t.Errorf("list TOKEN and carry on (%q):\n%s", why, out)
+	}
+
+	q = &counting{term: &terminal{in: strings.NewReader(""), tty: true}}
+	questions = q
+	captureStderr(t, func() { checkPart(part("ok"), nil, map[int]string{}) })
+	if len(q.waited) != 0 {
+		t.Errorf("nothing empty, nothing to wait for: %q", q.waited)
+	}
+}
