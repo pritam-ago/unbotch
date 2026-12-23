@@ -184,11 +184,23 @@ func dockerDown() string {
 	if err == nil {
 		return ""
 	}
-	if out = failText(out, err); strings.Contains(out, "dockerDesktopLinuxEngine") || strings.Contains(out, "docker_engine") {
+	out = failText(out, err)
+	switch {
+	case strings.Contains(out, "dockerDesktopLinuxEngine") || strings.Contains(out, "docker_engine"):
 		return "Docker Desktop isn't running (Windows can't find its engine: open //./pipe/dockerDesktopLinuxEngine)"
+	case strings.Contains(strings.ToLower(out), "permission denied"):
+		return dockerNotAllowed
+	case regexp.MustCompile(`(?i)cannot connect to the docker daemon|is the docker daemon running|error during connect|connection refused|no such file or directory`).MatchString(out):
+		return dockerNotRunning
 	}
-	return "Docker isn't running"
+	// Docker answered, with something else: say what, rather than guess it isn't running.
+	return "I couldn't ask Docker: " + lastLines(strings.TrimSpace(out), 1)
 }
+
+const (
+	dockerNotRunning = "Docker isn't running"
+	dockerNotAllowed = "Docker is there, but this user isn't allowed to use Docker (permission denied on its socket): add yourself to the docker group, then log in again"
+)
 
 // waitForDocker waits, with the user, until Docker answers. Without anyone to press Enter it
 // gives up at once.
@@ -199,9 +211,16 @@ func waitForDocker() bool {
 			return true
 		}
 		say(yellow("services: ") + why + ".")
-		if why == "Docker isn't installed, or isn't on your PATH" ||
-			!questions.wait("services: start Docker Desktop (on Linux: sudo systemctl start docker), wait until it says it's running, then press Enter") {
-			say(dim("services: not started, since Docker isn't running"))
+		wait := "services: start Docker Desktop (on Linux: sudo systemctl start docker), wait until it says it's running, then press Enter"
+		if strings.HasPrefix(why, "I couldn't ask Docker") {
+			wait = "services: once Docker answers, press Enter"
+		}
+		if why == "Docker isn't installed, or isn't on your PATH" || why == dockerNotAllowed || !questions.wait(wait) {
+			if strings.HasPrefix(why, "Docker") && strings.Contains(why, "isn't running") {
+				say(dim("services: not started, since Docker isn't running"))
+			} else {
+				say(dim("services: not started, since I can't use Docker"))
+			}
 			return false
 		}
 	}
@@ -288,15 +307,25 @@ func (s *svcStart) keepExisting(root string) bool {
 			continue
 		}
 		p, ok := c.portFor(n.Service)
-		id := s.composeID(c.Name)
-		if !ok || id == "" {
+		if !ok {
 			continue
 		}
-		ports := hostPorts(id, p.Target)
-		if containsInt(ports, n.Port) {
+		id, known := composeIDKnown(s.file, c.Name)
+		if !known {
+			say(dim("services: I couldn't check whether " + c.Name + " already has a container; compose won't replace one that does"))
+		}
+		if id == "" {
 			continue
 		}
-		say(yellow("services: ") + s.cantUse(root, c, p, n, id, ports))
+		ports, known := hostPortsKnown(id, p.Target)
+		if known && containsInt(ports, n.Port) {
+			continue
+		}
+		if known {
+			say(yellow("services: ") + s.cantUse(root, c, p, n, id, ports))
+		} else {
+			say(yellow("services: ") + fmt.Sprintf("%s already has a container, and I couldn't check which port it publishes (docker inspect failed), so it's left as it is. The app expects it on port %d.", c.Name, n.Port))
+		}
 		delete(s.wanted, c.Name)
 		var left []need
 		for _, m := range s.needs {
@@ -367,8 +396,17 @@ func keptOnRecreate(name, id string) string {
 // hostPorts are the host ports a container publishes for target, as it was made: known even
 // while it's stopped.
 func hostPorts(id string, target int) []int {
-	out, _ := docker(nil, "inspect", "-f", "{{range $p, $b := .HostConfig.PortBindings}}{{$p}}={{range $b}}{{.HostIp}}:{{.HostPort}} {{end}};{{end}}", id)
-	var ports []int
+	p, _ := hostPortsKnown(id, target)
+	return p
+}
+
+// hostPortsKnown is hostPorts, and whether Docker could be asked: with known false, no ports
+// says nothing about what the container publishes.
+func hostPortsKnown(id string, target int) (ports []int, known bool) {
+	out, err := docker(nil, "inspect", "-f", "{{range $p, $b := .HostConfig.PortBindings}}{{$p}}={{range $b}}{{.HostIp}}:{{.HostPort}} {{end}};{{end}}", id)
+	if err != nil {
+		return nil, false
+	}
 	for _, e := range strings.Split(out, ";") {
 		k, v, ok := strings.Cut(strings.TrimSpace(e), "=")
 		if !ok || !strings.HasPrefix(k, strconv.Itoa(target)+"/") {
@@ -380,16 +418,27 @@ func hostPorts(id string, target int) []int {
 			}
 		}
 	}
-	return ports
+	return ports, true
 }
 
 // startCompose starts the compose services and waits for each. What wasn't running before is
 // recorded first: that, and only that, is stopped at the end or on Ctrl+C.
 func (s svcStart) startCompose(root string) {
-	running := map[string]bool{}
+	running := map[string]bool{} // what ran before: never stopped by unbotch
 	for _, n := range s.names {
-		if id := s.composeID(n); id != "" && strings.HasPrefix(inspectState(id), "running") {
+		id, known := composeIDKnown(s.file, n)
+		switch {
+		case !known:
 			running[n] = true
+			say(dim("services: I couldn't check whether " + n + " was already running, so unbotch won't stop it at the end"))
+		case id == "":
+		default:
+			if st := inspectState(id); st == "" {
+				running[n] = true
+				say(dim("services: I couldn't check whether " + n + " was already running, so unbotch won't stop it at the end"))
+			} else if strings.HasPrefix(st, "running") {
+				running[n] = true
+			}
 		}
 	}
 	if !s.run.begin(startedSvc{file: s.file, names: s.names, before: running}) {
@@ -437,11 +486,18 @@ func (s svcStart) startCompose(root string) {
 func (s svcStart) composeID(name string) string { return composeIDOf(s.file, name) }
 
 func composeIDOf(file, name string) string {
+	id, _ := composeIDKnown(file, name)
+	return id
+}
+
+// composeIDKnown is composeIDOf, and whether Docker could be asked: "" with known false means
+// it may or may not have a container.
+func composeIDKnown(file, name string) (string, bool) {
 	out, err := docker(nil, "compose", "-f", file, "ps", "-a", "-q", name)
 	if err != nil {
-		return ""
+		return "", false
 	}
-	return strings.TrimSpace(out)
+	return strings.TrimSpace(out), true
 }
 
 // startContainer starts unbotch's own container for the service: again if it exists, else new.
@@ -451,11 +507,21 @@ func (s svcStart) startContainer(root string) {
 	out, _ := docker(nil, "ps", "-a", "--filter", "name=^/"+s.container+"$", "--format", "{{.Names}}")
 	switch {
 	case strings.TrimSpace(out) == s.container:
-		if l, _ := docker(nil, "inspect", "-f", `{{index .Config.Labels "made-by"}}`, s.container); strings.TrimSpace(l) != "unbotch" {
+		l, err := docker(nil, "inspect", "-f", `{{index .Config.Labels "made-by"}}`, s.container)
+		if err != nil {
+			say(yellow("services: ") + fmt.Sprintf("a container named %s already exists, and I couldn't check who made it (docker inspect failed): it's left alone. Start %s yourself, on port %d.", s.container, s.labels(), s.port))
+			return
+		}
+		if strings.TrimSpace(l) != "unbotch" {
 			say(yellow("services: ") + fmt.Sprintf("a container named %s already exists, and unbotch didn't make it: it's left alone. Start %s yourself, on port %d.", s.container, s.labels(), s.port))
 			return
 		}
-		if ports := hostPorts(s.container, s.target); !containsInt(ports, s.port) {
+		ports, known := hostPortsKnown(s.container, s.target)
+		if !known {
+			say(yellow("services: ") + fmt.Sprintf("I couldn't check which port %s publishes (docker inspect failed): it's left as it is. The app expects port %d.", s.container, s.port))
+			return
+		}
+		if !containsInt(ports, s.port) {
 			back := "make it publish a port again: docker rm " + s.container + ", then unbotch up"
 			has := "publishes no port"
 			if len(ports) > 0 {
@@ -520,29 +586,9 @@ func inspectState(id string) string {
 	return strings.TrimSpace(out)
 }
 
-// readyCommand is a command inside the container that works once the service accepts commands,
-// not just connections. port is where it listens inside the container; 0 means its usual one.
-func readyCommand(kind string, port int) []string {
-	p := strconv.Itoa(port)
-	if port == 0 {
-		p = servicePort[kind]
-	}
-	switch kind {
-	case "mongodb":
-		return []string{"mongosh", "--quiet", "--port", p, "--eval", "db.runCommand({ping:1}).ok"}
-	case "postgres":
-		return []string{"pg_isready", "-h", "127.0.0.1", "-p", p, "-q"}
-	case "mysql":
-		return []string{"mysqladmin", "ping", "-h", "127.0.0.1", "-P", p, "--silent"}
-	case "redis":
-		return []string{"redis-cli", "-p", p, "ping"}
-	}
-	return nil
-}
-
-// loginCommand tries the app's own login details inside the container. They go in by name
-// (UNBOTCH_LOGIN_*), never in a command line.
-func loginCommand(kind string, login []string) (env []string, cmd []string) {
+// loginCommands try the app's own login details inside the container, newest tool first. They
+// go in by name (UNBOTCH_LOGIN_*), never in a command line.
+func loginCommands(kind string, login []string) (env []string, cmds [][]string) {
 	val := func(k string) string {
 		for _, e := range login {
 			if n, v, _ := strings.Cut(e, "="); n == k {
@@ -558,7 +604,9 @@ func loginCommand(kind string, login []string) (env []string, cmd []string) {
 		if pass == "" {
 			return nil, nil
 		}
-		cmd = []string{"sh", "-c", `mongosh --quiet -u "$UNBOTCH_LOGIN_USER" -p "$UNBOTCH_LOGIN_PASS" --authenticationDatabase admin --eval "db.runCommand({ping:1}).ok"`}
+		for _, sh := range []string{"mongosh", "mongo"} {
+			cmds = append(cmds, []string{"sh", "-c", sh + ` --quiet -u "$UNBOTCH_LOGIN_USER" -p "$UNBOTCH_LOGIN_PASS" --authenticationDatabase admin --eval "db.runCommand({ping:1}).ok"`})
+		}
 	case "postgres":
 		user, pass = val("POSTGRES_USER"), val("POSTGRES_PASSWORD")
 		if pass == "" {
@@ -568,7 +616,7 @@ func loginCommand(kind string, login []string) (env []string, cmd []string) {
 			user = "postgres"
 		}
 		// Not 127.0.0.1: the image trusts every login from there. Its own address checks passwords.
-		cmd = []string{"sh", "-c", `PGPASSWORD="$UNBOTCH_LOGIN_PASS" psql -h "$(hostname -i | cut -d' ' -f1)" -U "$UNBOTCH_LOGIN_USER" -d postgres -tAc "select 1"`}
+		cmds = [][]string{{"sh", "-c", `PGPASSWORD="$UNBOTCH_LOGIN_PASS" psql -h "$(hostname -i | cut -d' ' -f1)" -U "$UNBOTCH_LOGIN_USER" -d postgres -tAc "select 1"`}}
 	case "mysql":
 		user, pass = val("MYSQL_USER"), val("MYSQL_PASSWORD")
 		if pass == "" {
@@ -577,17 +625,19 @@ func loginCommand(kind string, login []string) (env []string, cmd []string) {
 		if pass == "" {
 			return nil, nil
 		}
-		cmd = []string{"sh", "-c", `MYSQL_PWD="$UNBOTCH_LOGIN_PASS" mysql -h 127.0.0.1 -u "$UNBOTCH_LOGIN_USER" -e "select 1"`}
+		for _, c := range []string{"mysql", "mariadb"} {
+			cmds = append(cmds, []string{"sh", "-c", `MYSQL_PWD="$UNBOTCH_LOGIN_PASS" ` + c + ` -h 127.0.0.1 -u "$UNBOTCH_LOGIN_USER" -e "select 1"`})
+		}
 	case "redis":
 		pass = val("REDIS_PASSWORD")
 		if pass == "" {
 			return nil, nil
 		}
-		cmd = []string{"sh", "-c", `REDISCLI_AUTH="$UNBOTCH_LOGIN_PASS" redis-cli ping | grep -q PONG`}
+		cmds = [][]string{{"sh", "-c", `REDISCLI_AUTH="$UNBOTCH_LOGIN_PASS" redis-cli ping | grep -q PONG`}}
 	default:
 		return nil, nil
 	}
-	return []string{"UNBOTCH_LOGIN_USER=" + user, "UNBOTCH_LOGIN_PASS=" + pass}, cmd
+	return []string{"UNBOTCH_LOGIN_USER=" + user, "UNBOTCH_LOGIN_PASS=" + pass}, cmds
 }
 
 // waitReady waits until a started service accepts commands: its health check when it has one,
@@ -597,6 +647,7 @@ func loginCommand(kind string, login []string) (env []string, cmd []string) {
 func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []string) {
 	deadline := time.Now().Add(serviceWait)
 	said := false
+	noTool := "" // the tools to ask it with that its image doesn't have
 	for {
 		st := strings.Fields(inspectState(id) + " - - -")
 		state, code, health := st[0], st[1], st[2]
@@ -612,9 +663,15 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 		case health == "healthy":
 			ok = true
 		case health == "starting" || health == "unhealthy":
-		case state == "running" && readyCommand(kind, inPort) != nil:
-			_, err := docker(nil, append([]string{"exec", id}, readyCommand(kind, inPort)...)...)
-			ok = err == nil
+		case state == "running" && readyCommands(kind, inPort) != nil && noTool == "":
+			var known bool
+			if ok, known, _ = askInside(nil, id, readyCommands(kind, inPort)); !known {
+				noTool = toolNames(readyCommands(kind, inPort))
+				continue // the port, then, at once
+			}
+		case state == "running" && noTool != "" && port == 0:
+			say(yellow("services: ") + fmt.Sprintf("%s is running, but I couldn't check that it's ready: its image has no %s, and I don't know its port", label, noTool))
+			return
 		case state == "running" && port < 0:
 		case state == "running":
 			ok = port == 0 || listening("127.0.0.1:"+strconv.Itoa(port))
@@ -625,6 +682,10 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 		if time.Now().After(deadline) {
 			if port < 0 {
 				say(yellow("services: ") + fmt.Sprintf("%s is still running after %s; if it's a one-time job, it hasn't finished", label, serviceWait))
+				return
+			}
+			if noTool != "" {
+				say(yellow("services: ") + fmt.Sprintf("%s doesn't answer on port %d after %s, and its image has no %s to ask it more; the app may fail to connect", label, port, serviceWait, noTool))
 				return
 			}
 			say(yellow("services: ") + fmt.Sprintf("%s still isn't ready after %s; the app may fail to connect", label, serviceWait))
@@ -640,12 +701,16 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 		case <-time.After(time.Second):
 		}
 	}
-	if env, cmd := loginCommand(kind, login); cmd != nil {
-		args := []string{"exec", "-e", "UNBOTCH_LOGIN_USER", "-e", "UNBOTCH_LOGIN_PASS", id}
-		var err error
+	ready := label + " is ready"
+	if noTool != "" {
+		ready = fmt.Sprintf("%s answers on port %d (its image has no %s, so that's all I could check)", label, port, noTool)
+	}
+	if env, cmds := loginCommands(kind, login); cmds != nil {
+		var ok, known bool
+		var said string
 		// A few tries: some images restart once after setting up their first user.
 		for try := 0; try < loginTries; try++ {
-			if _, err = docker(env, append(args, cmd...)...); err == nil {
+			if ok, known, said = askInside(env, id, cmds, "-e", "UNBOTCH_LOGIN_USER", "-e", "UNBOTCH_LOGIN_PASS"); ok || !known {
 				break
 			}
 			select {
@@ -654,7 +719,11 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 			case <-time.After(2 * time.Second):
 			}
 		}
-		if err != nil {
+		switch {
+		case !known:
+			say(yellow("services: ") + ready + fmt.Sprintf("; I couldn't check the login details: its image has no %s", toolNames(cmds)))
+			return
+		case !ok && loginRefused.MatchString(said):
 			msg := fmt.Sprintf("%s is up, but refuses the login details the app uses (from its .env).", label)
 			if s.kind == "container" {
 				msg += fmt.Sprintf(" The container was first set up with other details, and its volume %s keeps them."+
@@ -662,9 +731,12 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 			}
 			say(yellow("services: ") + msg)
 			return
+		case !ok:
+			say(yellow("services: ") + ready + "; I couldn't check the login details: " + lastLines(scrub(said, login), 1))
+			return
 		}
 	}
-	say(green("services: ") + label + " is ready")
+	say(green("services: ") + ready)
 }
 
 // stopServices stops what this run started, by container id, and nothing else: not what was
@@ -706,5 +778,6 @@ func existingContainer(file, name string, target int) (id string, ports []int, k
 	if id = strings.TrimSpace(out); id == "" {
 		return "", nil, true
 	}
-	return id, hostPorts(id, target), true
+	ports, known = hostPortsKnown(id, target)
+	return id, ports, known
 }

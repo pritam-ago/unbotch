@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/csv"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -52,25 +53,39 @@ type owner struct {
 }
 
 func portOwner(port int) *owner {
+	o, _ := portOwnerKnown(port)
+	return o
+}
+
+// portOwnerKnown is portOwner, and whether the lookup could run at all: false when netstat or
+// lsof couldn't, so "no owner found" means nothing.
+func portOwnerKnown(port int) (*owner, bool) {
 	switch runtime.GOOS {
 	case "windows":
-		out, _ := quiet(5*time.Second, nil, "netstat", "-ano", "-p", "tcp")
+		out, err := quiet(5*time.Second, nil, "netstat", "-ano", "-p", "tcp")
+		if err != nil && out == "" {
+			return nil, false
+		}
 		pid := netstatPID(out, port)
 		if pid == 0 {
 			out, _ = quiet(5*time.Second, nil, "netstat", "-ano", "-p", "tcpv6")
 			pid = netstatPID(out, port)
 		}
 		if pid == 0 {
-			return nil
+			return nil, true
 		}
 		o := &owner{pid: pid}
 		out, _ = quiet(5*time.Second, nil, "tasklist", "/svc", "/fo", "csv", "/nh", "/fi", fmt.Sprintf("PID eq %d", pid))
 		o.name, o.service = parseTasklist(out)
-		return o
+		return o, true
 	case "linux":
-		return linuxOwner(port)
+		return linuxOwner(port), true
 	default:
-		out, _ := quiet(5*time.Second, nil, "lsof", "-nP", fmt.Sprintf("-iTCP:%d", port), "-sTCP:LISTEN", "-Fpc")
+		out, err := quiet(5*time.Second, nil, "lsof", "-nP", fmt.Sprintf("-iTCP:%d", port), "-sTCP:LISTEN", "-Fpc")
+		var ee *exec.ExitError
+		if err != nil && !errors.As(err, &ee) { // lsof exits 1 when nothing matches: that's an answer
+			return nil, false
+		}
 		o := &owner{}
 		for _, l := range strings.Split(out, "\n") {
 			if strings.HasPrefix(l, "p") && o.pid == 0 {
@@ -80,9 +95,9 @@ func portOwner(port int) *owner {
 			}
 		}
 		if o.pid == 0 {
-			return nil
+			return nil, true
 		}
-		return o
+		return o, true
 	}
 }
 
@@ -155,9 +170,16 @@ func explainPort(port int, names []string) *Diagnosis {
 		d.ok, d.Cause = true, fmt.Sprintf("port %d is free, I just opened and closed it", port)
 		return d
 	}
-	if o := portOwner(port); o != nil {
+	o, known := portOwnerKnown(port)
+	if o != nil {
 		d.Cause = fmt.Sprintf("port %d is already in use", port)
 		describeOwner(d, port, o, names)
+		return d
+	}
+	if !known && listening(fmt.Sprintf("127.0.0.1:%d", port)) {
+		d.Cause = fmt.Sprintf("port %d is already in use", port)
+		d.check("I couldn't find out which program has it: %s didn't run", map[bool]string{true: "netstat", false: "lsof"}[runtime.GOOS == "windows"])
+		d.advise("use another port, or find and stop what listens on %d", port)
 		return d
 	}
 	if runtime.GOOS == "windows" {
@@ -176,7 +198,11 @@ func explainPort(port int, names []string) *Diagnosis {
 		return d
 	}
 	d.Cause = fmt.Sprintf("port %d can't be opened: %v", port, err)
-	d.check("no process is listening on it and it isn't in a reserved range")
+	if !known {
+		d.check("I couldn't find out whether a program has it, and it isn't in a reserved range")
+	} else {
+		d.check("no process is listening on it and it isn't in a reserved range")
+	}
 	d.advise("security software can block ports like this. The quick way out is another port")
 	return d
 }
