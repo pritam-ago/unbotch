@@ -99,7 +99,7 @@ func breakCases(t *testing.T) []breakCase {
 		{n: 47, real: true, args: []string{"app.js"}, want: []string{"api_key"},
 			files: map[string]string{".env.example": "API_KEY=\n", "app.js": "if (!process.env.API_KEY) { console.error('Invalid environment variables: { API_KEY: [ \"Required\" ] }'); process.exit(1) }\n"}},
 		// ---- databases ----
-		{n: 49, real: true, args: []string{"app.js"}, want: []string{"mongodb", "not running", "refused", "couldn't connect"},
+		{n: 49, real: true, args: []string{"app.js"}, want: []string{"mongodb"},
 			files: map[string]string{".env": "MONGODB_URI=mongodb://127.0.0.1:" + p3 + "/shop\n", "app.js": refusedApp("MongooseServerSelectionError", p3)}},
 		{n: 50, args: []string{"app.js"}, want: []string{"password", "user", "login", "authentication", "credentials"}, files: replay("MongoServerError: bad auth : authentication failed")},
 		{n: 51, args: []string{"app.js"}, want: []string{"mongodb://", "scheme", "connection string"}, files: replay("MongoParseError: Invalid scheme, expected connection string to start with \"mongodb://\" or \"mongodb+srv://\"")},
@@ -130,7 +130,7 @@ func breakCases(t *testing.T) []breakCase {
 		{n: 78, real: true, args: []string{"app.js"}, want: []string{"ipv6", "::1", "127.0.0.1"},
 			files: map[string]string{"app.js": "const net = require('net')\nconst s = net.createServer().listen(0, '127.0.0.1', () => {\n  const p = s.address().port\n  net.connect(p, '::1').on('error', e => { console.error(e); process.exit(1) }).on('connect', () => { console.log('OK'); process.exit(0) })\n})\n"}},
 		// ---- permissions ----
-		{n: 80, args: []string{"app.js"}, want: []string{"permission", "owner", "sudo", "npm prefix", "folder"}, files: replay("npm ERR! Error: EACCES: permission denied, mkdir '/usr/local/lib/node_modules/typescript'")},
+		{n: 80, args: []string{"app.js"}, want: []string{"permission", "owner", "sudo", "npm prefix", "refused access"}, files: replay("npm ERR! Error: EACCES: permission denied, mkdir '/usr/local/lib/node_modules/typescript'")},
 		{n: 82, args: []string{"app.js"}, want: []string{"execution policy", "executionpolicy", "powershell"}, files: replay("npm : File C:\\Program Files\\nodejs\\npm.ps1 cannot be loaded because running scripts is disabled on this system. For more information, see about_Execution_Policies.")},
 		// ---- TypeScript and monorepos ----
 		{n: 85, args: []string{"app.js"}, want: []string{"install", "module", "types", "path"}, files: replay("src/index.ts(1,21): error TS2307: Cannot find module 'express' or its corresponding type declarations.")},
@@ -235,12 +235,22 @@ func runBreak(t *testing.T, c breakCase) breakResult {
 		r.score, r.detail = "FIXED", firstLine(text[strings.Index(text, "Fixing: ")+8:])
 	case why == "" || strings.Contains(why, "I don't recognise"):
 		r.score, r.detail = "DOESN'T KNOW", cause
+	case echoed(text, cause):
+		r.score, r.detail = "DOESN'T KNOW", "(repeats the error) "+cause
 	case containsAny(low, c.want):
 		r.score, r.detail = "EXPLAINED", cause
 	default:
 		r.score, r.detail = "WRONG", cause
 	}
 	return r
+}
+
+// echoed says whether an explanation only repeats the program's own error: its words are
+// already in the output before unbotch's "Why it failed".
+func echoed(text, cause string) bool {
+	before, _, _ := strings.Cut(text, "Why it failed: ")
+	c := strings.TrimSuffix(cause, "...")
+	return len(c) > 20 && strings.Contains(before, c)
 }
 
 func containsAny(s string, words []string) bool {
