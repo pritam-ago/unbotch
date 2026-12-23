@@ -255,10 +255,18 @@ In reading order:
   `dialState` words what went wrong.
 - **services.go**: `planStarts` picks how to start each missing service: compose,
   a Windows service, or a new container (`containerLogin` reads login details from
-  the .env line, to pass by name).
-- **servicesrun.go**: `startServices` asks, waits for Docker, starts, waits until
-  each accepts commands (`waitReady`), tries the app's login on its own
-  containers, and returns what it started; `stopServices` stops only that.
+  the .env line, to pass by name). `composeFor` picks the compose service that
+  publishes the app's port; `fill` works out everything Compose will start with
+  it (depends_on all the way down, and one-time helpers), all named in the
+  question. Compose runs with `--no-recreate`.
+- **servicesrun.go**: `startServices` looks at what exists (`keepExisting`), asks,
+  waits for Docker, starts, waits until each accepts commands (`waitReady`), tries
+  the app's login on its own containers, and returns the container ids it
+  started. An existing container on another port is left alone, and `cantUse`
+  says what to do, with `keptOnRecreate` naming what a recreate would delete.
+  `startContainer` won't touch a container or volume with its name that it
+  didn't make (the made-by=unbotch label). `stopServices` stops those ids, and
+  nothing else: `docker compose stop` would also stop what depends on them.
 
 ## 14. When it runs, and when no rule knows
 

@@ -121,16 +121,26 @@ build, test, run, ready.
   0.0.0.0), naming both.
 - **Services.** For a local service that isn't answering, it offers, always
   asking, even with -y: the project's compose file (one question naming every
-  service it starts, only those, with a port variable for this run when the app
-  expects another port); an installed Windows service (it shows the admin
-  command, and waits); or a new container for MongoDB, PostgreSQL, MySQL or
+  service that will start: what the app needs, what those depend on, all the way
+  down, and their one-time helpers; with a port variable for this run when a new
+  container must be on another port); an installed Windows service (it shows the
+  admin command, and waits); or a new container for MongoDB, PostgreSQL, MySQL or
   Redis, named unbotch-<project>-<service>, on 127.0.0.1 only, its data in a
-  named volume, login details from .env passed by name (never in a command
-  line), and reused next time. Ready means it accepts commands (a health check,
+  named volume labelled made-by=unbotch, login details from .env passed by name
+  (never in a command line), and reused next time.
+- **Existing containers.** Compose runs with `--no-recreate`: a container that
+  exists is started as it is, never replaced. Before asking, unbotch looks at
+  them. One that publishes another port than the app expects isn't started or
+  replaced; unbotch says so and gives two ways on: use the container's port in
+  the app (the .env line), or recreate it yourself (the line to add and the
+  command), with a warning saying what isn't in a volume and would be lost. A
+  container or volume with unbotch's name that unbotch didn't make is left
+  alone, and so is its own container when the app now expects another port. Ready means it accepts commands (a health check,
   mongosh ping, pg_isready, ...), or for others that its port answers; a
   one-time job must finish with 0. If Docker isn't running it says so and waits
-  for Enter. At the end, or on Ctrl+C, it stops only what it started, and never
-  removes a container or volume.
+  for Enter. At the end, or on Ctrl+C, it stops, by container id, exactly what this
+  run started: not what was running before, and not what depends on it. It never
+  runs a command that removes a container, volume, network or image.
 - **Steps.** Install only when the lock file changed since the last install.
   Setup steps are asked about once each. A build error stops that part; a test
   failure only warns.

@@ -91,7 +91,11 @@ on purpose: of 62 it worked on, it fixed or explained 51, and was wrong once. Of
 
 - Start a service without asking. `unbotch up` offers to start what a project
   needs: with the project's compose file, or a new container for MongoDB,
-  PostgreSQL, MySQL or Redis. It never removes one.
+  PostgreSQL, MySQL or Redis. The question names everything that will start,
+  including what those depend on.
+- Replace or remove a container or volume. A container that exists but can't
+  work as it is, like one on another port, is left alone, and unbotch says what
+  you can do. When it ends, it stops what it started and nothing else.
 - Run parts that aren't Node or Go with `unbotch up`.
 - Always read a project right: on 30 public projects it had never seen, its plan
   was fully right for 13.
