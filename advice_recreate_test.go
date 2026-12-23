@@ -51,8 +51,10 @@ func TestCheckAdviceKeepsExistingContainer(t *testing.T) {
 	}
 }
 
-// Docker can't be asked (the stand-in fails): the advice can't know, so it warns anyway.
+// Docker can't be asked: the advice can't know, so it warns anyway.
 func TestCheckAdviceWhenDockerCantBeAsked(t *testing.T) {
+	fakeDocker(t)
+	t.Setenv("FAKE_DOCKER", "") // the fake docker then fails every call, here and in CI
 	have, want := freeTestPort(t), freeTestPort(t)
 	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": keepCompose(have)})
 	withInput(t, "")
