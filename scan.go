@@ -173,7 +173,8 @@ func uniqueNames(parts []*Part) {
 
 // Services by the name plans use, with their usual port.
 var servicePort = map[string]string{"postgres": "5432", "mysql": "3306", "redis": "6379", "mongodb": "27017",
-	"rabbitmq": "5672", "kafka": "9092", "elasticsearch": "9200", "nats": "4222"}
+	"rabbitmq": "5672", "kafka": "9092", "elasticsearch": "9200", "nats": "4222",
+	"s3": "9000", "mail": "1025", "memcached": "11211", "meilisearch": "7700"}
 
 // needFrom adds a service the part needs, with why.
 func (p *Part) needFrom(service, why string) {
