@@ -267,6 +267,11 @@ In reading order:
   `startContainer` won't touch a container or volume with its name that it
   didn't make (the made-by=unbotch label). `stopServices` stops those ids, and
   nothing else: `docker compose stop` would also stop what depends on them.
+  `svcRun` records each start before Docker is asked; `startParts` catches Ctrl+C
+  from the start, and during setup `interrupt` waits for a start under way, ends
+  the waits, and stops what was recorded. `existingContainer` lets the advice
+  (`howToStart`, `replacedByPortChange`, `dockerCost`) say when a command would
+  replace a container that exists.
 
 ## 14. When it runs, and when no rule knows
 

@@ -58,7 +58,9 @@ Or with Go 1.22+:
 
     go install github.com/pritam-ago/unbotch@latest
 
-Status: early (0.6.0).
+Status: early. The latest release is 0.4.0. Starting services with `unbotch up`
+is on main but not released yet; to try it, build from main:
+`go install github.com/pritam-ago/unbotch@main`.
 
 ## Main commands
 
@@ -89,13 +91,16 @@ on purpose: of 62 it worked on, it fixed or explained 51, and was wrong once. Of
 
 ## What it can't do
 
-- Start a service without asking. `unbotch up` offers to start what a project
-  needs: with the project's compose file, or a new container for MongoDB,
-  PostgreSQL, MySQL or Redis. The question names everything that will start,
-  including what those depend on.
+- Start a service without asking. `unbotch up` (on main, not released yet)
+  offers to start what a project needs: with the project's compose file, or a
+  new container for MongoDB, PostgreSQL, MySQL or Redis. The question names
+  everything that will start, including what those depend on. Ctrl+C at any
+  moment, even while they start, stops what it started.
 - Replace or remove a container or volume. A container that exists but can't
   work as it is, like one on another port, is left alone, and unbotch says what
-  you can do. When it ends, it stops what it started and nothing else.
+  you can do. A command it suggests that could replace one carries a warning
+  saying what would be lost. When it ends, it stops what it started and nothing
+  else.
 - Run parts that aren't Node or Go with `unbotch up`.
 - Always read a project right: on 30 public projects it had never seen, its plan
   was fully right for 13.
