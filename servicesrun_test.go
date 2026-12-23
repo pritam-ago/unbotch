@@ -2,6 +2,7 @@ package main
 
 import (
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -94,6 +95,18 @@ func TestStartComposeServices(t *testing.T) {
 			"  createbucket:\n    image: minio/mc\n    depends_on:\n      minio:\n        condition: service_started\n" +
 			"  mongo:\n    image: mongo:7\n    ports:\n      - \"${MONGO_PORT:-27017}:27017\"\n"})
 	os.WriteFile(filepath.Join(state, "oneshot"), []byte("createbucket"), 0o644)
+	go func() { // MinIO answers on the app's port once compose has started it
+		for i := 0; i < 200; i++ {
+			if b, _ := os.ReadFile(filepath.Join(state, "calls.log")); strings.Contains(string(b), "up -d") {
+				l, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(s3))
+				if err == nil {
+					t.Cleanup(func() { l.Close() })
+				}
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}()
 	q := typed(t, key("y\n"))
 	var started []startedSvc
 	out := captureStderr(t, func() { started = startServices(parts[0].root, "shop", parts) })
@@ -204,3 +217,20 @@ func TestStartContainerWrongLoginAndSlowStart(t *testing.T) {
 }
 
 var _ = io.EOF
+
+// A compose service unbotch can't ping counts as ready only once the app's port answers.
+func TestComposeServiceReadyMeansPortAnswers(t *testing.T) {
+	state := fakeDocker(t)
+	old := serviceWait
+	serviceWait = 3 * time.Second
+	defer func() { serviceWait = old }()
+	s3 := freeTestPort(t)
+	parts := shopParts(t, "S3_ENDPOINT=http://127.0.0.1:"+strconv.Itoa(s3)+"\n",
+		map[string]string{"docker-compose.yml": "services:\n  minio:\n    image: minio/minio\n    ports:\n      - \"${MINIO_PORT:-9000}:9000\"\n"})
+	typed(t, key("y\n"))
+	out := captureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	if strings.Contains(out, "minio is ready") || !strings.Contains(out, "minio still isn't ready") {
+		t.Errorf("running, but nothing answers on its port:\n%s", out)
+	}
+	dockerCalls(t, state)
+}

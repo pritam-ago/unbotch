@@ -198,29 +198,25 @@ func TestRealGumbo(t *testing.T) {
 	ms, mn, sv, cl := strconv.Itoa(mongo), strconv.Itoa(minio), strconv.Itoa(server), strconv.Itoa(client)
 	root := filepath.Join(t.TempDir(), "gumbo")
 	files := map[string]string{
+		// minio/minio and minio/mc are gone from Docker Hub: Bitnami's legacy images still pull.
 		"docker-compose.yml": `services:
   minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
     ports:
       - "${MINIO_PORT:-9000}:9000"
     volumes:
-      - minio-data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 2s
-      timeout: 5s
-      retries: 30
+      - minio-data:/bitnami/minio/data
   createbucket:
-    image: minio/mc:latest
+    image: bitnamilegacy/minio-client:2025.7.21-debian-12-r3
     depends_on:
-      minio:
-        condition: service_healthy
+      - minio
+    environment:
+      MC_CONFIG_DIR: /tmp/.mc
     entrypoint: >
-      /bin/sh -c "mc alias set local http://minio:9000 minioadmin minioadmin && mc mb --ignore-existing local/gumbo"
+      /bin/sh -c "until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 1; done && mc mb --ignore-existing local/gumbo"
   mongo:
     image: mongo:7
     ports:
