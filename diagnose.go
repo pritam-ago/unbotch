@@ -13,28 +13,31 @@ import (
 type rule func(t *Target, r *Result) *Diagnosis
 
 func diagnose(t *Target, r *Result) *Diagnosis {
-	rules := []rule{notFound, portRule, envRule, refused}
+	rules := []rule{notFound, portRule, envRule, ipv6Local, refused, dbRules, netRules, dockerRules}
 	switch t.Lang {
 	case "python":
-		rules = append(rules, pythonRules)
+		rules = append(rules, pythonMore, pythonRules)
 	case "node":
-		rules = append(rules, nodeRules)
+		rules = append(rules, nodeMore, nodeRules)
 	case "go":
-		rules = append(rules, goRules)
+		rules = append(rules, goMore, goRules)
 	case "java":
-		rules = append(rules, javaRules)
+		rules = append(rules, javaMore, javaRules)
 	case "c":
 		rules = append(rules, cRules)
 	case "rust":
 		rules = append(rules, rustRules)
 	default: // unknown command: let each language have a look
-		rules = append(rules, pythonRules, nodeRules, goRules, javaRules, rustRules, cRules)
+		rules = append(rules, pythonMore, pythonRules, nodeMore, nodeRules, goMore, goRules, javaMore, javaRules, rustRules, cRules)
 	}
 	rules = append(rules, missingFile, system)
 	for _, f := range rules {
 		if d := f(t, r); d != nil {
 			if d.File == "" {
 				d.File, d.Line = where(t, r)
+			}
+			if pkg, dir := outsideModule(r.out); pkg != "" && (t.Lang == "node" || t.Lang == "") {
+				d.check("Node loaded %s from %s, outside this project. A stray node_modules there can hide a missing install", pkg, dir)
 			}
 			return d
 		}
@@ -163,11 +166,11 @@ func notFound(t *Target, r *Result) *Diagnosis {
 }
 
 func portRule(t *Target, r *Result) *Diagnosis {
-	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|port \d+ (is|was) (already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|EACCES.*:\d+|listen tcp.*(bind|permission)|BindException`).MatchString(r.out) {
+	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|port \d+ (is|was) (already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|EACCES.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated`).MatchString(r.out) {
 		return nil
 	}
 	port := 0
-	for _, re := range []string{`(?i)EADDRINUSE[^\n]*?:(\d{2,5})\b`, `EACCES[^\n]*?:(\d{2,5})\b`, `listen tcp[^\n]*?:(\d{2,5}): bind`,
+	for _, re := range []string{`(?i)EADDRINUSE[^\n]*?:(\d{2,5})\b`, `EACCES[^\n]*?:(\d{2,5})\b`, `listen tcp[^\n]*?:(\d{2,5}): bind`, `Bind for [^\s]*?:(\d{2,5}) failed`,
 		`(?i)port (\d{2,5}) (?:is|was)`, `(?i)in use[^\n]*?:(\d{2,5})\b`, `(?i):(\d{2,5})[^\n]*in use`, `\('[^']*', (\d{2,5})\)`} {
 		if m := find(re, r.out); m != nil {
 			port, _ = strconv.Atoi(m[1])
