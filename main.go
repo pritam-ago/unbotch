@@ -21,6 +21,8 @@ const usage = `unbotch - run it, find out why it failed, fix the setup, run it a
   unbotch npm run dev         run any command
   unbotch PORT=3000 go run .  bash-style variables work on Windows too
   unbotch port 8080           explain what is blocking a port
+  unbotch report app.py       run it once, fix nothing, and write unbotch-report.md
+                              to share (secrets removed, never sent anywhere)
 
 Options (put them first):
   -y    apply safe fixes without asking (riskier ones still ask)
@@ -71,6 +73,16 @@ func main() {
 			return
 		}
 		os.Exit(1)
+	}
+	if len(args) > 0 && args[0] == "report" {
+		t, err := resolve(args[1:])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, red("unbotch: ")+err.Error())
+			os.Exit(2)
+		}
+		code := t.report()
+		t.cleanup()
+		os.Exit(code)
 	}
 	t, err := resolve(args)
 	if err != nil {
