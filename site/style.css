@@ -284,3 +284,6 @@ a { color: inherit; }
   .panels { grid-template-columns: repeat(3, 1fr); }
   .lede { max-width: 26em; }
 }
+
+/* Without JS: the scenes show their real output; there's nothing to press. */
+.no-js .acts, .no-js .hint, .no-js .chip, .no-js .tray-info { display: none; }

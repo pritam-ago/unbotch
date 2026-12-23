@@ -195,55 +195,34 @@
 
   // ---------- the score: 30 parts in a tray, 13 stamped ----------
   (function () {
-    // From docs/scan-scores.md: set A (20) and set B (10), never seen before the scan.
-    var R = 'fully right', P = 'partly right', W = 'wrong';
-    var data = [
-      ['proshop-v2', P, 'says pnpm, but package-lock.json is there too and the README uses npm'],
-      ['mern-tutorial', R, ''], ['mern-ecommerce', R, ''],
-      ['mern-chat-app', P, 'backend port missed; yarn, where the README says npm'],
-      ['next-template', R, ''], ['nextjs-postgres-auth-starter', R, ''],
-      ['whoami', P, 'port 80 missed: a flag default'],
-      ['go-gin-example', P, 'MySQL missed; port 8000 in conf/app.ini missed'],
-      ['go-rest-api', P, 'port in config/local.yml missed; README setup missing'],
-      ['wild-workouts', P, 'tools/c4 listed as a part; Firestore unknown; ports from env missing'],
-      ['glow', R, ''],
-      ['go-coffeeshop', P, 'ports missing; two parts wrongly need PostgreSQL and RabbitMQ'],
-      ['fastapi-realworld', W, '"only libraries": the app is made by get_application()'],
-      ['django-on-docker', P, '"needs" PostgreSQL though its settings fall back to sqlite3'],
-      ['bluelog', W, '"only libraries": Flask(\'bluelog\'), so .flaskenv was never read'],
-      ['taiga-back', P, 'RabbitMQ missed; Redis doubtful; tests use pytest'],
-      ['gs-rest-service', P, 'four alternative copies, all listed to start together on 8080'],
-      ['jhipster-sample-app', R, ''],
-      ['spring-boot-mysql tutorial', P, 'the README\'s "create the database" step missing'],
-      ['commons-lang', R, ''],
-      ['vercel/chatbot', R, ''], ['3D developer portfolio', R, ''],
-      ['Next-js-Boilerplate', P, 'port 3008 from playwright.config.ts (README: 3000)'],
-      ['go-chi/chi', R, ''],
-      ['benbjohnson/wtf', P, 'the server has no port; a client and a dev tool listed as parts'],
-      ['gofiber/boilerplate', R, ''],
-      ['flask-celery-example', P, 'the Celery worker, a second process, is missing'],
-      ['cookiecutter', P, 'used as cookiecutter <template>, not python __main__.py'],
-      ['spring-boot-rest-example', R, ''], ['spring-petclinic-rest', R, ''],
-    ];
-    var tray = $('#tray'), info = $('#tray-info'), parts = [];
-    data.forEach(function (p, i) {
-      var b = d.createElement('button');
-      b.type = 'button';
-      b.className = 'part ' + (p[1] === R ? 'ok' : p[1] === W ? 'bad' : 'mid');
-      b.setAttribute('aria-pressed', 'false');
-      b.setAttribute('aria-label', p[0] + ': ' + p[1]);
-      if (p[1] === R) { var s = d.createElement('span'); s.className = 'stamp'; s.textContent = '✓'; s.setAttribute('aria-hidden', 'true'); b.appendChild(s); }
+    // The parts are in the page (from docs/scan-scores.md); this only shows what each one is.
+    var tray = $('#tray'), info = $('#tray-info'), parts = $$('.part', tray);
+    parts.forEach(function (b) {
+      var lab = b.getAttribute('aria-label'), k = lab.lastIndexOf(': ');
+      var name = lab.slice(0, k), verdict = lab.slice(k + 2), why = b.dataset.why;
       function show() {
         parts.forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
-        info.innerHTML = '';
-        var n = d.createElement('b'); n.textContent = p[0];
+        info.textContent = '';
+        var n = d.createElement('b'); n.textContent = name;
         info.appendChild(n);
-        info.appendChild(d.createTextNode(' (set ' + (i < 20 ? 'A' : 'B') + '): ' + p[1] + (p[2] ? '. ' + p[2] + '.' : '.')));
+        info.appendChild(d.createTextNode(' (set ' + b.dataset.set + '): ' + verdict + (why ? '. ' + why + '.' : '.')));
       }
       b.addEventListener('click', show);
       b.addEventListener('mouseenter', show);
       b.addEventListener('focus', show);
-      tray.appendChild(b); parts.push(b);
+    });
+    // One Tab stop for the whole tray; arrow keys move between parts.
+    function cols() { return getComputedStyle(tray).gridTemplateColumns.split(' ').length; }
+    parts.forEach(function (b, i) {
+      b.tabIndex = i ? -1 : 0;
+      b.addEventListener('focus', function () { parts.forEach(function (x) { x.tabIndex = x === b ? 0 : -1; }); });
+      b.addEventListener('keydown', function (e) {
+        var n = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols(), ArrowUp: -cols(), Home: -i, End: parts.length - 1 - i }[e.key];
+        if (n === undefined) return;
+        e.preventDefault();
+        var j = i + n;
+        if (j >= 0 && j < parts.length) parts[j].focus();
+      });
     });
     // The parts drop into the tray the first time it's seen, then the 13 get their stamp.
     if (calm.matches || !('IntersectionObserver' in window)) return;

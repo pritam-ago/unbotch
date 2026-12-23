@@ -321,7 +321,38 @@ worker  up
     <h2 id="score-h">How often it reads a project right</h2>
     <p class="sub">unbotch plan was tried on 30 public projects it had never seen, picked before any scan. A plan counts only when every part, command, port, service and setup step is right. 13 of 30 were.</p>
     <div class="tray-wrap">
-      <div class="tray" id="tray" role="group" aria-label="30 projects; pick one to see its result"></div>
+      <div class="tray" id="tray" role="group" aria-label="30 projects; pick one to see its result. Arrow keys move between them.">
+        <button type="button" class="part mid" aria-pressed="false" aria-label="proshop-v2: partly right" data-set="A" data-why="says pnpm, but package-lock.json is there too and the README uses npm"></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="mern-tutorial: fully right" data-set="A" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="mern-ecommerce: fully right" data-set="A" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="mern-chat-app: partly right" data-set="A" data-why="backend port missed; yarn, where the README says npm"></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="next-template: fully right" data-set="A" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="nextjs-postgres-auth-starter: fully right" data-set="A" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="whoami: partly right" data-set="A" data-why="port 80 missed: a flag default"></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="go-gin-example: partly right" data-set="A" data-why="MySQL missed; port 8000 in conf/app.ini missed"></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="go-rest-api: partly right" data-set="A" data-why="port in config/local.yml missed; README setup missing"></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="wild-workouts: partly right" data-set="A" data-why="tools/c4 listed as a part; Firestore unknown; ports from env missing"></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="glow: fully right" data-set="A" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="go-coffeeshop: partly right" data-set="A" data-why="ports missing; two parts wrongly need PostgreSQL and RabbitMQ"></button>
+        <button type="button" class="part bad" aria-pressed="false" aria-label="fastapi-realworld: wrong" data-set="A" data-why="&quot;only libraries&quot;: the app is made by get_application()"></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="django-on-docker: partly right" data-set="A" data-why="&quot;needs&quot; PostgreSQL though its settings fall back to sqlite3"></button>
+        <button type="button" class="part bad" aria-pressed="false" aria-label="bluelog: wrong" data-set="A" data-why="&quot;only libraries&quot;: Flask('bluelog'), so .flaskenv was never read"></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="taiga-back: partly right" data-set="A" data-why="RabbitMQ missed; Redis doubtful; tests use pytest"></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="gs-rest-service: partly right" data-set="A" data-why="four alternative copies, all listed to start together on 8080"></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="jhipster-sample-app: fully right" data-set="A" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="spring-boot-mysql tutorial: partly right" data-set="A" data-why="the README's &quot;create the database&quot; step missing"></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="commons-lang: fully right" data-set="A" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="vercel/chatbot: fully right" data-set="B" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="3D developer portfolio: fully right" data-set="B" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="Next-js-Boilerplate: partly right" data-set="B" data-why="port 3008 from playwright.config.ts (README: 3000)"></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="go-chi/chi: fully right" data-set="B" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="benbjohnson/wtf: partly right" data-set="B" data-why="the server has no port; a client and a dev tool listed as parts"></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="gofiber/boilerplate: fully right" data-set="B" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="flask-celery-example: partly right" data-set="B" data-why="the Celery worker, a second process, is missing"></button>
+        <button type="button" class="part mid" aria-pressed="false" aria-label="cookiecutter: partly right" data-set="B" data-why="used as cookiecutter &lt;template>, not python __main__.py"></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="spring-boot-rest-example: fully right" data-set="B" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+        <button type="button" class="part ok" aria-pressed="false" aria-label="spring-petclinic-rest: fully right" data-set="B" data-why=""><span class="stamp" aria-hidden="true">✓</span></button>
+      </div>
       <p class="tray-info" id="tray-info" aria-live="polite">Pick a part to see the project and what went wrong.</p>
       <p class="legend"><span class="lg lg-ok">fully right: 13</span><span class="lg lg-mid">partly right: 15</span><span class="lg lg-bad">wrong: 2</span></p>
     </div>
