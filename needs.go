@@ -17,6 +17,7 @@ type need struct {
 	Host    string // "" for this machine
 	Port    int
 	Remote  bool   // on another machine: nothing to start here
+	Compose string // Host is a service in this compose file: an address only inside Docker's network
 	From    string // "server/.env:2 MONGODB_URI", "worker/w.js:1", "package", "docker-compose.yml"
 	ByPort  bool   // only the port says which service: "usually"
 }
@@ -25,6 +26,9 @@ func (n need) String() string {
 	s := serviceLabel(n.Service)
 	if n.ByPort {
 		s = "usually " + s
+	}
+	if n.Compose != "" {
+		return fmt.Sprintf("%s at %s:%d (a service in %s)", s, n.Host, n.Port, n.Compose)
 	}
 	if n.Remote {
 		return fmt.Sprintf("%s at %s:%d", s, n.Host, n.Port)
@@ -209,6 +213,9 @@ func findNeeds(root, dir string, names []string, partPorts []int) []need {
 			return
 		}
 		if n.Remote {
+			if f, _, ok := composeHost(root, dir, n.Host); ok {
+				n.Compose = f
+			}
 			for _, r := range remote {
 				if r.Service == n.Service && r.Host == n.Host && r.Port == n.Port {
 					return
@@ -660,7 +667,11 @@ func placeNeeds(root string, pl *Plan) {
 		var why []string
 		for _, n := range ns {
 			if n.Remote {
-				p.Remote = append(p.Remote, fmt.Sprintf("%s at %s:%d", n.Service, n.Host, n.Port))
+				r := fmt.Sprintf("%s at %s:%d", n.Service, n.Host, n.Port)
+				if n.Compose != "" {
+					r += " (a service in " + n.Compose + ")"
+				}
+				p.Remote = append(p.Remote, r)
 				continue
 			}
 			name := n.Service
