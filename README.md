@@ -3,6 +3,8 @@
 Runs your project; when it fails, unbotch works out why, checks the guess on your
 machine, offers a fix and runs it again.
 
+See it fix a page by hand: **[pritam-ago.github.io/unbotch](https://pritam-ago.github.io/unbotch/)**
+
 ![tests](https://github.com/pritam-ago/unbotch/actions/workflows/test.yml/badge.svg)
 
 ## Demo
