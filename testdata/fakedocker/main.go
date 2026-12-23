@@ -177,6 +177,10 @@ func main() {
 		fmt.Println("1")
 	case "compose":
 		f, rest := flag(args, "-f"), args[3:]
+		if b, _ := os.ReadFile(f); strings.Contains(string(b), "\nversion:") || strings.HasPrefix(string(b), "version:") {
+			// Like Compose v2: a warning on stderr, for every command, whatever it outputs.
+			fmt.Fprintf(os.Stderr, "time=\"2026-12-24T10:00:00Z\" level=warning msg=\"%s: the attribute `version` is obsolete, it will be ignored, please remove it to avoid potential confusion\"\n", f)
+		}
 		project := filepath.Base(filepath.Dir(f))
 		switch rest[0] {
 		case "up":
