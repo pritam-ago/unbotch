@@ -69,6 +69,12 @@ how they're told to stop: `close(done)` wakes everyone waiting on `<-done`.
 `exec` then waits on `<-watched`, so nothing the watcher prints can appear after
 the program's end.
 
+On Windows npm, pnpm and yarn are .cmd files. After Ctrl+C their cmd.exe asks
+"Terminate batch job (Y/N)?", though the program has already stopped.
+`endBatchQuestion` waits until nothing but cmd.exe is left of the program, then
+ends it. It goes by what is still running, not by the question's words, which
+depend on Windows' language.
+
 Go idea: **mutex**. The watcher reads the `tail` while the program writes to it.
 Two goroutines touching the same memory at once is a data race, so every access
 takes `t.mu.Lock()` first. `go test -race` checks for races; see the README.
@@ -147,6 +153,14 @@ Firewall ask the user about unbotch.
 `Why it failed:` block with the code snippet, `checked` and `try` lines.
 Everything unbotch says goes to stderr, so your program's stdout can still be
 piped.
+
+`isTTY` (tty_windows.go, tty_other.go) says whether a file is a terminal, which
+decides whether questions are asked and colours used. On Windows it asks
+`GetConsoleMode`, which only works on a real console. Comparing with NUL, as on
+Linux and macOS, doesn't work there: Go gives a console and NUL the same empty
+file ID. `coloursWork` (color_windows.go) switches on escape codes in the console,
+which a classic console window has off. If Windows refuses (the legacy console,
+or Windows before 10), colours stay off.
 
 ## 9. report.go: unbotch report
 
@@ -237,5 +251,10 @@ and `t.Fatalf` stops it.
   loop a fake `runner`, so it can be tested without running programs.
 - prove_test.go starts the two projects in `testdata/` with unbotch up, in the
   situations that go wrong, and checks that nothing is left behind after each stop.
+- console_windows_test.go and console_ctrlc_windows_test.go run unbotch in a real
+  Windows console: a pseudo console (`CreatePseudoConsole`, in
+  conpty_windows_test.go), answered by typing, Ctrl+C included. They check every
+  question with yes and no, colours (also with escape codes off, as in a classic
+  window), and Ctrl+C with npm and pnpm.
 - Tests never depend on this machine. They use ports they just found free, and
   stop only processes they started themselves.
