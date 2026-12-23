@@ -233,6 +233,8 @@ func runBreak(t *testing.T, c breakCase) breakResult {
 	switch {
 	case applied && cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 0 && strings.Contains(text, "OK"):
 		r.score, r.detail = "FIXED", firstLine(text[strings.Index(text, "Fixing: ")+8:])
+	case !applied && why == "" && cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 0:
+		r.score, r.detail = "NOT REPRODUCED", "it ran fine here, with nothing fixed"
 	case why == "" || strings.Contains(why, "I don't recognise"):
 		r.score, r.detail = "DOESN'T KNOW", cause
 	case echoed(text, cause) || strings.HasPrefix(cause, "the program stopped with its own error"):
@@ -308,7 +310,7 @@ func TestBreakThings(t *testing.T) {
 		fmt.Fprintf(&b, "| %d | %s | %s | %s |\n", r.n, kind, r.score, strings.ReplaceAll(r.detail, "|", "\\|"))
 	}
 	b.WriteString("\n| score | real | replayed |\n|---|---|---|\n")
-	for _, s := range []string{"FIXED", "EXPLAINED", "DOESN'T KNOW", "WRONG", "NOT RUN"} {
+	for _, s := range []string{"FIXED", "EXPLAINED", "DOESN'T KNOW", "WRONG", "NOT REPRODUCED", "NOT RUN"} {
 		fmt.Fprintf(&b, "| %s | %d | %d |\n", s, counts[s][true], counts[s][false])
 	}
 	t.Log("\n" + b.String())
