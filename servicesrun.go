@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -128,13 +130,49 @@ func docker(env []string, args ...string) (string, error) {
 	return dockerCtx(context.Background(), env, args...)
 }
 
+// dockerCtx gives only what docker printed on stdout: its answer. Warnings and errors go to
+// stderr (Compose warns there about an obsolete version: line, for every command), so they're
+// never read as an answer, like a container id. On a failure the error carries them: failText.
 func dockerCtx(parent context.Context, env []string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
+	return dockerWithin(parent, 5*time.Minute, env, args...)
+}
+
+func dockerWithin(parent context.Context, limit time.Duration, env []string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	c := exec.CommandContext(ctx, "docker", args...)
 	c.Env = append(os.Environ(), env...)
-	out, err := c.CombinedOutput()
-	return strings.TrimSpace(string(out)), err
+	var stdout, stderr bytes.Buffer
+	c.Stdout, c.Stderr = &stdout, &stderr
+	if err := c.Run(); err != nil {
+		return strings.TrimSpace(stdout.String()), &dockerErr{err: err, text: strings.TrimSpace(stderr.String() + "\n" + stdout.String())}
+	}
+	return strings.TrimSpace(stdout.String()), nil
+}
+
+// dockerErr is a failed docker command, with what it printed.
+type dockerErr struct {
+	err  error
+	text string
+}
+
+func (e *dockerErr) Error() string { return e.err.Error() }
+
+// failText is what a failed docker command printed, for the user.
+func failText(out string, err error) string {
+	var d *dockerErr
+	if errors.As(err, &d) {
+		return d.text
+	}
+	return out
+}
+
+// dockerLogs is a container's last lines. A program's errors are on its stderr, which docker
+// logs passes on as its own, so here both are kept.
+func dockerLogs(id string) string {
+	c := exec.Command("docker", "logs", "--tail", "15", id)
+	b, _ := c.CombinedOutput()
+	return strings.TrimSpace(string(b))
 }
 
 // dockerDown says why Docker isn't answering, plainly, or "" when it is.
@@ -146,7 +184,7 @@ func dockerDown() string {
 	if err == nil {
 		return ""
 	}
-	if strings.Contains(out, "dockerDesktopLinuxEngine") || strings.Contains(out, "docker_engine") {
+	if out = failText(out, err); strings.Contains(out, "dockerDesktopLinuxEngine") || strings.Contains(out, "docker_engine") {
 		return "Docker Desktop isn't running (Windows can't find its engine: open //./pipe/dockerDesktopLinuxEngine)"
 	}
 	return "Docker isn't running"
@@ -275,32 +313,31 @@ func (s *svcStart) keepExisting(root string) bool {
 // cantUse says why an existing container isn't started, and the two ways on: the app uses the
 // container's port, or the user recreates the container, knowing what that deletes.
 func (s svcStart) cantUse(root string, c composeSvc, p composePort, n need, id string, ports []int) string {
-	has := "publishes no port for " + strconv.Itoa(p.Target)
-	if len(ports) > 0 {
-		has = "on port " + strconv.Itoa(ports[0])
-	}
 	from := ""
 	if n.From != "" && n.From != "package" {
 		from = " (" + n.From + ")"
 	}
-	msg := fmt.Sprintf("%s already exists %s, but the app expects %d%s. unbotch won't start it as it is (the app couldn't reach it), and won't replace it (that deletes what's inside it). Either:\n",
-		c.Name, has, n.Port, from)
-	if len(ports) > 0 {
-		if n.From != "" && n.From != "package" {
-			msg += fmt.Sprintf("  - use the container's port in the app: in %s, use port %d instead of %d\n", n.From, ports[0], n.Port)
-		} else {
-			msg += fmt.Sprintf("  - use the container's port in the app: %d instead of %d\n", ports[0], n.Port)
-		}
-	}
+	why := "unbotch won't start it as it is (the app couldn't reach it), and won't replace it (that deletes what's inside it)."
 	how := composePortFix(root, s.file, p, n.Port)
 	if how == "" {
 		how = fmt.Sprintf("Change its port in %s:%d to %d.", filepath.ToSlash(relTo(root, s.file)), p.Line, n.Port)
 	} else {
 		how += "."
 	}
-	msg += fmt.Sprintf("  - or recreate it yourself on port %d. %s Then run: docker compose -f %s up -d --force-recreate %s\n    %s",
+	recreate := fmt.Sprintf("recreate it yourself on port %d. %s Then run: docker compose -f %s up -d --force-recreate %s\n    %s",
 		n.Port, how, s.file, c.Name, keptOnRecreate(c.Name, id))
-	return msg
+	if len(ports) == 0 {
+		// One way on: say it as one.
+		return fmt.Sprintf("%s already exists, but publishes no port, and the app expects it on port %d%s. %s To use it, %s",
+			c.Name, n.Port, from, why, recreate)
+	}
+	msg := fmt.Sprintf("%s already exists on port %d, but the app expects %d%s. %s Either:\n", c.Name, ports[0], n.Port, from, why)
+	if n.From != "" && n.From != "package" {
+		msg += fmt.Sprintf("  - use the container's port in the app: in %s, use port %d instead of %d\n", n.From, ports[0], n.Port)
+	} else {
+		msg += fmt.Sprintf("  - use the container's port in the app: %d instead of %d\n", ports[0], n.Port)
+	}
+	return msg + "  - or " + recreate
 }
 
 // keptOnRecreate says, plainly, what of a container's data survives recreating it.
@@ -363,7 +400,7 @@ func (s svcStart) startCompose(root string) {
 	s.run.end()
 	if err != nil {
 		if !s.run.isStopping() {
-			say(red("services: docker compose failed: ") + lastLines(out, 15))
+			say(red("services: docker compose failed: ") + lastLines(failText(out, err), 15))
 		}
 		return
 	}
@@ -386,7 +423,7 @@ func (s svcStart) startCompose(root string) {
 			// The app doesn't use it directly: Compose already started it in the order the file
 			// asks for, so unbotch only says if it stopped.
 			if st := strings.Fields(inspectState(id) + " - -"); st[0] == "exited" || st[0] == "dead" {
-				out, _ := docker(nil, "logs", "--tail", "15", id)
+				out := dockerLogs(id)
 				say(red("services: ") + name + " stopped with exit " + st[1] + ":\n" + out)
 			} else {
 				say(dim("services: " + name + " is " + st[0] + " (" + strings.Join(s.dependents(name), " and ") + " needs it; the app doesn't use it directly)"))
@@ -441,7 +478,7 @@ func (s svcStart) startContainer(root string) {
 		out, err := dockerCtx(s.run.context(), nil, "start", s.container)
 		s.run.end()
 		if err != nil {
-			say(red("services: docker start failed: ") + lastLines(out, 15))
+			say(red("services: docker start failed: ") + lastLines(failText(out, err), 15))
 			return
 		}
 	default:
@@ -450,7 +487,7 @@ func (s svcStart) startContainer(root string) {
 			return
 		} else if err != nil {
 			if out, err := docker(nil, "volume", "create", "--label", "made-by=unbotch", s.volume); err != nil {
-				say(red("services: docker volume create failed: ") + lastLines(out, 15))
+				say(red("services: docker volume create failed: ") + lastLines(failText(out, err), 15))
 				return
 			}
 		}
@@ -461,7 +498,7 @@ func (s svcStart) startContainer(root string) {
 		out, err := dockerCtx(s.run.context(), s.secretEnv, s.runArgs()...)
 		s.run.end()
 		if err != nil {
-			say(red("services: docker run failed: ") + lastLines(scrub(out, s.secretEnv), 15))
+			say(red("services: docker run failed: ") + lastLines(scrub(failText(out, err), s.secretEnv), 15))
 			return
 		}
 	}
@@ -569,7 +606,7 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 			say(green("services: ") + label + " ran and finished (exit 0): done")
 			return
 		case state == "exited" || state == "dead":
-			out, _ := docker(nil, "logs", "--tail", "15", id)
+			out := dockerLogs(id)
 			say(red("services: ") + label + " stopped with exit " + code + ":\n" + scrub(out, login))
 			return
 		case health == "healthy":
@@ -662,7 +699,7 @@ func lastLines(s string, n int) string {
 // existingContainer looks for the container Compose has for service name in file, and the host
 // ports it publishes for target. known is false when Docker can't be asked; it never waits long.
 func existingContainer(file, name string, target int) (id string, ports []int, known bool) {
-	out, err := quiet(10*time.Second, nil, "docker", "compose", "-f", file, "ps", "-a", "-q", name)
+	out, err := dockerWithin(context.Background(), 10*time.Second, nil, "compose", "-f", file, "ps", "-a", "-q", name)
 	if err != nil {
 		return "", nil, false
 	}

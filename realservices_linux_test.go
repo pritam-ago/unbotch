@@ -533,3 +533,21 @@ func TestRealReadyOnTheContainersOwnPort(t *testing.T) {
 		t.Errorf("cache should be ready quickly, asked on 7000, with helperdb not waited on")
 	}
 }
+
+// Real Compose warns on stderr about the obsolete "version:" line, for every command. With no
+// containers yet, the service must start.
+func TestRealComposeVersionLine(t *testing.T) {
+	realDocker(t)
+	app := freeTestPort(t)
+	_, parts, dc := realCompose(t, "version", "version: '3'\n"+keepCompose(app), app)
+	root := parts[0].root
+	typed(t, key("y\n"))
+	out := captureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
+	t.Logf("%s", out)
+	if strings.Contains(out, "already exists") || !strings.Contains(out, "cache is ready") {
+		t.Errorf("nothing existed, so cache should start")
+	}
+	if ps := dc("ps", "-a", "--format", "{{.Service}} {{.State}}"); !strings.Contains(ps, "cache exited") {
+		t.Errorf("started, then stopped at the end:\n%s", ps)
+	}
+}
