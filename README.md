@@ -106,8 +106,9 @@ build, test, run, ready.
   port, a missing .env when there's a .env.example (offered, never overwritten),
   databases answering (it says how to start one; it doesn't start it). A busy
   port gets the same fixes as plain unbotch: another port if the code reads
-  PORT (with a warning if another part points at the old one), or stopping its
-  owner. These are always asked, even with -y. Values that both .env and
+  PORT, or stopping its owner. When another part points at the busy port,
+  stopping the owner is offered first, and the move second, with a warning.
+  These are always asked, even with -y. Values that both .env and
   .env.example leave empty are listed by name, and it waits for you to fill
   them in. A part whose check warned says `check  1 warning`, not `check ok`.
 - **Steps.** Install only when the lock file changed since the last install.

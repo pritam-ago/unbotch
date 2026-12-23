@@ -195,8 +195,9 @@ In reading order:
   `trusted.txt` in your config folder: the plan's SHA-256 hash and the folder.
 - **upcheck.go**: `checkPart`: tools, ports, .env, databases. A busy port goes to
   `fixBusyPort`, which offers another port (when `readsPort` finds the part reading
-  PORT; `pointsAt` warns about other parts' files and env lines that name the old
-  port) and then `stopFix`, asking each time even under -y. `emptyInBoth` lists
+  PORT) and `stopFix`, asking each time even under -y. When `pointsAt` finds other
+  parts' files or env lines naming the busy port, `stopFix` goes first, and the move
+  second, with that warning. `emptyInBoth` lists
   .env values the user is meant to fill in; `questions.wait` waits for Enter.
   Each warning goes through `warn`, so the summary line can count them.
   `howToStart` reads the compose file to say how to start a database.

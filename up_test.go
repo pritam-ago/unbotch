@@ -152,20 +152,28 @@ func captureStderr(t *testing.T, fn func()) string {
 	return <-done
 }
 
-// A part's port is busy: unbotch up offers what plain unbotch does, another port when the code
-// reads PORT, then stopping the owner, and asks every time, even with -y. No to both stops the part.
+// A part's port is busy: unbotch up offers what plain unbotch does, and asks every time, even
+// with -y. No to both stops the part. When nothing else uses the port, another port comes first
+// (the code reads PORT). When another part points at the port, stopping the owner comes first,
+// and the warning comes with the second question, the move.
 func TestUpBusyPortFixes(t *testing.T) {
 	for _, c := range []struct {
 		name           string
+		pointed        bool // web points at the busy port
 		input          string
 		asked          int
 		moved, stopped bool
 	}{
-		{"yes to another port", "y\n", 1, true, false},
-		{"no to moving, yes to stopping", "n\ny\n", 2, false, true},
-		{"no to both", "n\nn\n", 2, false, false},
-		{"empty input is no", "\n\n", 2, false, false},
-		{"end of input stops asking", "", 1, false, false},
+		{"alone: yes to another port", false, "y\n", 1, true, false},
+		{"alone: no to moving, yes to stopping", false, "n\ny\n", 2, false, true},
+		{"alone: no to both", false, "n\nn\n", 2, false, false},
+		{"alone: empty input is no", false, "\n\n", 2, false, false},
+		{"alone: end of input stops asking", false, "", 1, false, false},
+		{"pointed at: yes to stopping", true, "y\n", 1, false, true},
+		{"pointed at: no to stopping, yes to another port", true, "n\ny\n", 2, true, false},
+		{"pointed at: no to both", true, "n\nn\n", 2, false, false},
+		{"pointed at: empty input is no", true, "\n\n", 2, false, false},
+		{"pointed at: end of input stops asking", true, "", 1, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := freeTestPort(t)
@@ -174,10 +182,14 @@ func TestUpBusyPortFixes(t *testing.T) {
 			for i := 0; i < 100 && !listening("127.0.0.1:"+ps); i++ {
 				time.Sleep(100 * time.Millisecond)
 			}
-			dir := setup(t, map[string]string{
+			files := map[string]string{
 				"api/main.go":        "package main\n\nimport \"os\"\n\nfunc main() { println(os.Getenv(\"PORT\")) }\n",
-				"web/vite.config.js": "export default { server: { proxy: { '/api': 'http://localhost:" + ps + "' } } }\n",
-			})
+				"web/vite.config.js": "export default {}\n",
+			}
+			if c.pointed {
+				files["web/vite.config.js"] = "export default { server: { proxy: { '/api': 'http://localhost:" + ps + "' } } }\n"
+			}
+			dir := setup(t, files)
 			api := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "go run .", Port: p}, kind: "go", dir: filepath.Join(dir, "api")}
 			web := &upPart{Part: &Part{Name: "web", Folder: "web", Run: "npm run dev", Port: freeTestPort(t)}, kind: "node", dir: filepath.Join(dir, "web")}
 			q := withInput(t, c.input)
@@ -191,8 +203,22 @@ func TestUpBusyPortFixes(t *testing.T) {
 					t.Errorf("the question must name the part: %q", a)
 				}
 			}
-			if !strings.Contains(out, "web") || !strings.Contains(out, "vite.config.js") {
-				t.Errorf("web points at the old port: say so before asking:\n%s", out)
+			first := "api: run on port"
+			if c.pointed {
+				first = "api: stop "
+			}
+			if len(q.asked) > 0 && !strings.HasPrefix(q.asked[0], first) {
+				t.Errorf("first question %q, want %q...", q.asked[0], first)
+			}
+			warning := strings.Index(out, "web (web/vite.config.js:1) points at port "+ps)
+			stopQ, moveQ := strings.Index(out, "api: stop "), strings.Index(out, "api: run on port")
+			switch {
+			case !c.pointed && warning >= 0:
+				t.Errorf("nothing points at the port, so no warning:\n%s", out)
+			case c.pointed && c.asked == 2 && !(stopQ < warning && warning < moveQ):
+				t.Errorf("the warning comes with the second question, the move:\n%s", out)
+			case c.pointed && c.asked == 1 && warning >= 0:
+				t.Errorf("the move was never offered, so no warning:\n%s", out)
 			}
 			moved := api.Port != p
 			if moved != c.moved || (moved && !contains(api.Env, "PORT="+strconv.Itoa(api.Port))) {

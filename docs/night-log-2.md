@@ -140,9 +140,10 @@ Below, `unbotch` means `.\unbotch.exe`.
    The api, worker and web go away with it, and 18501 is free.
 7. Hold the port first: `python -m http.server 18501 --bind 127.0.0.1`, then `unbotch up`.
    You should see `api check port 18501 is busy: ... python.exe (PID ...) is listening on
-   it`, a warning that worker's env API_URL points at port 18501, then `api: run on port 18503
-   instead (your code reads PORT: ...)?` and `api: stop python.exe (PID ...) and the
-   programs it started?`. Say n to both: `api stopped, so worker isn't started` (and web).
+   it`, then `api: stop python.exe (PID ...) and the programs it started?`. Say n: since
+   worker's env API_URL points at port 18501, the move comes second, after that warning:
+   `api: run on port 18503 instead (your code reads PORT: ...)?`. Say n again: `api
+   stopped, so worker isn't started` (and web).
 8. `unbotch up wbe`: `no part called "wbe". Did you mean web?`
 9. Add `- env: CRASH=1` under worker in RUN.md, then `unbotch up` (it asks again, since RUN.md
    changed): the worker's error, unbotch's diagnosis of it, `worker stopped exit 2. The

@@ -173,39 +173,54 @@ func howToStart(dir, service string) string {
 }
 
 // fixBusyPort offers what plain unbotch offers for a busy port: another port, if it's the
-// part's main port and its code reads PORT, then stopping the owner, with all of stopOwner's
-// checks. It always asks, even with -y. It returns true once the part can start.
+// part's main port and its code reads PORT, and stopping the owner, with all of stopOwner's
+// checks. Another port comes first, unless another part points at the busy one: then stopping
+// the owner comes first, and the move is asked second, with that warning. It always asks, even
+// with -y. It returns true once the part can start.
 func fixBusyPort(p *upPart, all []*upPart, port int, main bool, d *Diagnosis, taken map[int]string) bool {
-	var fixes []Fix
+	type offer struct {
+		Fix
+		warnings []string // shown just before it's asked
+	}
+	var offers []offer
+	for _, f := range d.Fixes {
+		offers = append(offers, offer{Fix: f})
+	}
 	if main && !strings.Contains(p.Run, "PORT=") {
 		if f, n, _ := grepIn(p.dir, ".", 3, srcExts, readsPort); f != "" {
 			if free := freeFor(port, all, taken); free > 0 {
-				mentions := pointsAt(p, all, port)
-				for _, m := range mentions {
-					upSay(p, "check", yellow(fmt.Sprintf("%s points at port %d: it would still use the old port", m, port)))
+				var warnings []string
+				for _, m := range pointsAt(p, all, port) {
+					warnings = append(warnings, fmt.Sprintf("%s points at port %d: it would still use the old port", m, port))
 				}
-				fixes = append(fixes, Fix{Desc: fmt.Sprintf("run on port %d instead (your code reads PORT: %s:%d)", free, f, n),
+				move := offer{Fix: Fix{Desc: fmt.Sprintf("run on port %d instead (your code reads PORT: %s:%d)", free, f, n),
 					Apply: func() error {
 						p.Port, p.Env = free, setVar(p.Env, "PORT", strconv.Itoa(free))
-						p.warnings += len(mentions) // they still point at the old port
+						p.warnings += len(warnings) // they still point at the old port
 						return nil
-					}})
+					}}, warnings: warnings}
+				if len(warnings) == 0 {
+					offers = append([]offer{move}, offers...)
+				} else {
+					offers = append(offers, move)
+				}
 			}
 		}
 	}
-	for _, f := range append(fixes, d.Fixes...) {
-		switch questions.confirm(p.Name + ": " + f.Desc + "?") {
+	for _, o := range offers {
+		for _, w := range o.warnings {
+			upSay(p, "check", yellow(w))
+		}
+		switch questions.confirm(p.Name + ": " + o.Desc + "?") {
 		case yes:
-			if err := f.Apply(); err != nil {
+			if err := o.Apply(); err != nil {
 				upSay(p, "check", red("that didn't work: ")+err.Error())
 				return false
 			}
-			upSay(p, "check", green("done: ")+f.Desc)
+			upSay(p, "check", green("done: ")+o.Desc)
 			return true
 		case noOne:
-			if len(fixes)+len(d.Fixes) > 0 {
-				upSay(p, "check", dim("no fix applied: run unbotch up in a terminal to answer"))
-			}
+			upSay(p, "check", dim("no fix applied: run unbotch up in a terminal to answer"))
 			return false
 		}
 	}
