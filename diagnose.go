@@ -183,7 +183,7 @@ func portRule(t *Target, r *Result) *Diagnosis {
 		return &Diagnosis{Cause: "the port this program wants is already in use, but the error doesn't say which one",
 			Advice: []string{"check it with: unbotch port <number>"}}
 	}
-	d := explainPort(port)
+	d := explainPort(port, t.progNames())
 	if d.ok {
 		d.ok = false
 		d.Cause = fmt.Sprintf("port %d was busy a moment ago, but it's free now", port)
@@ -225,6 +225,9 @@ func (t *Target) hasEnv(k string) bool {
 
 var envName = regexp.MustCompile(`\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b[A-Z]{4,}\b`)
 
+// missingHint marks a line that says something is missing. watch uses it too.
+var missingHint = regexp.MustCompile(`(?i)not set|\bunset\b|isn't set|missing|required|undefined|must be|is empty|not configured|not found|not defined|no such`)
+
 func envRule(t *Target, r *Result) *Diagnosis {
 	if r.building {
 		return nil
@@ -235,12 +238,11 @@ func envRule(t *Target, r *Result) *Diagnosis {
 		name = m[1]
 	}
 	env := parseEnvFile(".env")
-	hint := regexp.MustCompile(`(?i)not set|missing|required|undefined|must be|is empty|not configured|not found|not defined|no such`)
 	for _, l := range strings.Split(r.out, "\n") {
 		if name != "" {
 			break
 		}
-		if !hint.MatchString(l) {
+		if !missingHint.MatchString(l) {
 			continue
 		}
 		for _, w := range envName.FindAllString(l, -1) {

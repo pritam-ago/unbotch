@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -30,6 +31,7 @@ type Target struct {
 	Src   []string // sources we compile ourselves (C, C++, Rust)
 	Flags []string // extra compiler flags
 	Args  []string // program arguments for compiled targets
+	auto  bool     // unbotch picked the command itself
 	tmp   string
 }
 
@@ -83,14 +85,28 @@ func (t *Target) cleanup() {
 }
 
 // tail keeps the last part of the output; errors are nearly always at the end.
-type tail struct{ b []byte }
+// It is read while the program writes to it, so every access holds the lock.
+type tail struct {
+	mu sync.Mutex
+	b  []byte
+	n  int64 // bytes written in all, including those dropped
+}
 
 func (t *tail) Write(p []byte) (int, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.b = append(t.b, p...)
+	t.n += int64(len(p))
 	if len(t.b) > 512<<10 {
 		t.b = append([]byte(nil), t.b[len(t.b)-256<<10:]...)
 	}
 	return len(p), nil
+}
+
+func (t *tail) snapshot() ([]byte, int64) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return append([]byte(nil), t.b...), t.n
 }
 
 var ansi = regexp.MustCompile("\x1b\\[[0-9;?]*[A-Za-z]")
@@ -129,9 +145,10 @@ func (t *Target) compile(extra []string) (string, *Result) {
 	err := c.Run()
 	if err != nil {
 		if len(extra) == 0 {
-			os.Stderr.Write(buf.b)
+			b, _ := buf.snapshot()
+			os.Stderr.Write(b)
 		}
-		return "", finish(c, err, buf, true)
+		return "", finish(c, err, &buf, true)
 	}
 	return bin, nil
 }
@@ -148,11 +165,8 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 	if tee {
 		c.Stdout = io.MultiWriter(os.Stdout, &buf)
 	}
+	// With tee, stdout and stderr both write to buf: its lock serialises them.
 	c.Stderr = io.MultiWriter(os.Stderr, &buf)
-	if tee { // one writer each, but both append to buf: serialise them
-		m := &lockedWriter{ch: make(chan struct{}, 1), w: &buf}
-		c.Stdout, c.Stderr = io.MultiWriter(os.Stdout, m), io.MultiWriter(os.Stderr, m)
-	}
 	c.WaitDelay = 2 * time.Second // a leftover grandchild must not hang us
 	crash := ""
 	if t.Lang == "python" {
@@ -176,6 +190,11 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 	}
 	var stopped atomic.Bool
 	done := make(chan struct{})
+	watched := make(chan struct{})
+	go func() {
+		t.watch(c.Process.Pid, &buf, done, os.Stderr, t.auto && isTTY(os.Stderr), 15*time.Second)
+		close(watched)
+	}()
 	go func() {
 		for {
 			select {
@@ -191,7 +210,8 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 	}()
 	err := c.Wait()
 	close(done)
-	r := finish(c, err, buf, false)
+	<-watched // nothing from the watcher may appear after the program's end
+	r := finish(c, err, &buf, false)
 	r.interrupted = stopped.Load()
 	if crash != "" {
 		if b, err := os.ReadFile(crash); err == nil {
@@ -204,19 +224,9 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 	return r
 }
 
-type lockedWriter struct {
-	ch chan struct{}
-	w  io.Writer
-}
-
-func (l *lockedWriter) Write(p []byte) (int, error) {
-	l.ch <- struct{}{}
-	defer func() { <-l.ch }()
-	return l.w.Write(p)
-}
-
-func finish(c *exec.Cmd, err error, buf tail, building bool) *Result {
-	r := &Result{out: strings.ReplaceAll(ansi.ReplaceAllString(string(buf.b), ""), "\r\n", "\n"), building: building}
+func finish(c *exec.Cmd, err error, buf *tail, building bool) *Result {
+	b, _ := buf.snapshot()
+	r := &Result{out: strings.ReplaceAll(ansi.ReplaceAllString(string(b), ""), "\r\n", "\n"), building: building}
 	if c.ProcessState != nil {
 		r.exit = c.ProcessState.ExitCode()
 		r.state = c.ProcessState.String()

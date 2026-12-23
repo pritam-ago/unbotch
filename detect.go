@@ -70,6 +70,7 @@ func resolve(args []string) (*Target, error) {
 		args = args[1:]
 	}
 	if len(args) == 0 {
+		t.auto = true
 		return t, detectProject(t)
 	}
 	if st, err := os.Stat(args[0]); err == nil && !st.IsDir() {

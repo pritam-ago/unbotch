@@ -44,6 +44,8 @@ var cases = []tcase{
 	{"py undeclared package is never auto-installed", "python3", map[string]string{"app.py": "import serial\n"}, "-y app.py", -1, []string{"pyserial", "Not applied"}, []string{"Working"}},
 	{"py typo of stdlib", "python3", map[string]string{"app.py": "import jsn\n"}, "-y app.py", -1, []string{"did you mean json"}, []string{"pip install"}},
 	{"py env from .env", "python3", map[string]string{"app.py": "import os\nprint('db', os.environ['DATABASE_URL'])\n", ".env": "DATABASE_URL=\"pg://x\" # local\nOTHER=1\n"}, "-y app.py", 0, []string{"nothing loaded that file", "db pg://x", "Working"}, nil},
+	{"env var isn't set", "python3", map[string]string{"a.py": "import os, sys\nif not os.environ.get('SMTP_HOST'):\n    sys.exit(\"SMTP_HOST isn't set\")\nprint('mail on')\n", ".env": "SMTP_HOST=mail.local\n"}, "-y a.py", 0, []string{"SMTP_HOST isn't set", "nothing loaded that file", "mail on", "Working"}, []string{"mail.local"}},
+	{"env var unset", "node", map[string]string{"app.js": "if(!process.env.GOOGLE_CLIENT_ID){console.error('GOOGLE_CLIENT_ID is unset');process.exit(1)}console.log('sign-in on')", ".env": "GOOGLE_CLIENT_ID=abc123\n"}, "-y app.js", 0, []string{"nothing loaded that file", "sign-in on", "Working"}, []string{"abc123"}},
 	{"node env message", "node", map[string]string{"app.js": "if(!process.env.API_TOKEN) throw new Error('API_TOKEN is required');console.log('up')", ".env": "API_TOKEN=abc\n"}, "-y app.js", 0, []string{"up", "Working"}, []string{"abc"}},
 	// A local package with a name nobody has, so no node_modules in a parent folder can provide it.
 	{"node deps not installed", "npm", map[string]string{"package.json": `{"scripts":{"start":"node index.js"},"dependencies":{"unbotch-test-dep":"file:./dep"}}`, "index.js": "console.log('dep', require('unbotch-test-dep')('1m'))",
@@ -328,5 +330,86 @@ func TestServiceNotRunning(t *testing.T) {
 	d := diagnose(&Target{Lang: "python"}, &Result{exit: 1, out: "connect to localhost:27017 failed: Connection refused\n"})
 	if !strings.Contains(d.Cause, "localhost:27017 (MongoDB's usual port)") {
 		t.Errorf("%+v", d)
+	}
+}
+
+// Another copy of the same program holds the port.
+func TestAnotherCopy(t *testing.T) {
+	if !has("go") {
+		t.Skip("go not installed")
+	}
+	dir := setup(t, map[string]string{"go.mod": "module x\n\ngo 1.22\n",
+		"srv/main.go": "package main\n\nimport (\n\t\"log\"\n\t\"net/http\"\n\t\"os\"\n)\n\nfunc main() {\n\tlog.Fatal(http.ListenAndServe(\"127.0.0.1:\"+os.Args[1], nil))\n}\n"})
+	exe := filepath.Join(t.TempDir(), "srv")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	b := exec.Command("go", "build", "-o", exe, "./srv")
+	b.Dir = dir
+	if out, err := b.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	l.Close()
+	first := exec.Command(exe, p)
+	if err := first.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { first.Process.Kill(); first.Wait() })
+	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	out, code, _ := runIn(t, dir, "go", "run", "./srv", p)
+	if code == 0 || !strings.Contains(out, "another copy of this app is already running (PID "+strconv.Itoa(first.Process.Pid)+")") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+}
+
+func TestProgNames(t *testing.T) {
+	mod := setup(t, map[string]string{"go.mod": "module example.com/thing/v2\n\ngo 1.22\n"})
+	for _, c := range []struct {
+		cmd  []string
+		want string // one of the names; "" means none
+	}{
+		{[]string{"node", "s.js"}, ""},
+		{[]string{"python3", "a.py"}, ""},
+		{[]string{"java", "Main.java"}, ""},
+		{[]string{"npm", "run", "dev"}, ""},
+		{[]string{"go", "run", "./cmd/app"}, "app"},
+		{[]string{"go", "run", "-race", "./cmd/app"}, "app"},
+		{[]string{"go", "run", "main.go"}, "main"},
+		{[]string{"go", "run", mod}, "thing"},
+		{[]string{"go", "run", mod}, filepath.Base(mod)},
+		{[]string{"./server", "-p", "80"}, "server"},
+	} {
+		got := (&Target{Cmd: c.cmd}).progNames()
+		if (c.want == "") != (got == nil) || (c.want != "" && !contains(got, c.want)) {
+			t.Errorf("%v: got %q, want %q", c.cmd, got, c.want)
+		}
+	}
+	if !sameProg("server.exe", []string{"server"}) || !sameProg("unbotch-test", []string{"unbotch-test-server-app"}) || sameProg("node", []string{"server"}) {
+		t.Error("sameProg")
+	}
+}
+
+// A program that keeps running with a setting missing: one hint, only if .env has a value.
+func TestEnvHintWhileRunning(t *testing.T) {
+	if !has(python()) {
+		t.Skip("python not installed")
+	}
+	app := "import sys, time\nfor i in range(2):\n    print('GOOGLE_CLIENT_ID is unset and DEV_LOGIN is off, so nobody can sign in', file=sys.stderr, flush=True)\n    time.sleep(1.5)\nprint('still serving')\n"
+	dir := setup(t, map[string]string{"app.py": app, ".env": "GOOGLE_CLIENT_ID=s3cret-value\nDEV_LOGIN=\n"})
+	out, code, _ := runIn(t, dir, "app.py")
+	if code != 0 || strings.Count(out, "hint: ") != 1 || !strings.Contains(out, "hint: .env has GOOGLE_CLIENT_ID, but the app didn't load that file") ||
+		strings.Contains(out, "s3cret-value") || strings.Contains(out, "DEV_LOGIN,") || !strings.Contains(out, "still serving") {
+		t.Errorf("with .env: exit %d\n%s", code, out)
+	}
+	dir = setup(t, map[string]string{"app.py": app, ".env": "OTHER=1\n"})
+	if out, _, _ := runIn(t, dir, "app.py"); strings.Contains(out, "hint") {
+		t.Errorf("optional setting: should stay silent\n%s", out)
 	}
 }

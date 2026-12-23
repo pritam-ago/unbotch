@@ -57,7 +57,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "usage: unbotch port 8080")
 			os.Exit(2)
 		}
-		d := explainPort(p)
+		d := explainPort(p, nil)
 		d.print(0)
 		if d.ok {
 			return

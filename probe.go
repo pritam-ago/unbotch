@@ -137,7 +137,9 @@ func excludedRange(out string, port int) string {
 	return ""
 }
 
-func explainPort(port int) *Diagnosis {
+// explainPort says why port can't be opened. names are what the program being run may be
+// called, to recognise another copy of it.
+func explainPort(port int, names []string) *Diagnosis {
 	d := &Diagnosis{}
 	err := bindErr(port)
 	if err == nil {
@@ -155,6 +157,9 @@ func explainPort(port int) *Diagnosis {
 			name = "a process"
 		}
 		who := fmt.Sprintf("%s (PID %d) is listening on it", name, o.pid)
+		if sameProg(o.name, names) {
+			who = fmt.Sprintf("another copy of this app is already running (PID %d)", o.pid)
+		}
 		if o.service != "" {
 			who += fmt.Sprintf(", as the Windows service %q", o.service)
 			d.check("%s", who)
@@ -188,6 +193,63 @@ func explainPort(port int) *Diagnosis {
 	d.check("no process is listening on it and it isn't in a reserved range")
 	d.advise("security software can block ports like this. The quick way out is another port")
 	return d
+}
+
+// Runners like these run any program, so their name proves nothing.
+var runners = map[string]bool{"node": true, "nodejs": true, "py": true, "java": true, "javaw": true, "deno": true,
+	"bun": true, "ruby": true, "php": true, "dotnet": true, "perl": true, "npm": true, "npx": true, "yarn": true,
+	"pnpm": true, "tsx": true, "nodemon": true, "flask": true, "uvicorn": true, "gunicorn": true, "cargo": true,
+	"mvn": true, "gradle": true, "make": true}
+
+// progNames gives the names the program's process can have, or nil when that proves nothing.
+func (t *Target) progNames() []string {
+	if len(t.Cmd) == 0 || len(t.Src) > 0 { // we compile those ourselves, to a file called app
+		return nil
+	}
+	n := toolName(t.Cmd[0])
+	if n == "go" { // go run builds a program named after the package
+		if len(t.Cmd) < 3 || t.Cmd[1] != "run" {
+			return nil
+		}
+		pkg := "."
+		for _, a := range t.Cmd[2:] {
+			if !strings.HasPrefix(a, "-") {
+				pkg = a
+				break
+			}
+		}
+		if strings.HasSuffix(pkg, ".go") {
+			return []string{strings.TrimSuffix(filepath.Base(pkg), ".go")}
+		}
+		dir, _ := filepath.Abs(pkg)
+		names := []string{filepath.Base(dir)}
+		// At a module's root it's named after the module path instead: example.com/app/v2 gives app.
+		if m := find(`(?m)^module\s+"?([^\s"]+)`, strings.Join(readLines(filepath.Join(dir, "go.mod")), "\n")); m != nil {
+			p := strings.Split(m[1], "/")
+			last := p[len(p)-1]
+			if len(p) > 1 && regexp.MustCompile(`^v\d+$`).MatchString(last) {
+				last = p[len(p)-2]
+			}
+			names = append(names, last)
+		}
+		return names
+	}
+	if runners[n] || strings.HasPrefix(n, "python") {
+		return nil
+	}
+	return []string{n}
+}
+
+// sameProg says whether a process name is one of names. Linux keeps only 15 characters
+// of a name, and lsof 9, so a long enough start counts.
+func sameProg(owner string, names []string) bool {
+	o := toolName(owner)
+	for _, n := range names {
+		if n = strings.ToLower(n); o != "" && (o == n || (len(o) >= 9 && strings.HasPrefix(n, o))) {
+			return true
+		}
+	}
+	return false
 }
 
 func listening(addr string) bool {

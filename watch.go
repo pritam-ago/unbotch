@@ -1,0 +1,163 @@
+package main
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// watch reports on a program while it runs, and returns once done is closed.
+// With status: where it listens, or that it's still quiet after slow. Always, once:
+// a setting the program says is missing, when .env has a value for it.
+func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) {
+	env := parseEnvFile(".env")
+	start := time.Now()
+	var seen int64
+	hinted, running, quietSaid := false, false, false
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for {
+		if (hinted || len(env) == 0) && (!status || running) {
+			return // nothing left to say
+		}
+		select {
+		case <-done:
+			return
+		case <-tick.C:
+		}
+		b, n := buf.snapshot()
+		if !hinted && n != seen && len(env) > 0 {
+			from := len(b) - int(min(n-seen, int64(len(b)))) // only what's new since last time,
+			from = bytes.LastIndexByte(b[:from], '\n') + 1   // from the start of its first line
+			seen = n
+			if h := t.envHint(string(b[from:]), env); h != "" {
+				hinted = true
+				fmt.Fprintln(w, yellow("hint: ")+h)
+			}
+		}
+		if !status || running {
+			continue
+		}
+		ports := ownPorts(pid)
+		select {
+		case <-done: // it ended while we looked
+			return
+		default:
+		}
+		if len(ports) > 0 {
+			running = true
+			fmt.Fprintln(w, dim(fmt.Sprintf("running: http://localhost:%d", ports[0])))
+		} else if !quietSaid && n == 0 && time.Since(start) >= slow {
+			quietSaid = true
+			fmt.Fprintln(w, dim(fmt.Sprintf("still starting (%ds, no output yet)", int(slow.Seconds()))))
+		}
+	}
+}
+
+// envHint names settings the output says are missing that .env has a value for.
+// It never shows a value.
+func (t *Target) envHint(out string, env map[string]string) string {
+	var names []string
+	for _, l := range strings.Split(out, "\n") {
+		if !missingHint.MatchString(l) {
+			continue
+		}
+		for _, w := range envName.FindAllString(l, -1) {
+			if env[w] != "" && !t.hasEnv(w) && !contains(names, w) {
+				names = append(names, w)
+			}
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return ".env has " + strings.Join(names, ", ") + ", but the app didn't load that file. Load .env when it starts (godotenv, dotenv, python-dotenv)"
+}
+
+// ownPorts lists the TCP ports that root, or any process it started, is listening on.
+func ownPorts(root int) []int {
+	pids := procTree(root)
+	var ports []int
+	switch runtime.GOOS {
+	case "windows":
+		out, _ := quiet(5*time.Second, nil, "netstat", "-ano")
+		ports = netstatPorts(out, pids)
+	case "linux":
+		ports = linuxPorts(pids)
+	default:
+		var list []string
+		for p := range pids {
+			list = append(list, strconv.Itoa(p))
+		}
+		out, _ := quiet(5*time.Second, nil, "lsof", "-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", strings.Join(list, ","), "-Fn")
+		for _, l := range strings.Split(out, "\n") {
+			if strings.HasPrefix(l, "n") {
+				if p, err := strconv.Atoi(l[strings.LastIndexByte(l, ':')+1:]); err == nil {
+					ports = append(ports, p)
+				}
+			}
+		}
+	}
+	sort.Ints(ports)
+	return ports
+}
+
+// netstatPorts reads `netstat -ano`. A listening socket has a foreign port of 0.
+func netstatPorts(out string, pids map[int]bool) []int {
+	var ports []int
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) < 5 || f[0] != "TCP" || !strings.HasSuffix(f[2], ":0") {
+			continue
+		}
+		pid, _ := strconv.Atoi(f[len(f)-1])
+		if p, err := strconv.Atoi(f[1][strings.LastIndexByte(f[1], ':')+1:]); err == nil && pids[pid] {
+			ports = append(ports, p)
+		}
+	}
+	return ports
+}
+
+func linuxPorts(pids map[int]bool) []int {
+	port := map[string]int{} // socket inode -> port, for listening sockets (state 0A)
+	for _, f := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
+		for _, l := range readLines(f) {
+			c := strings.Fields(l)
+			if len(c) > 9 && c[3] == "0A" {
+				p, _ := strconv.ParseInt(c[1][strings.LastIndexByte(c[1], ':')+1:], 16, 32)
+				port["socket:["+c[9]+"]"] = int(p)
+			}
+		}
+	}
+	var ports []int
+	for pid := range pids {
+		fds, _ := filepath.Glob(fmt.Sprintf("/proc/%d/fd/*", pid))
+		for _, fd := range fds {
+			if l, err := os.Readlink(fd); err == nil && port[l] > 0 {
+				ports = append(ports, port[l])
+			}
+		}
+	}
+	return ports
+}
+
+// descendants gives root and every process below it. ok, if set, can refuse a child.
+func descendants(root int, parent map[int]int, ok func(child, parent int) bool) map[int]bool {
+	tree := map[int]bool{root: true}
+	for grew := true; grew; {
+		grew = false
+		for c, p := range parent {
+			if tree[p] && !tree[c] && (ok == nil || ok(c, p)) {
+				tree[c], grew = true, true
+			}
+		}
+	}
+	return tree
+}
