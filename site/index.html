@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>unbotch: your project broke, it finds out why</title>
+<meta name="description" content="unbotch runs your project. When it fails, it works out why, checks the guess on your machine, fixes the setup and runs it again. No LLM inside.">
+<link rel="stylesheet" href="style.css">
+<script>if ('animate' in Element.prototype) document.documentElement.className = 'js botched';</script>
+</head>
+<body>
+<header class="bar">
+  <a class="mark" href="#top" id="top"><span class="logo" id="logo" aria-hidden="true"></span>unbotch</a>
+  <a class="gh" id="gh" href="https://github.com/pritam-ago/unbotch">GitHub</a>
+</header>
+
+<main>
+<section class="hero" id="hero" aria-label="unbotch">
+  <div class="stage">
+    <h1 class="h" id="h">
+      <span class="orig"><span class="ln ln1">Your project</span> <span class="ln ln2">broke. <span class="name">un<span class="fall" id="fall">b</span>otch</span></span> <span class="ln ln3">finds out why.</span></span>
+      <span class="new"><span class="ln">Your project</span> <span class="ln">works again.</span></span>
+    </h1>
+    <p class="lede">It reads the error, checks your machine, fixes the setup and runs it again.</p>
+    <p class="err" id="err"><span class="bad">✕ Error: port 300<span class="digit"><span class="roll"><span>0</span><span>1</span></span></span> is already in use</span><span class="good">✓ Running on port 3001</span></p>
+    <ul class="panels" id="panels">
+      <li><b>Finds why</b><span>Reads the error and names the cause.</span></li>
+      <li class="p2" id="p2"><b>Checks first</b><span>Tests its guess on your machine.</span></li>
+      <li><b>Fixes, runs again</b><span>Safe fixes for one run. Asks about the rest.</span></li>
+    </ul>
+  </div>
+
+  <div class="term-wrap">
+    <div class="term" id="term">
+      <div class="term-top"><span>terminal</span><span class="tag">staged</span></div>
+      <pre><span class="prompt">$</span> unbotch up<span class="caret" aria-hidden="true"></span>
+<span id="term-out" aria-live="polite"><span class="tl ok"><b>✓</b> port 3000 was busy: moved to 3001</span>
+<span class="tl ok"><b>✓</b> every letter in place</span>
+<span class="tl ok"><b>✓</b> heading straight</span>
+<span class="tl ok"><b>✓</b> panel 2 bolted on</span>
+<span class="tl ok"><b>✓</b> logo and GitHub button straight</span>
+<span class="tl done">ready   your project works again</span></span></pre>
+      <div class="term-actions">
+        <button class="btn" id="run" type="button" hidden>Press Enter to fix it</button>
+        <button class="btn" id="again" type="button" hidden>Break it again</button>
+      </div>
+    </div>
+    <p class="staged">Staged demo. Real output is further down.</p>
+  </div>
+
+  <svg class="tapes" id="tapes" aria-hidden="true">
+    <defs><mask id="tape-mask" maskUnits="userSpaceOnUse"><path id="tape-reveal" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="butt"/></mask></defs>
+    <g id="tape" mask="url(#tape-mask)">
+      <path id="tape-edge" fill="none" stroke="#183a2a" stroke-width="10" stroke-linejoin="round"/>
+      <path id="tape-strip" fill="none" stroke="#f1e6a6" stroke-width="6" stroke-linejoin="round"/>
+      <path id="tape-ticks" fill="none" stroke="#183a2a" stroke-width="6" stroke-dasharray="1.6 7.4" opacity=".7"/>
+    </g>
+    <path id="tape-hook" fill="none" stroke="#183a2a" stroke-width="3.5" stroke-linecap="round"/>
+  </svg>
+  <svg class="bolt" id="bolt" viewBox="-6 -6 12 12" aria-hidden="true"><polygon points="5,0 2.5,4.3 -2.5,4.3 -5,0 -2.5,-4.3 2.5,-4.3" fill="#9fb3a5" stroke="#183a2a" stroke-width="1.6"/><path d="M-2.6 0h5.2" stroke="#183a2a" stroke-width="1.4"/></svg>
+
+  <div class="bot" id="bot" aria-hidden="true"><div class="bot-in" id="bot-in">
+  <svg viewBox="-8 8 160 160" fill="none" stroke="#183a2a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="72" cy="161" rx="38" ry="4" fill="#183a2a" opacity=".12" stroke="none"/>
+    <path d="M62 134 L66 145 M80 134 L76 145"/>
+    <g class="b-wheel" style="transform-origin:71px 150px">
+      <circle cx="71" cy="150" r="9" fill="#9fb3a5"/>
+      <path d="M71 143v14M64 150h14" stroke-width="2"/>
+      <circle cx="71" cy="150" r="2.6" fill="#183a2a" stroke="none"/>
+    </g>
+    <g class="b-stand" style="transform-origin:97px 132px">
+      <path d="M97 132 L107 156"/>
+      <rect x="101" y="155" width="14" height="5" rx="2" fill="#c9d6bb"/>
+    </g>
+    <g class="b-torso" style="transform-origin:71px 159px">
+      <g class="b-armo" style="transform-origin:37px 104px">
+        <path d="M37 104 L24 119" stroke-width="5"/>
+        <g transform="translate(24 119) rotate(-20)">
+          <path d="M-22 -8 H-8 A8 8 0 0 1 -8 8 H-22 V3 H-8 A3 3 0 0 0 -8 -3 H-22 Z" fill="#c9d6bb" stroke-width="2.5"/>
+          <path class="b-tips" d="M-22 -8 h5 v5 h-5 z M-22 3 h5 v5 h-5 z" fill="#ff8f3f" stroke-width="2"/>
+        </g>
+      </g>
+      <path d="M34 98 L106 98 L100 136 L40 136 Z" fill="#9fb3a5"/>
+      <path d="M45 115h50" stroke-width="2.5" opacity=".45"/>
+      <g class="b-lid" style="transform-origin:31px 99px">
+        <rect x="31" y="89" width="78" height="11" rx="3" fill="#c9d6bb"/>
+        <rect x="66" y="96" width="8" height="8" rx="1.5" fill="#ff8f3f" stroke-width="2"/>
+        <path d="M52 89 V79 H88 V89" stroke-width="4"/>
+        <g class="b-head" style="transform-origin:70px 80px">
+          <g class="b-antenna" style="transform-origin:58px 41px">
+            <path d="M58 41 V30" stroke-width="2.5"/>
+            <rect x="53" y="24" width="10" height="6" rx="2" fill="#c9d6bb" stroke-width="2"/>
+          </g>
+          <rect x="46" y="40" width="48" height="40" rx="13" fill="#f7f9f1"/>
+          <rect x="93" y="65" width="16" height="7" fill="#f1e6a6" stroke-width="2"/>
+          <path d="M98.5 65v3.2M103.5 65v3.2" stroke-width="2"/>
+          <path class="b-hook" d="M109 62.5 V74.5" stroke-width="3"/>
+          <circle cx="82" cy="50" r="3" fill="#c9d6bb" stroke-width="2"/>
+          <path d="M70 67 L77 74" stroke-width="4.5"/>
+          <circle class="b-lens" cx="62" cy="58" r="11" fill="#b9f3cf" stroke-width="4.5"/>
+          <circle class="b-pupil" cx="64" cy="59" r="4.3" fill="#183a2a" stroke="none"/>
+          <path class="b-eyelid" d="M54.5 57.5 q7.5 6 15 0" stroke-width="3"/>
+          <path class="b-happy" d="M55 61 q7 -7 14 0" stroke-width="3"/>
+        </g>
+      </g>
+      <g class="b-armw" style="transform-origin:103px 104px">
+        <path d="M103 104 L116 120" stroke-width="5"/>
+        <g transform="translate(116 120) rotate(-35)">
+          <rect x="-3.5" y="-2" width="7" height="22" rx="3" fill="#9fb3a5"/>
+          <path d="M-9 20 h18 v4 a9 9 0 0 1 -4 8 v-7 h-10 v7 a9 9 0 0 1 -4 -8 z" fill="#9fb3a5"/>
+        </g>
+      </g>
+    </g>
+    <g class="b-spark" stroke="#ff8f3f" stroke-width="2.5"><path d="M112 60l6-6M118 70l8 0M104 54l0-8"/></g>
+    <g class="b-zz" fill="#183a2a" stroke="none" font-family="ui-rounded, system-ui, sans-serif" font-weight="800"><text x="92" y="38" font-size="17">z</text><text x="105" y="24" font-size="13">z</text></g>
+  </svg>
+  </div></div>
+</section>
+</main>
+<script src="opening.js"></script>
+</body>
+</html>
