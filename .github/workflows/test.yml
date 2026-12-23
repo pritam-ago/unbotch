@@ -56,6 +56,12 @@ jobs:
           UNBOTCH_BREAK_OUT: ${{ runner.temp }}/score.md
       - run: Get-Content "$env:RUNNER_TEMP/score.md" | Add-Content $env:GITHUB_STEP_SUMMARY
         if: always()
+      - run: go test -v -timeout 60m -run TestBreakThings .
+        env:
+          UNBOTCH_BREAK: held
+          UNBOTCH_BREAK_OUT: ${{ runner.temp }}/held.md
+      - run: Get-Content "$env:RUNNER_TEMP/held.md" | Add-Content $env:GITHUB_STEP_SUMMARY
+        if: always()
   test:
     strategy:
       fail-fast: false
