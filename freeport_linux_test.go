@@ -1,5 +1,3 @@
-//go:build !windows
-
 package main
 
 import (
@@ -8,10 +6,10 @@ import (
 	"testing"
 )
 
-// A port held on the machine's network address, as an outbound connection holds its local port,
-// still lets 127.0.0.1 listen, but not unbotch's check, which opens it on every address. So a
-// test port must be picked free on every address: picked on 127.0.0.1 alone, it was once taken
-// this way on a macOS runner, and two tests saw "busy, but no process is listening".
+// On Linux, a port held on the machine's network address, as an outbound connection holds its
+// local port, still lets 127.0.0.1 listen, but not unbotch's check, which opens it on every
+// address. So test ports are picked free on every address. (macOS allows the two together, a
+// probe on a CI runner showed, so there the check doesn't apply.)
 func TestTestPortsAreFreeOnEveryAddress(t *testing.T) {
 	var ip net.IP
 	addrs, _ := net.InterfaceAddrs()

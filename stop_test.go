@@ -31,8 +31,9 @@ func freeTestPorts(t *testing.T) (int, int) {
 	}
 }
 
-// freeTestPort is a port free on every address unbotch's check opens. On Windows, 127.0.0.1
-// only: listening on every address there can bring up a firewall prompt.
+// freeTestPort is a port free on every address unbotch's check opens: on Linux, a port held on
+// the network address passes a 127.0.0.1 check but not unbotch's. On Windows, 127.0.0.1 only:
+// listening on every address there can bring up a firewall prompt.
 func freeTestPort(t *testing.T) int {
 	l, err := net.Listen("tcp", testPortAddr+"0")
 	if err != nil {
