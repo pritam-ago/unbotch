@@ -28,6 +28,7 @@ type running struct {
 	c       *exec.Cmd
 	stdin   io.WriteCloser
 	ready   chan struct{} // closed when its port answers (see watchReady)
+	started chan struct{} // closed when it got past its waits and started
 	stopped chan struct{} // closed when it ended, or won't start
 	code    int
 }
@@ -64,15 +65,15 @@ func startParts(parts []*upPart, o options) int {
 	var order []*running
 	lab := &labels{}
 	for _, p := range parts {
-		r := &running{upPart: p, ready: make(chan struct{}), stopped: make(chan struct{})}
+		r := &running{upPart: p, ready: make(chan struct{}), started: make(chan struct{}), stopped: make(chan struct{})}
 		runs[p.Name], order = r, append(order, r)
 		lab.width = max(lab.width, len(p.Name))
-		if why := checkPart(p, taken); why != "" {
+		if why := checkPart(p, parts, taken); why != "" {
 			upSay(p, "check", red(why))
 			r.fail(1)
 			continue
 		}
-		upSay(p, "check", "ok")
+		upSay(p, "check", checkSummary(p.warnings))
 	}
 	for _, r := range order {
 		if !r.isStopped() && !preparePart(r.upPart) {
@@ -170,6 +171,7 @@ func (r *running) start(runs map[string]*running, o options, lab *labels, brk *b
 	}
 	started()
 	r.c, r.stdin = c, stdin
+	close(r.started)
 	var pumps sync.WaitGroup
 	pumps.Add(2)
 	go func() { defer pumps.Done(); r.pump(stdout, lab, brk) }()
@@ -179,12 +181,41 @@ func (r *running) start(runs map[string]*running, o options, lab *labels, brk *b
 	r.code = exitCode(c.Wait())
 	if !isClosed(quit) {
 		msg := fmt.Sprintf("exit %d", r.code)
-		if r.code != 0 {
+		if r.code != 0 && r.othersGoOn(runs) {
 			msg = red(msg + ". The other parts keep running")
+		} else if r.code != 0 {
+			msg = red(msg)
 		}
 		upSay(r.upPart, "stopped", msg)
 	}
 	close(r.stopped)
+}
+
+// othersGoOn says whether another part is still running, or will still start, now r stopped.
+// One that hasn't started and waits for r, even through another part, won't.
+func (r *running) othersGoOn(runs map[string]*running) bool {
+	for _, o := range runs {
+		if o != r && !o.isStopped() && (isClosed(o.started) || isClosed(r.ready) || !o.waitsFor(r.Name, runs, map[string]bool{})) {
+			return true
+		}
+	}
+	return false
+}
+
+// waitsFor says whether r comes after the part called name, directly or through others.
+func (r *running) waitsFor(name string, runs map[string]*running, seen map[string]bool) bool {
+	for _, a := range r.After {
+		if a == name {
+			return true
+		}
+		if dep := runs[a]; dep != nil && !seen[a] {
+			seen[a] = true
+			if dep.waitsFor(name, runs, seen) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // isReadyOrWait waits for r to be ready, for up to waitLimit, telling waiter what it waits for.
@@ -233,9 +264,17 @@ func (r *running) pump(rd io.Reader, lab *labels, brk *broker) {
 var noPortReady = 3 * time.Second
 
 // watchReady closes ready when the part's port answers. A part without a port is ready once
-// it has kept running for noPortReady: one that crashes at once isn't.
+// its own program has kept running for noPortReady: one that crashes at once isn't. The time
+// before its program starts, while go run compiles it say, doesn't count.
 func (r *running) watchReady() {
 	if r.Port == 0 {
+		for !programRunning(r.c.Process.Pid) {
+			select {
+			case <-r.stopped:
+				return
+			case <-time.After(250 * time.Millisecond):
+			}
+		}
 		select {
 		case <-r.stopped:
 		case <-time.After(noPortReady):
@@ -255,6 +294,25 @@ func (r *running) watchReady() {
 		case <-time.After(250 * time.Millisecond):
 		}
 	}
+}
+
+// notTheProgram are the processes that start a part's program, or build it, but aren't it.
+var notTheProgram = map[string]bool{"unbotch": true, "cmd": true, "conhost": true, "sh": true, "bash": true,
+	"dash": true, "zsh": true, "go": true, "compile": true, "link": true, "asm": true, "cgo": true, "vet": true,
+	"gcc": true, "cc": true, "cc1": true, "collect2": true, "ld": true, "as": true}
+
+// programRunning says whether root's tree holds the part's own program yet: a process that
+// isn't unbotch, a shell, or a build tool.
+func programRunning(root int) bool {
+	tree, names := procTreeNames(root)
+	self, _ := os.Executable()
+	for pid := range tree {
+		n := toolName(names[pid])
+		if n != "" && !notTheProgram[n] && n != toolName(self) {
+			return true
+		}
+	}
+	return false
 }
 
 // stop ends a part: see stopChild.

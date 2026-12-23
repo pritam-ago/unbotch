@@ -249,8 +249,9 @@ func TestScanIsStable(t *testing.T) {
 // One-time steps a project needs before it first runs: migrations and seed data.
 func TestScanSetup(t *testing.T) {
 	pl := scanProject(setup(t, map[string]string{
-		"package.json":                              `{"name":"shop","scripts":{"dev":"next dev","db:seed":"tsx seed.ts","setup":"node setup.js"},"dependencies":{"next":"14","@prisma/client":"5"}}`,
-		"prisma/schema.prisma":                      "datasource db {\n  provider = \"postgresql\"\n}\n",
+		"package.json":         `{"name":"shop","scripts":{"dev":"next dev","db:seed":"tsx seed.ts","setup":"node setup.js"},"dependencies":{"next":"14","@prisma/client":"5"}}`,
+		"prisma/schema.prisma": "datasource db {\n  provider = \"postgresql\"\n}\n",
+
 		"prisma/migrations/0001_init/migration.sql": "CREATE TABLE x();\n",
 	}))
 	got := partOf(t, pl, "shop").Setup

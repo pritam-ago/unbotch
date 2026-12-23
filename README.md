@@ -104,14 +104,28 @@ build, test, run, ready.
   project. -y doesn't skip this.
 - **Checks.** Tools on PATH, ports free (and who holds them), two parts on one
   port, a missing .env when there's a .env.example (offered, never overwritten),
-  databases answering (it says how to start one; it doesn't start it).
+  databases answering (it says how to start one; it doesn't start it). A busy
+  port gets the same fixes as plain unbotch: another port if the code reads
+  PORT, or stopping its owner. When another part points at the busy port,
+  stopping the owner is offered first, and the move second, with a warning.
+  These are always asked, even with -y. Values that both .env and
+  .env.example leave empty are listed by name, and it waits for you to fill
+  them in. A part whose check warned says `check  1 warning`, not `check ok`.
 - **Steps.** Install only when the lock file changed since the last install.
   Setup steps are asked about once each. A build error stops that part; a test
   failure only warns.
 - **Running.** Each part runs as its own unbotch, so crashes are diagnosed as
   usual; output is labelled `server | `, and questions name their part. A part
   with `after` waits until the other part's port answers (up to 60 seconds). If
-  one part fails, the others keep running.
+  one part fails, the others keep running (and it says so only when one is).
+- **Parts without a port** count as ready once their own program has kept
+  running for 3 seconds. For Go, time spent compiling (`go run`) doesn't count.
+  For Node it can't tell a build from the program, because npm runs as node: a
+  part run as `npm run build && node worker.js` counts as ready while it is
+  still building, even if the build then fails. Give such a part a port, or move
+  the build to a `- build: npm run build` line in RUN.md: a build there must
+  succeed before the part runs, and the parts waiting for it don't start if it
+  fails.
 - **Stopping.** Ctrl+C stops every part and everything they started. If unbotch
   itself is killed, its programs stop too (a job object on Windows; elsewhere a
   pipe each child watches, plus Linux's parent-death signal).

@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -13,9 +15,26 @@ func upSay(p *upPart, step, msg string) {
 	say(fmt.Sprintf("%-10s %-8s %s", p.Name, step, msg))
 }
 
+// warn prints a warning from a part's check, and counts it.
+func (p *upPart) warn(msg string) {
+	upSay(p, "check", msg)
+	p.warnings++
+}
+
+// checkSummary is the check line after the checks: ok, or how many warnings.
+func checkSummary(warnings int) string {
+	switch warnings {
+	case 0:
+		return "ok"
+	case 1:
+		return yellow("1 warning")
+	}
+	return yellow(fmt.Sprintf("%d warnings", warnings))
+}
+
 // checkPart checks what a part needs before it starts. It returns why the part can't start,
 // or "", and prints warnings for the rest. taken holds the ports earlier parts claimed.
-func checkPart(p *upPart, taken map[int]string) string {
+func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 	// Tools: the first word of each command.
 	seen := map[string]bool{}
 	for _, cmd := range append([]string{p.Install, p.Build, p.Test, p.Run}, p.Setup...) {
@@ -32,8 +51,8 @@ func checkPart(p *upPart, taken map[int]string) string {
 		return "node isn't installed, or isn't on your PATH"
 	}
 
-	// Ports: free, and not wanted by another part.
-	for _, port := range append([]int{p.Port}, p.MorePorts...) {
+	// Ports: free, and not wanted by another part. A busy one gets the fixes plain unbotch offers.
+	for i, port := range append([]int{p.Port}, p.MorePorts...) {
 		if port == 0 {
 			continue
 		}
@@ -42,7 +61,14 @@ func checkPart(p *upPart, taken map[int]string) string {
 		}
 		if bindErr(port) != nil {
 			d := explainPort(port, nil)
-			return fmt.Sprintf("port %d is busy: %s", port, strings.Join(append([]string{d.Cause}, d.Checks...), "; "))
+			why := fmt.Sprintf("port %d is busy: %s", port, strings.Join(append([]string{d.Cause}, d.Checks...), "; "))
+			upSay(p, "check", yellow(why))
+			if !fixBusyPort(p, all, port, i == 0, d, taken) {
+				return fmt.Sprintf("port %d is busy, and nothing was changed", port)
+			}
+			if i == 0 {
+				port = p.Port // it may have moved
+			}
 		}
 		taken[port] = p.Name
 	}
@@ -52,12 +78,22 @@ func checkPart(p *upPart, taken map[int]string) string {
 	if !exists(env) && exists(example) {
 		if questions.confirm(p.Name+": there's no .env, only .env.example. Create .env from it?") == yes {
 			if err := copyNew(example, env); err != nil {
-				upSay(p, "check", yellow("couldn't create .env: ")+err.Error())
+				p.warn(yellow("couldn't create .env: ") + err.Error())
 			} else {
 				upSay(p, "check", "created .env from .env.example. Fill in its values if they're placeholders")
 			}
 		} else {
-			upSay(p, "check", yellow("no .env: ")+"the app may miss its settings")
+			p.warn(yellow("no .env: ") + "the app may miss its settings")
+		}
+	}
+	if names := emptyInBoth(env, example); len(names) > 0 {
+		list := strings.Join(names, ", ")
+		if questions.wait(p.Name + ": fill in " + list + " in .env, then press Enter") {
+			if names = emptyInBoth(env, example); len(names) > 0 {
+				p.warn(yellow("still empty in .env: " + strings.Join(names, ", ")))
+			}
+		} else {
+			p.warn(yellow("empty in .env: "+list) + ". Fill them in if the app needs them")
 		}
 	}
 
@@ -67,9 +103,26 @@ func checkPart(p *upPart, taken map[int]string) string {
 		if port == "" || listening("127.0.0.1:"+port) || listening("[::1]:"+port) {
 			continue
 		}
-		upSay(p, "check", yellow(n+" isn't answering on port "+port+". ")+howToStart(p.dir, n))
+		p.warn(yellow(n+" isn't answering on port "+port+". ") + howToStart(p.dir, n))
 	}
 	return ""
+}
+
+// emptyInBoth lists the names .env leaves empty that .env.example leaves empty too: values
+// the user is meant to fill in. Only names: values are never shown.
+func emptyInBoth(env, example string) []string {
+	if !exists(env) || !exists(example) {
+		return nil
+	}
+	have, want := parseEnvFile(env), parseEnvFile(example)
+	var names []string
+	for k, v := range have {
+		if w, ok := want[k]; ok && v == "" && w == "" {
+			names = append(names, k)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // copyNew copies a file to a path that must not exist yet.
@@ -117,4 +170,118 @@ func howToStart(dir, service string) string {
 		return "Start it, for example: brew services start " + service
 	}
 	return "Start it, for example: sudo systemctl start " + service
+}
+
+// fixBusyPort offers what plain unbotch offers for a busy port: another port, if it's the
+// part's main port and its code reads PORT, and stopping the owner, with all of stopOwner's
+// checks. Another port comes first, unless another part points at the busy one: then stopping
+// the owner comes first, and the move is asked second, with that warning. It always asks, even
+// with -y. It returns true once the part can start.
+func fixBusyPort(p *upPart, all []*upPart, port int, main bool, d *Diagnosis, taken map[int]string) bool {
+	type offer struct {
+		Fix
+		warnings []string // shown just before it's asked
+	}
+	var offers []offer
+	for _, f := range d.Fixes {
+		offers = append(offers, offer{Fix: f})
+	}
+	if main && !strings.Contains(p.Run, "PORT=") {
+		if f, n, _ := grepIn(p.dir, ".", 3, srcExts, readsPort); f != "" {
+			if free := freeFor(port, all, taken); free > 0 {
+				var warnings []string
+				for _, m := range pointsAt(p, all, port) {
+					warnings = append(warnings, fmt.Sprintf("%s points at port %d: it would still use the old port", m, port))
+				}
+				move := offer{Fix: Fix{Desc: fmt.Sprintf("run on port %d instead (your code reads PORT: %s:%d)", free, f, n),
+					Apply: func() error {
+						p.Port, p.Env = free, setVar(p.Env, "PORT", strconv.Itoa(free))
+						p.warnings += len(warnings) // they still point at the old port
+						return nil
+					}}, warnings: warnings}
+				if len(warnings) == 0 {
+					offers = append([]offer{move}, offers...)
+				} else {
+					offers = append(offers, move)
+				}
+			}
+		}
+	}
+	for _, o := range offers {
+		for _, w := range o.warnings {
+			upSay(p, "check", yellow(w))
+		}
+		switch questions.confirm(p.Name + ": " + o.Desc + "?") {
+		case yes:
+			if err := o.Apply(); err != nil {
+				upSay(p, "check", red("that didn't work: ")+err.Error())
+				return false
+			}
+			upSay(p, "check", green("done: ")+o.Desc)
+			return true
+		case noOne:
+			upSay(p, "check", dim("no fix applied: run unbotch up in a terminal to answer"))
+			return false
+		}
+	}
+	return false
+}
+
+var srcExts = []string{".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx", ".go", ".py", ".java"}
+
+// freeFor finds a free port after port that no part has claimed or plans to use.
+func freeFor(port int, all []*upPart, taken map[int]string) int {
+	used := func(n int) bool {
+		if taken[n] != "" {
+			return true
+		}
+		for _, q := range all {
+			if q.Port == n || containsInt(q.MorePorts, n) {
+				return true
+			}
+		}
+		return false
+	}
+	for f := freePort(port); f > 0; f = freePort(f) {
+		if !used(f) {
+			return f
+		}
+	}
+	return 0
+}
+
+// pointsAt lists where the other parts point at port: their config files and their env lines.
+func pointsAt(p *upPart, all []*upPart, port int) []string {
+	var found []string
+	inside := func(path, dir string) bool {
+		rel, err := filepath.Rel(dir, path)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
+	for _, q := range all {
+		if q == p || filepath.Clean(q.dir) == filepath.Clean(p.dir) {
+			continue
+		}
+		for _, f := range portMentionsIn(q.dir, port, func(f string) bool { return inside(f, p.dir) }) {
+			rel, _ := filepath.Rel(q.dir, f)
+			found = append(found, fmt.Sprintf("%s (%s)", q.Name, filepath.ToSlash(filepath.Join(q.Folder, rel))))
+		}
+		for _, e := range q.Env {
+			if pointsAtPort(port).MatchString(e) {
+				k, _, _ := strings.Cut(e, "=")
+				found = append(found, fmt.Sprintf("%s (its env %s)", q.Name, k))
+			}
+		}
+	}
+	return found
+}
+
+// setVar sets k=v in env, replacing an earlier k.
+func setVar(env []string, k, v string) []string {
+	for i, e := range env {
+		if strings.HasPrefix(e, k+"=") {
+			env[i] = k + "=" + v
+			return env
+		}
+	}
+	return append(env, k+"="+v)
 }

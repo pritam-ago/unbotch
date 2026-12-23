@@ -54,6 +54,12 @@ For comparison, the seen set (the projects last night's fixes were made for) was
   is tested for a compose file and its absence. No real database was started (as asked).
 - **32-bit Windows**: the job object's settings are laid out for 64-bit.
 - **A part that isn't Node or Go** is skipped with a note; nothing more.
+- **A Node part without a port that builds before it runs** (`npm run build && node
+  worker.js`) counts as ready while it builds: npm and the build are both `node`, and
+  there's no reliable way to tell them apart. An experiment, a 2-second build that then
+  fails, counted as ready after 611 ms and again after 684 ms. The README says to give
+  such a part a port or a `build` line; a test shows a failed `build` line stops the part
+  and the parts waiting for it.
 
 ## Decisions
 
@@ -110,6 +116,29 @@ For comparison, the seen set (the projects last night's fixes were made for) was
   existed. Two failed first because of mistakes in the tests (label padding, reading the
   output too early), not in unbotch. The `env` gap they exposed was fixed test-first.
 
+### Task 12 (follow-up fixes): the test that failed once
+- **Which tests.** A full run after the six fixes failed once. Two more verbose full runs
+  found it: TestUpSamePortAndFailedDependency and TestUpOthersKeepRunningOnlyIfTrue both
+  failed in the same run (run 1).
+- **Why. The cause was in unbotch, not the tests.** A part without a port counted as ready
+  3 seconds after unbotch started it. With `go run`, compiling is part of that time. Under
+  the full suite's load the build took over 3 seconds, so a program that crashed as soon as
+  it ran had already counted as ready, and the part waiting for it started. The logs show
+  `app run` after `db run` and before `db stopped`. A user on a slow machine or with a cold
+  build cache would see the same thing.
+- **Fix.** The 3 seconds now start when the part's own program runs: a process in its tree
+  that isn't unbotch, a shell or a Go build tool. TestPortlessReadyNotWhileBuilding
+  reproduces the failure without depending on load: a stand-in `go` process stays alive
+  past the ready time, then fails. It failed before the fix and passes after.
+- **Counts, after the fix:**
+  - alone: 0 failures in 50 runs;
+  - beside the full suite: 0 failures in 20 runs;
+  - the full suite: 8 passes, 0 failures (6 in a loop stopped by low memory, 2 beside the
+    20 runs).
+- **My own mistake.** My first script for the 20 runs ran from the wrong folder, so those
+  runs never started. Its suite loop never stopped, and the system ended it for low memory.
+  Its 20 "failures" are not counted above. I fixed the script and ran the 20 again.
+
 ### On this machine
 - MongoDB on 27017 and your own unbotch running touchybandit were left alone. I stopped only
   processes my own test runs left behind, after checking their paths.
@@ -140,7 +169,10 @@ Below, `unbotch` means `.\unbotch.exe`.
    The api, worker and web go away with it, and 18501 is free.
 7. Hold the port first: `python -m http.server 18501 --bind 127.0.0.1`, then `unbotch up`.
    You should see `api check port 18501 is busy: ... python.exe (PID ...) is listening on
-   it` and `api stopped, so worker isn't started` (and web).
+   it`, then `api: stop python.exe (PID ...) and the programs it started?`. Say n: since
+   worker's env API_URL points at port 18501, the move comes second, after that warning:
+   `api: run on port 18503 instead (your code reads PORT: ...)?`. Say n again: `api
+   stopped, so worker isn't started` (and web).
 8. `unbotch up wbe`: `no part called "wbe". Did you mean web?`
 9. Add `- env: CRASH=1` under worker in RUN.md, then `unbotch up` (it asks again, since RUN.md
    changed): the worker's error, unbotch's diagnosis of it, `worker stopped exit 2. The

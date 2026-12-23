@@ -13,8 +13,9 @@ import (
 // upPart is a part of the plan as unbotch up sees it.
 type upPart struct {
 	*Part
-	kind string // "node" or "go"
-	dir  string // the part's folder, absolute
+	kind     string // "node" or "go"
+	dir      string // the part's folder, absolute
+	warnings int    // what its check warned about
 }
 
 // loadPlan reads RUN.md, or scans the folder when there's none. text is what trust is about.

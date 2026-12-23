@@ -98,12 +98,22 @@ var configExt = map[string]bool{".js": true, ".mjs": true, ".cjs": true, ".ts": 
 // port, like http://localhost:5000 in a frontend's proxy setting. Other servers that only
 // listen on the same port don't point at it, so they don't count.
 func portMentions(port int, skip string) []string {
-	re := regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s'"/]*:` + strconv.Itoa(port) + `\b`)
+	return portMentionsIn(".", port, func(p string) bool { return filepath.Clean(p) == filepath.Clean(skip) })
+}
+
+// pointsAtPort matches an address with port in it, like http://localhost:5000.
+func pointsAtPort(port int) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s'"/]*:` + strconv.Itoa(port) + `\b`)
+}
+
+// portMentionsIn is portMentions in the folder root, leaving out the files skip says to.
+func portMentionsIn(root string, port int, skip func(string) bool) []string {
+	re := pointsAtPort(port)
 	var found []string
-	walk(func(p string) bool {
+	walkFrom(root, func(p string) bool {
 		base := filepath.Base(p)
 		env := strings.HasPrefix(base, ".env")
-		if filepath.Clean(p) == filepath.Clean(skip) || strings.HasSuffix(base, "-lock.json") || (!env && !configExt[filepath.Ext(p)]) {
+		if skip(p) || strings.HasSuffix(base, "-lock.json") || (!env && !configExt[filepath.Ext(p)]) {
 			return true
 		}
 		if st, err := os.Stat(p); err != nil || st.Size() > 1<<20 {

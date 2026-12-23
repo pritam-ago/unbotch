@@ -20,6 +20,7 @@ const (
 // asker asks yes/no questions. A terminal answers in real use; tests answer for it.
 type asker interface {
 	confirm(question string) answer
+	wait(msg string) bool
 }
 
 // askParent: run by unbotch up, which asks for us, one part at a time. Read once and cleared,
@@ -85,6 +86,22 @@ func (t *terminal) confirm(q string) answer {
 		return yes
 	}
 	return no // anything else, an empty line included
+}
+
+// wait: unbotch up doesn't wait for a part's program, so nobody presses Enter here.
+func (a *parentAsker) wait(msg string) bool { return false }
+
+// wait shows msg and waits for Enter. It returns false when nobody can press it.
+func (t *terminal) wait(msg string) bool {
+	if !t.tty {
+		return false
+	}
+	if t.r == nil {
+		t.r = bufio.NewReader(t.in)
+	}
+	fmt.Fprintf(os.Stderr, "%s ", msg)
+	s, err := t.r.ReadString('\n')
+	return err == nil || s != ""
 }
 
 // askFix offers one fix. Without anyone to answer, it says how to get it applied.
