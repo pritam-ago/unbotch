@@ -999,6 +999,24 @@ var (
 	notSetup = regexp.MustCompile(`(?i)docker|compose|kubectl|makemigrations|\b(?:down|reset|drop|rollback|destroy|fresh|new|remove|delete|undo)\b`)
 )
 
+// placeholder marks a command shown as an example, not a step: [email], {name}, YOUR_KEY, ...,
+// a // comment, or the words example or e.g.
+var placeholder = regexp.MustCompile(`(?i)\[[^\]]*\]|\{[^}]*\}|\byour[_-]|\.\.\.|//|\bexample\b|\be\.g\.`)
+
+// runScript is npm, yarn or pnpm running one of the package's scripts.
+var runScript = regexp.MustCompile(`^(?:npm run(?:-script)?|yarn(?: run)?|pnpm(?: run)?)\s+([\w:.-]+)`)
+
+// scriptExists says whether cmd can run in the part's folder: a package script it names must be
+// in that folder's package.json. Other commands aren't checked.
+func scriptExists(root, folder, cmd string) bool {
+	m := runScript.FindStringSubmatch(cmd)
+	if m == nil {
+		return true
+	}
+	pkg := readJSONPkg(filepath.Join(root, folder, "package.json"))
+	return pkg != nil && pkg.Scripts[m[1]] != ""
+}
+
 // readmeSetup adds the setup commands a part's README shows, as commands in code blocks.
 // Some only the README knows, like flask forge.
 func readmeSetup(root string, pl *Plan) {
@@ -1017,7 +1035,8 @@ func readmeSetup(root string, pl *Plan) {
 				}
 				cmd := strings.TrimSpace(strings.TrimPrefix(t, "$"))
 				if !(inCode || strings.HasPrefix(t, "$ ")) || !setupWord.MatchString(cmd) || !commandLike.MatchString(cmd) ||
-					strings.ContainsAny(cmd, "#<>") || notSetup.MatchString(cmd) || contains(p.Setup, cmd) {
+					strings.ContainsAny(cmd, "#<>") || notSetup.MatchString(cmd) || placeholder.MatchString(cmd) ||
+					!scriptExists(root, p.Folder, cmd) || contains(p.Setup, cmd) {
 					continue
 				}
 				p.Setup = append(p.Setup, cmd)
