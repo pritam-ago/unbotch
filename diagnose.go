@@ -13,7 +13,7 @@ import (
 type rule func(t *Target, r *Result) *Diagnosis
 
 func diagnose(t *Target, r *Result) *Diagnosis {
-	rules := []rule{notFound, portRule, envRule, ipv6Local, refused, dbRules, netRules, dockerRules}
+	rules := []rule{notFound, portRule, envRule, patternRules, ipv6Local, refused, dbRules, netRules, dockerRules}
 	switch t.Lang {
 	case "python":
 		rules = append(rules, pythonMore, pythonRules)
@@ -172,12 +172,12 @@ func notFound(t *Target, r *Result) *Diagnosis {
 var readsPort = regexp.MustCompile(`process\.env\.PORT\b|process\.env\[["']PORT["']\]|(?:Getenv|LookupEnv|getenv|environ\.get|get)\(\s*["']PORT["']|environ\[["']PORT["']\]`)
 
 func portRule(t *Target, r *Result) *Diagnosis {
-	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|port \d+ (is|was) (already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|EACCES.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated`).MatchString(r.out) {
+	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|already running on port \d+|port \d+ (is|was) (already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|EACCES.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated`).MatchString(r.out) {
 		return nil
 	}
 	port := 0
 	for _, re := range []string{`(?i)EADDRINUSE[^\n]*?:(\d{2,5})\b`, `EACCES[^\n]*?:(\d{2,5})\b`, `listen tcp[^\n]*?:(\d{2,5}): bind`, `Bind for [^\s]*?:(\d{2,5}) failed`,
-		`(?i)port (\d{2,5}) (?:is|was)`, `(?i)in use[^\n]*?:(\d{2,5})\b`, `(?i):(\d{2,5})[^\n]*in use`, `\('[^']*', (\d{2,5})\)`} {
+		`(?i)port (\d{2,5}) (?:is|was)`, `(?i)already running on port (\d{2,5})`, `(?i)in use[^\n]*?:(\d{2,5})\b`, `(?i):(\d{2,5})[^\n]*in use`, `\('[^']*', (\d{2,5})\)`} {
 		if m := find(re, r.out); m != nil {
 			port, _ = strconv.Atoi(m[1])
 			break
@@ -333,6 +333,17 @@ func refused(t *Target, r *Result) *Diagnosis {
 	if s := services[m[2]]; s != "" {
 		d.Cause += " (" + s + "'s usual port)"
 		what = s
+	}
+	if what == "nothing" {
+		if p, err := strconv.Atoi(m[2]); err == nil {
+			for _, n := range findNeeds(".", ".", nil, nil) {
+				if !n.Remote && n.Port == p {
+					what = serviceLabel(n.Service)
+					d.Cause += fmt.Sprintf(", where the app expects %s (%s)", what, n.From)
+					break
+				}
+			}
+		}
 	}
 	if listening(addr) {
 		d.check("that port is accepting connections now, so the server was probably still starting")
