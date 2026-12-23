@@ -117,6 +117,9 @@ func loop(t *Target, o options) int {
 		if r.live != nil && (r.restart || r.interrupted) {
 			d = r.live // found while it ran, and already shown. It has stopped now: offer the fix
 		} else if r.ok() || r.interrupted {
+			if r.ok() || len(t.seenPorts) > 0 { // it ran fine: remember the project as it is now
+				recordGood(t, toolVersions(t.Lang))
+			}
 			if len(applied) > 0 {
 				say(green("\nWorking. What fixed it:"))
 				for _, f := range applied {
@@ -130,7 +133,7 @@ func loop(t *Target, o options) int {
 		}
 		if d == nil {
 			start := time.Now()
-			d = diagnose(t, r)
+			d = diagnoseWithChanges(t, r, toolVersions(t.Lang))
 			if d.Cause == last {
 				say(yellow("\nThat fix didn't solve it."))
 			}

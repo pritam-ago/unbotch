@@ -273,6 +273,7 @@ func linkParts(pl *Plan) {
 
 type nodePkg struct {
 	Name            string            `json:"name"`
+	Version         string            `json:"version"`
 	Main            string            `json:"main"`
 	Proxy           string            `json:"proxy"`
 	Scripts         map[string]string `json:"scripts"`
@@ -294,6 +295,18 @@ func readJSONPkg(path string) *nodePkg {
 		return nil
 	}
 	return &p
+}
+
+// allDeps is its dependencies and devDependencies together.
+func (p *nodePkg) allDeps() map[string]string {
+	m := map[string]string{}
+	for k, v := range p.DevDependencies {
+		m[k] = v
+	}
+	for k, v := range p.Dependencies {
+		m[k] = v
+	}
+	return m
 }
 
 func (p *nodePkg) has(dep string) bool {

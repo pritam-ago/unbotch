@@ -235,7 +235,7 @@ func runBreak(t *testing.T, c breakCase) breakResult {
 		r.score, r.detail = "FIXED", firstLine(text[strings.Index(text, "Fixing: ")+8:])
 	case why == "" || strings.Contains(why, "I don't recognise"):
 		r.score, r.detail = "DOESN'T KNOW", cause
-	case echoed(text, cause):
+	case echoed(text, cause) || strings.HasPrefix(cause, "the program stopped with its own error"):
 		r.score, r.detail = "DOESN'T KNOW", "(repeats the error) "+cause
 	case containsAny(low, c.want):
 		r.score, r.detail = "EXPLAINED", cause

@@ -270,7 +270,8 @@ func nodeRules(t *Target, r *Result) *Diagnosis {
 		if strings.Contains(m[2], "ENOENT") || strings.Contains(m[2], "EACCES") {
 			return nil
 		}
-		return &Diagnosis{Cause: m[1] + ": " + m[2]}
+		// No rule knows it: say so, and repeat the program's own words rather than guess.
+		return &Diagnosis{Cause: "the program stopped with its own error: " + m[1] + ": " + m[2], echo: true}
 	}
 	return nil
 }

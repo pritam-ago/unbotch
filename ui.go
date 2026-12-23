@@ -41,6 +41,7 @@ type Diagnosis struct {
 	Fixes  []Fix
 	ok     bool
 	live   bool // found while the program still runs
+	echo   bool // no rule knew it: the cause only repeats the program's own error
 }
 
 func (d *Diagnosis) check(f string, a ...any) { d.Checks = append(d.Checks, fmt.Sprintf(f, a...)) }
@@ -65,7 +66,7 @@ func (d *Diagnosis) print(took time.Duration) {
 	for _, a := range d.Advice {
 		say("  " + bold("try") + "      " + a)
 	}
-	if !d.ok && len(d.Fixes) == 0 && !strings.HasPrefix(d.Cause, "I don't recognise") {
+	if !d.ok && len(d.Fixes) == 0 && !d.echo && !strings.HasPrefix(d.Cause, "I don't recognise") {
 		say(dim("  I can only explain this one: the change is yours to make"))
 	}
 	if took > 0 {
