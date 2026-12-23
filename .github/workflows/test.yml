@@ -5,6 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
+  gofmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - run: go version
+      - name: gofmt -l
+        run: |
+          f=$(gofmt -l .)
+          if [ -n "$f" ]; then
+            echo "gofmt wants changes in:"; echo "$f"
+            gofmt -d .
+            exit 1
+          fi
   test:
     strategy:
       fail-fast: false
