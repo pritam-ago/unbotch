@@ -101,6 +101,40 @@ var parentPipe = func() *os.File {
 	return os.NewFile(3, "unbotch up")
 }()
 
+// batchHosts are what's left of a program that ran through a .cmd or .bat file, like npm, once
+// the program itself has ended.
+var batchHosts = map[string]bool{"cmd": true, "conhost": true}
+
+// endBatchQuestion: after Ctrl+C, a .cmd file's cmd.exe asks "Terminate batch job (Y/N)?" and
+// waits for an answer, though the program it ran has already stopped. Once nothing but cmd.exe
+// is left, the question is all that's keeping it, so it ends it. (The question's words depend
+// on Windows' language; what's left running doesn't.)
+func endBatchQuestion(pid int, done <-chan struct{}) {
+	for {
+		select {
+		case <-done:
+			return
+		case <-time.After(200 * time.Millisecond):
+		}
+		if onlyBatchLeft(pid) {
+			stopTree(pid)
+			say(dim("\n(the program had stopped, so I ended the batch file that was asking about it: nothing to answer)"))
+			return
+		}
+	}
+}
+
+// onlyBatchLeft says whether every process left in pid's tree is a cmd.exe or a conhost.
+func onlyBatchLeft(pid int) bool {
+	tree, names := procTreeNames(pid)
+	for p := range tree {
+		if n := toolName(names[p]); n != "" && !batchHosts[n] {
+			return false
+		}
+	}
+	return len(tree) > 0
+}
+
 // tail keeps the last part of the output; errors are nearly always at the end.
 // It is read while the program writes to it, so every access holds the lock.
 type tail struct {
@@ -244,6 +278,8 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 				stopped.Store(true)
 				if s != os.Interrupt { // Ctrl+C already reaches the child from the terminal
 					stopTree(c.Process.Pid)
+				} else if runtime.GOOS == "windows" {
+					go endBatchQuestion(c.Process.Pid, done)
 				}
 			case <-done:
 				return
