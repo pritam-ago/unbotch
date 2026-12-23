@@ -273,7 +273,7 @@ Promise.all([reach(port(env.MONGODB_URI)), reach(port(env.S3_ENDPOINT))]).then((
 	}
 	t.Cleanup(func() { syscall.Kill(-c.Process.Pid, syscall.SIGKILL) })
 	text := waitOut(t, &out, "Start MongoDB and MinIO/S3 storage with the project's compose file")
-	for _, w := range []string{"MONGO_PORT=" + ms, "docker-compose.yml:", "server/.env:3 MONGODB_URI"} {
+	for _, w := range []string{"MONGO_PORT=" + ms, "docker-compose.yml:", "server/.env:2 MONGODB_URI"} {
 		if !strings.Contains(text, w) {
 			t.Errorf("before starting, the port difference and its .env line: missing %q:\n%s", w, text)
 		}
