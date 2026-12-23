@@ -1,0 +1,26 @@
+name: Idea
+description: Something unbotch could do. Please start here before a big pull request.
+labels: ["idea"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What happened, or what took too long, that unbotch could have helped with?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What should unbotch do? Keep in mind it has no LLM, never edits your code, and asks before anything that lasts beyond one run.
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Would you like to build it?
+      options:
+        - "Yes"
+        - "Maybe, with some help"
+        - "No"
