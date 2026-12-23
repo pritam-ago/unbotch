@@ -13,3 +13,13 @@
 # - Pin each to its default branch's latest commit at the time of the search.
 # - Only repository metadata is read to choose: no code is opened or run before the score.
 # Run only in the manual real-projects workflow, with no secrets.
+jigar-sable/instagram-mern 50e76f3c961553fd8ed5b09145c6063a75d8580b
+aelassas/bookcars dbfa1c64da4b52cdaf07938eae4f1572e03a6913
+shamahoque/mern-marketplace bf3fc45e7782b13dcaefdae8939c621a3c9a65e3
+georgesimos/cinema-plus a121ebea0c39f270e98bf746597c7ccc68674c93
+Dokploy/dokploy a03cbae69e5c3d4f856866232214682a65a183b4
+Portabase/portabase 378623577db9838503ce2bc603a19d87481a43d3
+marclou/mailcheap 73dad0fa0dee046e3c8baffba028bee5eaf1a74c
+linnovate/mean 5c12e1303c911345f17229ce0b5efbfd3e0a32df
+madhums/node-express-mongoose-demo 8a134ab5deeef553d6de51d91d4ed8ee378acace
+afteracademy/nodejs-backend-architecture-typescript 9a49d09c77d9c58772cb724f4c4fa144a66b68d4
