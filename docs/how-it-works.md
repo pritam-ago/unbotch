@@ -27,8 +27,9 @@ rounds. Each round:
 2. If it worked, print what fixed it, if anything, and stop.
 3. Otherwise `diagnose(t, r)` returns a `*Diagnosis`: the cause, facts it checked,
    advice, and possible `Fix`es.
-4. Pick the first fix not tried yet. A `Safe` fix runs without asking under `-y`;
-   any other is asked about with `ask`.
+4. `chooseFix` (in ask.go) picks a fix: under `-y` the first safe one; otherwise
+   it asks about each in turn, and a no moves on to the next. It gives up when all
+   are refused, or when nobody is there to answer.
 5. `fix.Apply()` changes the Target (a flag, an environment variable, a command)
    or runs something (`npm install`). Then go round again.
 
@@ -165,11 +166,51 @@ Then:
 - `linkParts` makes a frontend wait for its backend;
 - each need gets a "when it fails" rule.
 
+A part's `Setup` holds one-time steps (from scripts, migrations folders, or commands in
+the README's code blocks), and `Port` plus `MorePorts` its ports.
+
 plan.go holds the `Plan` type, `RunMD` (writing RUN.md), `parseRunMD` (reading it
 back, with line numbers in errors) and the `plan` and `init` commands. Nothing here
 runs anything from the project: it only reads files.
 
-## 11. Tests
+## 11. ask.go: questions
+
+Every yes/no question goes through one small interface:
+
+    type asker interface { confirm(question string) answer }
+
+Go idea: **interfaces**. Any type with a `confirm` method is an `asker`. In real use
+it's `terminal`, which reads a line from your keyboard. When unbotch up runs a part,
+it's `parentAsker`, which sends the question to unbotch up and reads the answer
+back. Tests use a terminal fed from a string. The code that asks never knows which
+it has.
+
+## 12. unbotch up
+
+In reading order:
+
+- **up.go**: `upCommand` loads the plan (`loadPlan`: RUN.md, or a scan), picks the
+  parts, puts them in `after` order (`upOrder`), and prints the steps for `-n`.
+- **trust.go**: `askTrust` shows the commands and asks; the answer is a line in
+  `trusted.txt` in your config folder: the plan's SHA-256 hash and the folder.
+- **upcheck.go**: `checkPart`: tools, ports, .env, databases. `howToStart` reads the
+  compose file to say how to start a database.
+- **upsteps.go**: `preparePart`: install (only when `needsInstall` says the lock file
+  changed), setup steps (asked once each), build, test. State lives in
+  `marker` files in the config folder.
+- **upmany.go**: `startParts` runs the parts. Each `running` part has two channels:
+  `ready` closes when its port answers, `stopped` when it ends. A part with `after`
+  waits on its dependency's channels with `select`, which waits on whichever
+  happens first: ready, stopped, Ctrl+C, or 60 seconds. `pump` labels each output
+  line and passes questions to the `broker`, whose mutex makes sure only one
+  question is on screen at a time.
+- **uprun.go**: `childUnbotch` builds the command that runs a part as its own
+  unbotch; `stopChild` gives it 5 seconds after Ctrl+C, then ends its tree.
+- **job_windows.go**, **job_other.go**, **pdeath_linux.go**: what makes the programs
+  stop if unbotch up is killed. Go idea: `syscall.NewLazyDLL` calls a Windows
+  function Go has no wrapper for, here `CreateJobObjectW`.
+
+## 13. Tests
 
 Go idea: **tests**. Files ending in `_test.go` are only built by `go test`. Each
 `func TestXxx(t *testing.T)` is a test; `t.Errorf` marks it failed and carries on,
@@ -181,5 +222,9 @@ and `t.Fatalf` stops it.
 - `cases` is a table of broken programs with what the output must and mustn't say.
 - more_rules_test.go feeds real error text straight to `diagnose`.
 - scan_test.go and scanfix_test.go scan made-up projects.
+- ask_test.go answers questions through a terminal reading a string, and gives the
+  loop a fake `runner`, so it can be tested without running programs.
+- prove_test.go starts the two projects in `testdata/` with unbotch up, in the
+  situations that go wrong, and checks that nothing is left behind after each stop.
 - Tests never depend on this machine. They use ports they just found free, and
   stop only processes they started themselves.
