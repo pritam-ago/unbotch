@@ -49,6 +49,12 @@ type console struct {
 // process's environment.
 func startConsole(t *testing.T, dir string, env []string, args ...string) *console {
 	t.Helper()
+	return startConsoleExe(t, bin, dir, env, args...)
+}
+
+// startConsoleExe is startConsole for any program.
+func startConsoleExe(t *testing.T, exe, dir string, env []string, args ...string) *console {
+	t.Helper()
 	if err := createPseudoConsole.Find(); err != nil {
 		t.Skip("no pseudo console on this Windows: ", err)
 	}
@@ -86,7 +92,7 @@ func startConsole(t *testing.T, dir string, env []string, args ...string) *conso
 	// redirected ones (microsoft/terminal issue 4380).
 	si.Flags = syscall.STARTF_USESTDHANDLES
 
-	cmdLine := syscall.EscapeArg(bin)
+	cmdLine := syscall.EscapeArg(exe)
 	for _, a := range args {
 		cmdLine += " " + syscall.EscapeArg(a)
 	}

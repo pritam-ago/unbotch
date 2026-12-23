@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-var color = isTTY(os.Stderr) && os.Getenv("NO_COLOR") == ""
+var color = isTTY(os.Stderr) && os.Getenv("NO_COLOR") == "" && coloursWork(os.Stderr)
 
 func paint(c, s string) string {
 	if !color {
