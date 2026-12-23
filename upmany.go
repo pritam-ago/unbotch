@@ -1,0 +1,259 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"os/signal"
+	"strings"
+	"sync"
+	"syscall"
+	"time"
+)
+
+// waitLimit is how long a part waits for the parts it comes after.
+var waitLimit = 60 * time.Second
+
+// running is a part unbotch up has started, or is about to.
+type running struct {
+	*upPart
+	c       *exec.Cmd
+	stdin   io.WriteCloser
+	ready   chan struct{} // closed when its port answers (see watchReady)
+	stopped chan struct{} // closed when it ended, or won't start
+	code    int
+}
+
+// labels prints each part's output, one line at a time, as "name | line".
+type labels struct {
+	mu    sync.Mutex
+	width int
+}
+
+func (l *labels) line(name, s string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	say(dim(fmt.Sprintf("%-*s | ", l.width, name)) + s)
+}
+
+// broker asks the user one question at a time, naming the part that asks.
+type broker struct{ mu sync.Mutex }
+
+func (b *broker) ask(part, q string) answer {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return questions.confirm(part + ": " + q)
+}
+
+// startParts checks and prepares every part, then runs them, each after the parts it waits
+// for. One part failing doesn't stop the others. Ctrl+C stops them all.
+func startParts(parts []*upPart, o options) int {
+	if err := stopWithMe(); err != nil {
+		say(yellow("unbotch up: ") + "if unbotch is killed, its programs may keep running: " + err.Error())
+	}
+	runs := map[string]*running{}
+	taken := map[int]string{}
+	var order []*running
+	lab := &labels{}
+	for _, p := range parts {
+		r := &running{upPart: p, ready: make(chan struct{}), stopped: make(chan struct{})}
+		runs[p.Name], order = r, append(order, r)
+		lab.width = max(lab.width, len(p.Name))
+		if why := checkPart(p, taken); why != "" {
+			upSay(p, "check", red(why))
+			r.fail(1)
+			continue
+		}
+		upSay(p, "check", "ok")
+	}
+	for _, r := range order {
+		if !r.isStopped() && !preparePart(r.upPart) {
+			r.fail(1)
+		}
+	}
+
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sig)
+	quit := make(chan struct{})
+	brk := &broker{}
+	for _, r := range order {
+		if !r.isStopped() {
+			go r.start(runs, o, lab, brk, quit)
+		}
+	}
+	all := make(chan struct{})
+	go func() {
+		for _, r := range order {
+			<-r.stopped
+		}
+		close(all)
+	}()
+	select {
+	case <-all:
+	case s := <-sig:
+		close(quit)
+		say(bold("\nunbotch up: ") + "stopping every part")
+		var wg sync.WaitGroup
+		for _, r := range order {
+			if r.c != nil && r.c.Process != nil {
+				wg.Add(1)
+				go func(r *running) { defer wg.Done(); r.stop(s != os.Interrupt) }(r)
+			}
+		}
+		wg.Wait()
+		<-all
+		say(bold("unbotch up: ") + "everything stopped")
+		return 0
+	}
+	code := 0
+	for _, r := range order {
+		if r.code != 0 {
+			code = 1
+		}
+	}
+	return code
+}
+
+func (r *running) isStopped() bool {
+	select {
+	case <-r.stopped:
+		return true
+	default:
+		return false
+	}
+}
+
+func (r *running) fail(code int) {
+	r.code = code
+	close(r.stopped)
+}
+
+// start waits for the parts r comes after, then runs it and follows it until it ends.
+func (r *running) start(runs map[string]*running, o options, lab *labels, brk *broker, quit <-chan struct{}) {
+	for _, a := range r.After {
+		dep := runs[a]
+		if dep == nil {
+			continue // not part of this run
+		}
+		if !dep.isReadyOrWait(r, quit) {
+			if !isClosed(quit) {
+				upSay(r.upPart, "skipped", red(a+" stopped, so "+r.Name+" isn't started"))
+			}
+			r.fail(1)
+			return
+		}
+	}
+	if isClosed(quit) {
+		r.fail(0)
+		return
+	}
+	upSay(r.upPart, "run", r.Run)
+	c := childUnbotch(r.upPart, o)
+	c.Env = append(c.Env, "UNBOTCH_ASK=parent")
+	stdin, _ := c.StdinPipe()
+	stdout, _ := c.StdoutPipe()
+	stderr, _ := c.StderrPipe()
+	started := watchParent(c)
+	if err := c.Start(); err != nil {
+		upSay(r.upPart, "run", red("couldn't start: ")+err.Error())
+		r.fail(1)
+		return
+	}
+	started()
+	r.c, r.stdin = c, stdin
+	var pumps sync.WaitGroup
+	pumps.Add(2)
+	go func() { defer pumps.Done(); r.pump(stdout, lab, brk) }()
+	go func() { defer pumps.Done(); r.pump(stderr, lab, brk) }()
+	go r.watchReady()
+	pumps.Wait()
+	r.code = exitCode(c.Wait())
+	if !isClosed(quit) {
+		msg := fmt.Sprintf("exit %d", r.code)
+		if r.code != 0 {
+			msg = red(msg + ". The other parts keep running")
+		}
+		upSay(r.upPart, "stopped", msg)
+	}
+	close(r.stopped)
+}
+
+// isReadyOrWait waits for r to be ready, for up to waitLimit, telling waiter what it waits for.
+// It returns false if r stopped, or unbotch up is stopping.
+func (r *running) isReadyOrWait(waiter *running, quit <-chan struct{}) bool {
+	upSay(waiter.upPart, "wait", "for "+r.Name)
+	select {
+	case <-r.ready:
+		return true
+	case <-r.stopped:
+		return false
+	case <-quit:
+		return false
+	case <-time.After(waitLimit):
+		upSay(waiter.upPart, "wait", yellow(fmt.Sprintf("%s still isn't ready after %s (port %d doesn't answer). Starting %s anyway",
+			r.Name, waitLimit, r.Port, waiter.Name)))
+		return true
+	}
+}
+
+func isClosed(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
+	}
+}
+
+// pump prints a part's output with its label, and passes its questions to the broker.
+func (r *running) pump(rd io.Reader, lab *labels, brk *broker) {
+	sc := bufio.NewScanner(rd)
+	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	for sc.Scan() {
+		line := strings.TrimRight(sc.Text(), "\r")
+		if q, ok := strings.CutPrefix(line, askMark); ok {
+			reply := map[answer]string{yes: "y", no: "n", noOne: "-"}[brk.ask(r.Name, q)]
+			fmt.Fprintln(r.stdin, reply)
+			continue
+		}
+		lab.line(r.Name, line)
+	}
+}
+
+// noPortReady is how long a part without a port must keep running to count as ready.
+var noPortReady = 3 * time.Second
+
+// watchReady closes ready when the part's port answers. A part without a port is ready once
+// it has kept running for noPortReady: one that crashes at once isn't.
+func (r *running) watchReady() {
+	if r.Port == 0 {
+		select {
+		case <-r.stopped:
+		case <-time.After(noPortReady):
+			close(r.ready)
+		}
+		return
+	}
+	for {
+		if listening(fmt.Sprintf("127.0.0.1:%d", r.Port)) || listening(fmt.Sprintf("[::1]:%d", r.Port)) {
+			upSay(r.upPart, "ready", green(fmt.Sprintf("http://localhost:%d", r.Port)))
+			close(r.ready)
+			return
+		}
+		select {
+		case <-r.stopped:
+			return
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}
+
+// stop ends a part: see stopChild.
+func (r *running) stop(now bool) {
+	exited := make(chan error, 1)
+	go func() { <-r.stopped; exited <- nil }()
+	stopChild(r.c, exited, now)
+}

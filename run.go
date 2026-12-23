@@ -188,6 +188,9 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 	c.Env = append(os.Environ(), t.Env...)
 	var buf tail
 	c.Stdin = os.Stdin
+	if askParent {
+		c.Stdin = nil // run by unbotch up: stdin carries its answers, not the program's input
+	}
 	if st, err := os.Stdin.Stat(); err == nil && st.Mode().IsRegular() {
 		os.Stdin.Seek(0, io.SeekStart) // `unbotch x < input.txt`: replay input on every run
 	}
