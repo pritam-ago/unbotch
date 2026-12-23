@@ -1,0 +1,53 @@
+name: real-projects
+# Manual only: tries unbotch up on public projects (other people's code), so it runs with
+# read-only permissions, no secrets, and a checkout that keeps no token.
+on:
+  workflow_dispatch:
+    inputs:
+      list:
+        description: "The project list: repository and commit, one per line"
+        default: ci/real-projects.txt
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.p.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: p
+        env:
+          LIST: ${{ inputs.list }}
+        run: echo "projects=$(grep -v '^#' "$LIST" | awk 'NF {printf "%s\"%s %s\"", (n++ ? "," : "["), $1, $2} END {print "]"}')" >> "$GITHUB_OUTPUT"
+  try:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.list.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: go build -o "$RUNNER_TEMP/unbotch" .
+      - name: unbotch up, answering yes
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: bash ci/try-project.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/logs
