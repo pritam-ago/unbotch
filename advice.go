@@ -17,6 +17,9 @@ var suggested = regexp.MustCompile("`([^`\n]{3,80})`|(?i)\b(?:run|try|use|start 
 // "Is MongoDB running? `docker compose up -d` starts one locally."
 func programSuggests(out string) []string {
 	var cmds []string
+	// nodemon's own lines say what it starts ("[nodemon] starting `npx tsx server.ts`"): that's
+	// the program's command line, not advice.
+	out = regexp.MustCompile(`(?m)^.*\[nodemon\].*$`).ReplaceAllString(out, "")
 	for _, m := range suggested.FindAllStringSubmatch(out, -1) {
 		c := strings.TrimSpace(m[1] + m[2])
 		c = strings.TrimPrefix(c, "$ ")
