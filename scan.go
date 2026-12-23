@@ -309,6 +309,13 @@ var nodeDevPorts = []struct {
 }{{"next", "Next.js", 3000}, {"nuxt", "Nuxt", 3000}, {"@angular/core", "Angular", 4200},
 	{"vite", "Vite", 5173}, {"react-scripts", "Create React App", 3000}, {"@vue/cli-service", "Vue CLI", 8080}, {"gatsby", "Gatsby", 8000}}
 
+// devServer matches a script that starts a dev server, which builds as it goes: a build step
+// before it only makes every start slow. "vite build", "vite preview" and "next start" run
+// built files, so they don't match.
+var devServer = regexp.MustCompile(`(?:^|[\s&;|(])(?:vite(?:\s+(?:dev|serve)\b|\s+-|\s*$|\s*[&;|])|(?:next|nuxt|nuxi|remix|astro)\s+dev\b|` +
+	`nodemon\b|tsx\s+watch\b|ts-node-dev\b|node\s+--watch\b|react-scripts\s+start\b|ng\s+serve\b|vue-cli-service\s+serve\b|` +
+	`webpack\s+serve\b|webpack-dev-server\b|gatsby\s+develop\b)`)
+
 var nodeTalksTo = regexp.MustCompile(`(?:localhost|127\.0\.0\.1):(\d{2,5})`)
 
 func scanNode(root, dir string) ([]*Part, bool) {
@@ -347,7 +354,7 @@ func scanNode(root, dir string) ([]*Part, bool) {
 	p.Install = tool + " install"
 	p.guess("install", lock)
 	nodeSetup(root, dir, pkg, p, run)
-	if pkg.Scripts["build"] != "" {
+	if pkg.Scripts["build"] != "" && !devServer.MatchString(pkg.Scripts[p.script]) {
 		p.Build = run("build")
 		p.guess("build", `package.json script "build"`)
 	}

@@ -272,3 +272,36 @@ func TestScanSetup(t *testing.T) {
 		t.Error(m)
 	}
 }
+
+// A dev server builds as it goes: a build step before it only makes every start slow. Anything
+// that runs built files keeps it.
+func TestScanNoBuildForDevServers(t *testing.T) {
+	for _, c := range []struct {
+		dev   string
+		build bool
+	}{
+		{"vite", false},
+		{"vite --host", false},
+		{"next dev", false},
+		{"next dev --turbo", false},
+		{"nodemon server.js", false},
+		{"tsx watch src/index.ts", false},
+		{"ts-node-dev src/index.ts", false},
+		{"node --watch server.js", false},
+		{"react-scripts start", false},
+		{"ng serve", false},
+		{"nuxt dev", false},
+		{"webpack serve", false},
+		{"next start", true},
+		{"vite preview", true},
+		{"node dist/index.js", true},
+		{"tsx src/index.ts", true},
+	} {
+		pl := scanProject(setup(t, map[string]string{
+			"package.json": `{"name":"app","scripts":{"dev":"` + c.dev + `","build":"tsc"}}`,
+		}))
+		if got := partOf(t, pl, "app").Build != ""; got != c.build {
+			t.Errorf("dev %q: build step %v, want %v", c.dev, got, c.build)
+		}
+	}
+}

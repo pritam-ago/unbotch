@@ -63,7 +63,7 @@ func TestScanMERN(t *testing.T) {
 	}
 	wantPart(t, partOf(t, pl, "server"), Part{Folder: "server", Install: "npm install", Test: "npm test", Run: "npm run dev", Port: 5000, Needs: []string{"mongodb"}})
 	c := partOf(t, pl, "client")
-	wantPart(t, c, Part{Folder: "client", Install: "npm install", Build: "npm run build", Run: "npm run dev", Port: 5173, After: []string{"server"}})
+	wantPart(t, c, Part{Folder: "client", Install: "npm install", Run: "npm run dev", Port: 5173, After: []string{"server"}}) // vite is a dev server: no build step
 	if c.Test != "" {
 		t.Errorf("npm's placeholder test script isn't a test: %q", c.Test)
 	}
@@ -78,7 +78,7 @@ func TestScanNext(t *testing.T) {
 	if len(pl.Parts) != 1 || pl.Name != "blog" {
 		t.Fatalf("want one part:\n%s", pl.RunMD())
 	}
-	wantPart(t, pl.Parts[0], Part{Folder: ".", Install: "pnpm install", Build: "pnpm run build", Run: "pnpm run dev", Port: 3000})
+	wantPart(t, pl.Parts[0], Part{Folder: ".", Install: "pnpm install", Run: "pnpm run dev", Port: 3000}) // next dev: no build step
 	if len(pl.Parts[0].After) > 0 {
 		t.Errorf("nothing to wait for: %v", pl.Parts[0].After)
 	}
