@@ -29,6 +29,23 @@ func TestMain(m *testing.M) {
 	if out, err := exec.Command("go", append(args, ".")...).CombinedOutput(); err != nil {
 		panic(string(out))
 	}
+	// Off CI, no test may reach this machine's real Docker, whatever path it takes: a stand-in
+	// docker that always fails comes first on PATH. Tests that need docker put the fake one
+	// in front of it; real containers run only in CI.
+	if os.Getenv("CI") == "" {
+		stub := filepath.Join(dir, "nodocker")
+		exe := filepath.Join(stub, "docker")
+		if runtime.GOOS == "windows" {
+			exe += ".exe"
+		}
+		c := exec.Command("go", "build", "-o", exe, ".")
+		c.Dir = filepath.Join("testdata", "fakedocker")
+		if out, err := c.CombinedOutput(); err != nil {
+			panic(string(out))
+		}
+		os.Setenv("PATH", stub+string(os.PathListSeparator)+os.Getenv("PATH"))
+		os.Unsetenv("FAKE_DOCKER") // so the stand-in fails every call
+	}
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
