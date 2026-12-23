@@ -46,8 +46,8 @@ type console struct {
 	read chan struct{} // closed when the console's output ends
 }
 
-// startConsole runs bin with args in dir, in a new pseudo console, with env added to this
-// process's environment.
+// startConsole runs bin with args in dir, in a new pseudo console, with this process's
+// environment changed by env: "NAME=value" sets NAME, a bare "NAME" removes it.
 func startConsole(t *testing.T, dir string, env []string, args ...string) *console {
 	t.Helper()
 	return startConsoleExe(t, bin, dir, env, args...)
@@ -98,7 +98,7 @@ func startConsoleExe(t *testing.T, exe, dir string, env []string, args ...string
 		cmdLine += " " + syscall.EscapeArg(a)
 	}
 	var block []uint16
-	for _, e := range append(os.Environ(), env...) {
+	for _, e := range consoleEnv(os.Environ(), env) {
 		block = append(block, syscall.StringToUTF16(e)...) // each ends in a 0
 	}
 	block = append(block, 0)
@@ -117,6 +117,36 @@ func startConsoleExe(t *testing.T, exe, dir string, env []string, args ...string
 	c.proc, c.pid = pi.Process, int(pi.ProcessId)
 	t.Cleanup(c.close)
 	return c
+}
+
+// consoleEnv is base changed by env: "NAME=value" replaces NAME, a bare "NAME" removes it. Names
+// are matched without case, as Windows does, so a variable is never there twice.
+func consoleEnv(base, env []string) []string {
+	name := func(e string) string {
+		if e == "" {
+			return ""
+		}
+		if i := strings.Index(e[1:], "="); i >= 0 { // "=C:=C:\" style names start with "="
+			return strings.ToUpper(e[:i+1])
+		}
+		return strings.ToUpper(e)
+	}
+	drop := map[string]bool{}
+	for _, e := range env {
+		drop[name(e)] = true
+	}
+	var out []string
+	for _, e := range base {
+		if e != "" && !drop[name(e)] {
+			out = append(out, e)
+		}
+	}
+	for _, e := range env {
+		if strings.Contains(e, "=") {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // close ends whatever still runs in the console, then the console.
