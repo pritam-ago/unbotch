@@ -110,6 +110,7 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 	if root == "" {
 		root = filepath.Dir(p.dir)
 	}
+	checkRemote(p, ns)
 	for _, m := range portMismatches(root, p.Folder, ns) {
 		p.warn(yellow("ports differ: ") + m)
 	}

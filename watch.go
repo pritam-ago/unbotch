@@ -43,9 +43,9 @@ func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, st
 					fmt.Fprintln(w, yellow("hint: ")+h)
 				}
 			}
-			if liveTrigger.Match(b[from:]) {
-				// The new lines, with some before them: a stack trace often comes first.
-				if d := liveDiagnosis(t, linesBefore(b, from, 30)); d != nil && !said[d.Cause] {
+			// Each new error line on its own, so a second error doesn't hide behind the first.
+			for _, win := range triggerWindows(b, from) {
+				if d := liveDiagnosis(t, win); d != nil && !said[d.Cause] {
 					said[d.Cause] = true
 					d.live = true
 					d.print(0)
@@ -78,6 +78,29 @@ func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, st
 			fmt.Fprintln(w, dim(fmt.Sprintf("still starting (%ds, no output yet)", int(slow.Seconds()))))
 		}
 	}
+}
+
+// triggerWindows gives, for each line from from on that liveTrigger matches, that line with
+// the 30 lines before it (a stack trace often comes first) and the 5 after (where a program
+// often says what to do). Other error lines are left out of each window, so each error is
+// explained on its own.
+func triggerWindows(b []byte, from int) []string {
+	lines := strings.Split(string(b), "\n")
+	first := strings.Count(string(b[:from]), "\n")
+	var wins []string
+	for i := first; i < len(lines); i++ {
+		if !liveTrigger.MatchString(lines[i]) {
+			continue
+		}
+		var w []string
+		for j := max(0, i-30); j < min(len(lines), i+6); j++ {
+			if j == i || !liveTrigger.MatchString(lines[j]) {
+				w = append(w, lines[j])
+			}
+		}
+		wins = append(wins, strings.Join(w, "\n"))
+	}
+	return wins
 }
 
 // linesBefore gives b from n lines before from, to the end.
