@@ -72,7 +72,7 @@ func startParts(parts []*upPart, o options) int {
 			r.fail(1)
 			continue
 		}
-		upSay(p, "check", "ok")
+		upSay(p, "check", checkSummary(p.warnings))
 	}
 	for _, r := range order {
 		if !r.isStopped() && !preparePart(r.upPart) {

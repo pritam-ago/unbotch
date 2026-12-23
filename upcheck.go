@@ -15,6 +15,23 @@ func upSay(p *upPart, step, msg string) {
 	say(fmt.Sprintf("%-10s %-8s %s", p.Name, step, msg))
 }
 
+// warn prints a warning from a part's check, and counts it.
+func (p *upPart) warn(msg string) {
+	upSay(p, "check", msg)
+	p.warnings++
+}
+
+// checkSummary is the check line after the checks: ok, or how many warnings.
+func checkSummary(warnings int) string {
+	switch warnings {
+	case 0:
+		return "ok"
+	case 1:
+		return yellow("1 warning")
+	}
+	return yellow(fmt.Sprintf("%d warnings", warnings))
+}
+
 // checkPart checks what a part needs before it starts. It returns why the part can't start,
 // or "", and prints warnings for the rest. taken holds the ports earlier parts claimed.
 func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
@@ -61,22 +78,22 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 	if !exists(env) && exists(example) {
 		if questions.confirm(p.Name+": there's no .env, only .env.example. Create .env from it?") == yes {
 			if err := copyNew(example, env); err != nil {
-				upSay(p, "check", yellow("couldn't create .env: ")+err.Error())
+				p.warn(yellow("couldn't create .env: ") + err.Error())
 			} else {
 				upSay(p, "check", "created .env from .env.example. Fill in its values if they're placeholders")
 			}
 		} else {
-			upSay(p, "check", yellow("no .env: ")+"the app may miss its settings")
+			p.warn(yellow("no .env: ") + "the app may miss its settings")
 		}
 	}
 	if names := emptyInBoth(env, example); len(names) > 0 {
 		list := strings.Join(names, ", ")
 		if questions.wait(p.Name + ": fill in " + list + " in .env, then press Enter") {
 			if names = emptyInBoth(env, example); len(names) > 0 {
-				upSay(p, "check", yellow("still empty in .env: "+strings.Join(names, ", ")))
+				p.warn(yellow("still empty in .env: " + strings.Join(names, ", ")))
 			}
 		} else {
-			upSay(p, "check", yellow("empty in .env: "+list)+". Fill them in if the app needs them")
+			p.warn(yellow("empty in .env: "+list) + ". Fill them in if the app needs them")
 		}
 	}
 
@@ -86,7 +103,7 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		if port == "" || listening("127.0.0.1:"+port) || listening("[::1]:"+port) {
 			continue
 		}
-		upSay(p, "check", yellow(n+" isn't answering on port "+port+". ")+howToStart(p.dir, n))
+		p.warn(yellow(n+" isn't answering on port "+port+". ") + howToStart(p.dir, n))
 	}
 	return ""
 }
@@ -163,12 +180,14 @@ func fixBusyPort(p *upPart, all []*upPart, port int, main bool, d *Diagnosis, ta
 	if main && !strings.Contains(p.Run, "PORT=") {
 		if f, n, _ := grepIn(p.dir, ".", 3, srcExts, readsPort); f != "" {
 			if free := freeFor(port, all, taken); free > 0 {
-				for _, m := range pointsAt(p, all, port) {
+				mentions := pointsAt(p, all, port)
+				for _, m := range mentions {
 					upSay(p, "check", yellow(fmt.Sprintf("%s points at port %d: it would still use the old port", m, port)))
 				}
 				fixes = append(fixes, Fix{Desc: fmt.Sprintf("run on port %d instead (your code reads PORT: %s:%d)", free, f, n),
 					Apply: func() error {
 						p.Port, p.Env = free, setVar(p.Env, "PORT", strconv.Itoa(free))
+						p.warnings += len(mentions) // they still point at the old port
 						return nil
 					}})
 			}

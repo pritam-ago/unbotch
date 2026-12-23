@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -117,5 +119,22 @@ func TestUpPassesEnv(t *testing.T) {
 	_, out := startUpUntil(t, dir, nil, "hello      stopped")
 	if b, _ := out.snapshot(); !strings.Contains(string(b), "hello | hello from RUN.md") {
 		t.Errorf("env not passed:\n%s", b)
+	}
+}
+
+// A part's check that warned doesn't say ok: it says how many warnings.
+func TestUpCheckWarnings(t *testing.T) {
+	if !has("go") {
+		t.Skip("go not installed")
+	}
+	runmd := "# two\n\n## api\n- folder: api\n- run: go run .\n\n## web\n- folder: web\n- run: go run .\n"
+	dir := goParts(t, runmd, map[string]string{"api": "\tprintln(\"done\")", "web": "\tprintln(\"done\")"})
+	os.WriteFile(filepath.Join(dir, "api", ".env.example"), []byte("X=1\n"), 0o644) // no .env: one warning
+	out, _, _ := runIn(t, dir, "up")
+	if !strings.Contains(out, "api        check    1 warning") || strings.Contains(out, "api        check    ok") {
+		t.Errorf("api warned once:\n%s", out)
+	}
+	if !strings.Contains(out, "web        check    ok") {
+		t.Errorf("web had nothing to warn about:\n%s", out)
 	}
 }
