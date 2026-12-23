@@ -107,9 +107,16 @@ func installWhy(out, cmd string) *installFailure {
 	return nil
 }
 
-// installRule: plain unbotch running an install that fails.
+// installCommand is npm, yarn or pnpm installing packages.
+var installCommand = regexp.MustCompile(`^(?:npm (?:install|i|ci|add)|yarn(?: install| add)?|pnpm (?:install|i|add))(?:\s|$)`)
+
+// installRule: plain unbotch running an install that fails. It comes after the rules that
+// already explain npm's peer conflicts and engines, for what they don't cover.
 func installRule(t *Target, r *Result) *Diagnosis {
-	if len(t.Cmd) < 2 || !contains([]string{"npm", "yarn", "pnpm"}, toolName(t.Cmd[0])) {
+	if len(t.Cmd) < 1 || !contains([]string{"npm", "yarn", "pnpm"}, toolName(t.Cmd[0])) {
+		return nil
+	}
+	if !installCommand.MatchString(toolName(t.Cmd[0]) + " " + strings.Join(t.Cmd[1:], " ")) {
 		return nil
 	}
 	f := installWhy(r.out, strings.Join(t.Cmd, " "))

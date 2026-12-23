@@ -79,3 +79,16 @@ func TestWithFlag(t *testing.T) {
 		}
 	}
 }
+
+// Plain unbotch: only an install command gets an install explanation, and the existing rules
+// for npm's peer conflicts and engines still answer first.
+func TestInstallRuleOnlyForInstalls(t *testing.T) {
+	inDir(t, setup(t, map[string]string{"package.json": `{"name":"x"}`}))
+	out := "npm error code ENOTFOUND\nnpm error network request to https://registry.npmjs.org/express failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n"
+	if d := installRule(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{exit: 1, out: out}); d != nil {
+		t.Errorf("npm start isn't an install: %+v", d)
+	}
+	if d := installRule(&Target{Lang: "node", Cmd: []string{"npm", "install"}}, &Result{exit: 1, out: out}); d == nil || !strings.Contains(d.Cause, "can't reach the package registry") {
+		t.Errorf("npm install: %+v", d)
+	}
+}
