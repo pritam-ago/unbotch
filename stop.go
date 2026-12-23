@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -78,7 +79,7 @@ func dockerPS(port int) string {
 	if !has("docker") {
 		return ""
 	}
-	out, err := quiet(5*time.Second, nil, "docker", "ps", "--filter", fmt.Sprintf("publish=%d", port), "--format", "{{.Names}}")
+	out, err := dockerWithin(context.Background(), 5*time.Second, nil, "ps", "--filter", fmt.Sprintf("publish=%d", port), "--format", "{{.Names}}")
 	if err != nil {
 		return ""
 	}
