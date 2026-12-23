@@ -377,6 +377,7 @@ type composeSvc struct {
 	Name, Image, Service string // Service: what the image is, like "mongodb"
 	Line                 int
 	Ports                []composePort
+	DependsOn            []string
 }
 
 // readCompose reads the services of a compose file, with their published ports worked out as
@@ -388,6 +389,7 @@ func readCompose(file string) []composeSvc {
 	var out []composeSvc
 	var cur *composeSvc
 	inServices, svcIndent, inPorts, portsIndent := false, -1, false, 0
+	inDeps, depsIndent, depIndent := false, 0, -1
 	var long *composePort
 	for i, raw := range lines {
 		l := strings.TrimRight(raw, "\r")
@@ -409,10 +411,35 @@ func readCompose(file string) []composeSvc {
 		}
 		if ind == svcIndent && strings.HasSuffix(body, ":") {
 			out = append(out, composeSvc{Name: strings.TrimSuffix(body, ":"), Line: i + 1})
-			cur, inPorts, long = &out[len(out)-1], false, nil
+			cur, inPorts, inDeps, long = &out[len(out)-1], false, false, nil
 			continue
 		}
 		if cur == nil {
+			continue
+		}
+		if inDeps {
+			if ind <= depsIndent {
+				inDeps = false
+			} else {
+				if depIndent < 0 {
+					depIndent = ind
+				}
+				if item, ok := strings.CutPrefix(body, "- "); ok { // - minio
+					cur.DependsOn = append(cur.DependsOn, strings.Trim(strings.TrimSpace(stripComment(item)), `"'`))
+				} else if ind == depIndent && strings.HasSuffix(body, ":") { // minio:  (with a condition below)
+					cur.DependsOn = append(cur.DependsOn, strings.TrimSuffix(body, ":"))
+				}
+				continue
+			}
+		}
+		if k, v, _ := strings.Cut(body, ":"); !inPorts && k == "depends_on" {
+			if f := strings.TrimSpace(stripComment(v)); strings.HasPrefix(f, "[") {
+				for _, d := range strings.Split(strings.Trim(f, "[]"), ",") {
+					cur.DependsOn = append(cur.DependsOn, strings.Trim(strings.TrimSpace(d), `"'`))
+				}
+			} else {
+				inDeps, depsIndent, depIndent = true, ind, -1
+			}
 			continue
 		}
 		if inPorts && ind <= portsIndent {
