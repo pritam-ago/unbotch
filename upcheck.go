@@ -73,27 +73,31 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		taken[port] = p.Name
 	}
 
-	// .env: offered from .env.example, never overwritten.
-	env, example := filepath.Join(p.dir, ".env"), filepath.Join(p.dir, ".env.example")
-	if !exists(env) && exists(example) {
-		if questions.confirm(p.Name+": there's no .env, only .env.example. Create .env from it?") == yes {
-			if err := copyNew(example, env); err != nil {
-				p.warn(yellow("couldn't create .env: ") + err.Error())
+	// .env: offered from a sample beside it (.env.example, .env.sample, ...), in the part's
+	// folder or a folder it runs, never overwritten.
+	for _, s := range envSamplesNear(p.dir) {
+		env, example := s.target, s.sample
+		tgt, smp := relSlash(p.dir, env), relSlash(p.dir, example)
+		if !exists(env) {
+			if questions.confirm(fmt.Sprintf("%s: there's no %s, only %s. Create %s from it?", p.Name, tgt, smp, tgt)) == yes {
+				if err := copyNew(example, env); err != nil {
+					p.warn(yellow("couldn't create "+tgt+": ") + err.Error())
+				} else {
+					upSay(p, "check", "created "+tgt+" from "+smp+". Fill in its values if they're placeholders")
+				}
 			} else {
-				upSay(p, "check", "created .env from .env.example. Fill in its values if they're placeholders")
+				p.warn(yellow("no "+tgt+": ") + "the app may miss its settings")
 			}
-		} else {
-			p.warn(yellow("no .env: ") + "the app may miss its settings")
 		}
-	}
-	if names := emptyInBoth(env, example); len(names) > 0 {
-		list := strings.Join(names, ", ")
-		if questions.wait(p.Name + ": fill in " + list + " in .env, then press Enter") {
-			if names = emptyInBoth(env, example); len(names) > 0 {
-				p.warn(yellow("still empty in .env: " + strings.Join(names, ", ")))
+		if names := emptyInBoth(env, example); len(names) > 0 {
+			list := strings.Join(names, ", ")
+			if questions.wait(p.Name + ": fill in " + list + " in " + tgt + ", then press Enter") {
+				if names = emptyInBoth(env, example); len(names) > 0 {
+					p.warn(yellow("still empty in " + tgt + ": " + strings.Join(names, ", ")))
+				}
+			} else {
+				p.warn(yellow("empty in "+tgt+": "+list) + ". Fill them in if the app needs them")
 			}
-		} else {
-			p.warn(yellow("empty in .env: "+list) + ". Fill them in if the app needs them")
 		}
 	}
 

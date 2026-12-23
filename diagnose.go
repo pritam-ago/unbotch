@@ -13,7 +13,7 @@ import (
 type rule func(t *Target, r *Result) *Diagnosis
 
 func diagnose(t *Target, r *Result) *Diagnosis {
-	rules := []rule{notFound, portRule, envRule, patternRules, ipv6Local, refused, dbRules, netRules, dockerRules}
+	rules := []rule{notFound, portRule, envFileRule, envRule, patternRules, ipv6Local, refused, dbRules, netRules, dockerRules}
 	switch t.Lang {
 	case "python":
 		rules = append(rules, pythonMore, pythonRules)
@@ -303,12 +303,20 @@ func envRule(t *Target, r *Result) *Diagnosis {
 		d.advise("fill in %s in .env", name)
 		return d
 	}
-	for _, f := range []string{".env.example", ".env.sample", ".env.template"} {
-		if _, ok := parseEnvFile(f)[name]; ok {
-			d.check("%s lists it, but your .env doesn't have a value", f)
-			d.advise("copy %s to .env and fill in %s", f, name)
+	for _, s := range envSamplesNear(".") {
+		if _, ok := parseEnvFile(s.sample)[name]; !ok {
+			continue
+		}
+		smp, tgt := relSlash(".", s.sample), relSlash(".", s.target)
+		if exists(s.target) {
+			d.check("%s lists it, but your %s doesn't have a value", smp, tgt)
+			d.advise("copy %s from %s to %s and fill it in", name, smp, tgt)
 			return d
 		}
+		d.check("%s lists it, and there's no %s", smp, tgt)
+		d.Fixes = []Fix{createEnvFix(".", s)}
+		d.advise("then fill in %s in %s", name, tgt)
+		return d
 	}
 	d.check("it isn't in a .env file here either")
 	d.advise("run it like this: unbotch %s=value %s", name, strings.Join(t.Cmd, " "))
