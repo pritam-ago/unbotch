@@ -13,8 +13,14 @@ import (
 	"time"
 )
 
-// waitLimit is how long a part waits for the parts it comes after.
-var waitLimit = 60 * time.Second
+// waitLimit is how long a part waits for the parts it comes after. UNBOTCH_WAIT_LIMIT changes
+// it, for tests.
+var waitLimit = func() time.Duration {
+	if d, err := time.ParseDuration(os.Getenv("UNBOTCH_WAIT_LIMIT")); err == nil {
+		return d
+	}
+	return 60 * time.Second
+}()
 
 // running is a part unbotch up has started, or is about to.
 type running struct {

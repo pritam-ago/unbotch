@@ -1,0 +1,22 @@
+# shop services
+
+Three small Go services that unbotch's own tests start and stop.
+
+## api
+- folder: api
+- run: go run .
+- port: {{API}}
+- env: PORT={{API}}
+{{API_ENV}}
+## worker
+- folder: worker
+- run: go run .
+- after: api
+- env: API_URL=http://127.0.0.1:{{API}}
+{{WORKER_ENV}}
+## web
+- folder: web
+- run: go run .
+- port: {{WEB}}
+- after: api
+- env: PORT={{WEB}}

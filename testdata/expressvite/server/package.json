@@ -1,0 +1,6 @@
+{
+  "name": "server",
+  "private": true,
+  "scripts": { "start": "node index.js" },
+  "dependencies": { "express": "^4.21.0" }
+}

@@ -1,0 +1,19 @@
+# express + vite
+
+A small Express server and a Vite client, for unbotch's own tests.
+
+## server
+- folder: server
+- install: npm install
+- run: npm start
+- port: {{SERVER}}
+- env: PORT={{SERVER}}
+
+## client
+- folder: client
+- install: npm install
+- run: npm run dev
+- port: {{CLIENT}}
+- after: server
+- env: VITE_PORT={{CLIENT}}
+- env: API_PORT={{SERVER}}

@@ -21,6 +21,7 @@ func shellCmd(cmd string) *exec.Cmd {
 func stepCmd(p *upPart, cmd string) error {
 	c := shellCmd(cmd)
 	c.Dir = p.dir
+	c.Env = append(os.Environ(), p.Env...)
 	out, err := c.CombinedOutput()
 	if err != nil {
 		lines := strings.Split(strings.TrimRight(strings.ReplaceAll(string(out), "\r\n", "\n"), "\n"), "\n")

@@ -106,3 +106,16 @@ func TestUpQuestionNamesThePart(t *testing.T) {
 type nopCloser struct{ *strings.Builder }
 
 func (nopCloser) Close() error { return nil }
+
+// A part's env lines from RUN.md reach its program.
+func TestUpPassesEnv(t *testing.T) {
+	if !has("go") {
+		t.Skip("go not installed")
+	}
+	runmd := "# x\n\n## hello\n- folder: hello\n- run: go run .\n- env: GREETING=hello from RUN.md\n"
+	dir := goParts(t, runmd, map[string]string{"hello": "\tprintln(os.Getenv(\"GREETING\"))"})
+	_, out := startUpUntil(t, dir, nil, "hello      stopped")
+	if b, _ := out.snapshot(); !strings.Contains(string(b), "hello | hello from RUN.md") {
+		t.Errorf("env not passed:\n%s", b)
+	}
+}
