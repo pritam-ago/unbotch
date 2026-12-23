@@ -35,13 +35,15 @@ func toolName(p string) string {
 
 func venvPython() string {
 	for _, d := range []string{".venv", "venv", "env"} {
-		p := filepath.Join(d, "bin", "python")
-		if runtime.GOOS == "windows" {
-			p = filepath.Join(d, "Scripts", "python.exe")
+		ps := []string{filepath.Join(d, "bin", "python")}
+		if runtime.GOOS == "windows" { // python.org's Python uses Scripts, MSYS2's and Cygwin's bin
+			ps = []string{filepath.Join(d, "Scripts", "python.exe"), filepath.Join(d, "bin", "python.exe")}
 		}
-		if exists(p) {
-			a, _ := filepath.Abs(p)
-			return a
+		for _, p := range ps {
+			if exists(p) {
+				a, _ := filepath.Abs(p)
+				return a
+			}
 		}
 	}
 	return ""

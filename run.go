@@ -27,11 +27,13 @@ var pyHook string
 type Target struct {
 	Lang  string
 	Cmd   []string
-	Env   []string // extra KEY=VALUE
-	Src   []string // sources we compile ourselves (C, C++, Rust)
-	Flags []string // extra compiler flags
-	Args  []string // program arguments for compiled targets
-	auto  bool     // unbotch picked the command itself
+	Env   []string        // extra KEY=VALUE
+	Src   []string        // sources we compile ourselves (C, C++, Rust)
+	Flags []string        // extra compiler flags
+	Args  []string        // program arguments for compiled targets
+	auto  bool            // unbotch picked the command itself
+	yes   bool            // -y: safe fixes found while it runs may stop and restart it
+	tried map[string]bool // fixes already applied: not worth stopping it again for
 	tmp   string
 }
 
@@ -43,6 +45,8 @@ type Result struct {
 	interrupted bool
 	startErr    error
 	py          *pyCrash
+	live        *Diagnosis // a problem with a fix, found while it ran
+	restart     bool       // we stopped it to apply live's fix
 }
 
 type pyCrash struct {
@@ -101,6 +105,12 @@ func (t *tail) Write(p []byte) (int, error) {
 		t.b = append([]byte(nil), t.b[len(t.b)-256<<10:]...)
 	}
 	return len(p), nil
+}
+
+func (t *tail) size() int64 {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.n
 }
 
 func (t *tail) snapshot() ([]byte, int64) {
@@ -191,8 +201,10 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 	var stopped atomic.Bool
 	done := make(chan struct{})
 	watched := make(chan struct{})
+	var live *Diagnosis
+	var restart bool
 	go func() {
-		t.watch(c.Process.Pid, &buf, done, os.Stderr, t.auto && isTTY(os.Stderr), 15*time.Second)
+		live, restart = t.watch(c.Process.Pid, &buf, done, os.Stderr, t.auto && isTTY(os.Stderr), 15*time.Second)
 		close(watched)
 	}()
 	go func() {
@@ -213,6 +225,7 @@ func (t *Target) exec(cmd []string, tee bool) *Result {
 	<-watched // nothing from the watcher may appear after the program's end
 	r := finish(c, err, &buf, false)
 	r.interrupted = stopped.Load()
+	r.live, r.restart = live, restart
 	if crash != "" {
 		if b, err := os.ReadFile(crash); err == nil {
 			var p pyCrash

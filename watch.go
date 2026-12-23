@@ -14,32 +14,51 @@ import (
 )
 
 // watch reports on a program while it runs, and returns once done is closed.
-// With status: where it listens, or that it's still quiet after slow. Always, once:
-// a setting the program says is missing, when .env has a value for it.
-func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) {
+// With status: where it listens, or that it's still quiet after slow. Always: once, a
+// setting the program says is missing when .env has a value for it; and problems the
+// program reports while it keeps running, once per cause. It returns the last of those
+// that has a fix; with -y and a safe fix it stops the program for it, and says restart.
+func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) (live *Diagnosis, restart bool) {
 	env := parseEnvFile(".env")
 	start := time.Now()
 	var seen int64
 	hinted, running, quietSaid := false, false, false
+	said := map[string]bool{}
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	for {
-		if (hinted || len(env) == 0) && (!status || running) {
-			return // nothing left to say
-		}
 		select {
 		case <-done:
 			return
 		case <-tick.C:
 		}
-		b, n := buf.snapshot()
-		if !hinted && n != seen && len(env) > 0 {
+		if buf.size() != seen {
+			b, n := buf.snapshot()
 			from := len(b) - int(min(n-seen, int64(len(b)))) // only what's new since last time,
 			from = bytes.LastIndexByte(b[:from], '\n') + 1   // from the start of its first line
 			seen = n
-			if h := t.envHint(string(b[from:]), env); h != "" {
-				hinted = true
-				fmt.Fprintln(w, yellow("hint: ")+h)
+			if !hinted && len(env) > 0 {
+				if h := t.envHint(string(b[from:]), env); h != "" {
+					hinted = true
+					fmt.Fprintln(w, yellow("hint: ")+h)
+				}
+			}
+			if liveTrigger.Match(b[from:]) {
+				// The new lines, with some before them: a stack trace often comes first.
+				if d := liveDiagnosis(t, linesBefore(b, from, 30)); d != nil && !said[d.Cause] {
+					said[d.Cause] = true
+					d.live = true
+					d.print(0)
+					if len(d.Fixes) > 0 && !t.tried[d.Fixes[0].Desc] {
+						live = d
+						if f := d.Fixes[0]; t.yes && f.Safe {
+							say(bold("\nStopping it to fix: ") + f.Desc)
+							stopTree(pid)
+							return d, true
+						}
+						say(dim("  fix: " + d.Fixes[0].Desc + ". Stop the program (Ctrl+C) and I'll ask before doing it"))
+					}
+				}
 			}
 		}
 		if !status || running {
@@ -54,11 +73,19 @@ func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, st
 		if len(ports) > 0 {
 			running = true
 			fmt.Fprintln(w, dim(fmt.Sprintf("running: http://localhost:%d", ports[0])))
-		} else if !quietSaid && n == 0 && time.Since(start) >= slow {
+		} else if !quietSaid && seen == 0 && time.Since(start) >= slow {
 			quietSaid = true
 			fmt.Fprintln(w, dim(fmt.Sprintf("still starting (%ds, no output yet)", int(slow.Seconds()))))
 		}
 	}
+}
+
+// linesBefore gives b from n lines before from, to the end.
+func linesBefore(b []byte, from, n int) string {
+	for ; n > 0 && from > 0; n-- {
+		from = bytes.LastIndexByte(b[:from-1], '\n') + 1
+	}
+	return string(b[from:])
 }
 
 // envHint names settings the output says are missing that .env has a value for.
