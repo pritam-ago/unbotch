@@ -9,6 +9,7 @@
 <script>if ('animate' in Element.prototype) document.documentElement.className = 'js botched';</script>
 </head>
 <body>
+<svg class="defs" aria-hidden="true" focusable="false"><defs><filter id="sticker" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.2" result="d"/><feFlood flood-color="#f3ead2"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>
 <header class="bar">
   <a class="mark" href="#top" id="top"><span class="logo" id="logo" aria-hidden="true"></span>unbotch</a>
   <a class="gh" id="gh" href="https://github.com/pritam-ago/unbotch">GitHub</a>
@@ -62,7 +63,6 @@
 
   <div class="bot" id="bot" aria-hidden="true"><div class="bot-in" id="bot-in">
   <svg viewBox="-8 8 160 154" fill="none" stroke="#183a2a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-    <defs><filter id="sticker" x="-20%" y="-20%" width="140%" height="140%"><feMorphology in="SourceAlpha" operator="dilate" radius="3.2" result="d"/><feFlood flood-color="#f3ead2"/><feComposite in2="d" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
     <g filter="url(#sticker)">
     <path d="M62 134 L66 145 M80 134 L76 145"/>
     <g class="b-wheel" style="transform-origin:71px 150px">
@@ -119,7 +119,246 @@
   </svg>
   </div></div>
 </section>
+
+<section class="sec" id="problems" aria-labelledby="problems-h">
+  <div class="wrap">
+    <h2 id="problems-h">Pick a problem</h2>
+    <p class="sub">Three real problems, each run through unbotch 0.4.0 on Windows on 23 December 2026. The output is what it printed; where lines are cut, it says so.</p>
+    <div class="tabs" role="tablist" aria-label="Problems">
+      <button class="tab" role="tab" id="t-port" aria-controls="s-port" aria-selected="true" type="button">Busy port</button>
+      <button class="tab" role="tab" id="t-env" aria-controls="s-env" aria-selected="false" tabindex="-1" type="button">Empty .env value</button>
+      <button class="tab" role="tab" id="t-py" aria-controls="s-py" aria-selected="false" tabindex="-1" type="button">Wrong Python</button>
+    </div>
+
+    <div class="scene" id="s-port" role="tabpanel" aria-labelledby="t-port">
+      <div class="bench">
+        <h3 class="nojs-h">Busy port</h3>
+        <p class="say">Two plugs, one socket. Another program already holds port 3210, and your app wants it too.</p>
+        <svg class="pic" id="plugs" viewBox="0 0 360 230" role="img" aria-label="A wall plate with one socket, 3210, held by python.exe. Your app's plug is waiting.">
+          <g class="stk">
+            <rect x="148" y="34" width="84" height="170" rx="16" fill="#c9d6bb" stroke="#183a2a" stroke-width="3"/>
+            <g class="sock2"><circle cx="190" cy="152" r="21" fill="#183a2a"/><text x="190" y="194" class="lab">3211</text></g>
+            <circle cx="190" cy="82" r="21" fill="#183a2a"/>
+            <text x="190" y="124" class="lab sock1-lab">3210</text>
+          </g>
+          <g class="plugA"><g class="stk">
+            <path d="M0 82 H130" stroke="#183a2a" stroke-width="9" fill="none"/><path d="M0 82 H130" stroke="#9fb3a5" stroke-width="4" fill="none"/>
+            <rect x="126" y="66" width="52" height="32" rx="8" fill="#9fb3a5" stroke="#183a2a" stroke-width="3"/></g>
+            <text x="58" y="62" class="tag">python.exe</text>
+          </g>
+          <g class="plugB"><g class="stk">
+            <path d="M266 82 H360" stroke="#183a2a" stroke-width="9" fill="none"/><path d="M266 82 H360" stroke="#f3ead2" stroke-width="4" fill="none"/>
+            <rect x="248" y="74" width="12" height="5" fill="#183a2a"/><rect x="248" y="85" width="12" height="5" fill="#183a2a"/>
+            <rect x="258" y="66" width="52" height="32" rx="8" fill="#f3ead2" stroke="#183a2a" stroke-width="3"/></g>
+            <text x="300" y="56" class="tag">your app</text>
+          </g>
+          <text x="190" y="24" class="note bump">✕ in use</text>
+        </svg>
+        <div class="acts"><button class="btn act" type="button" data-act="port">Plug your app in</button></div>
+      </div>
+      <figure class="real">
+        <figcaption><span>Real output</span><span>unbotch -y node server.js</span></figcaption>
+        <pre class="log" tabindex="0"><span class="cmd">&gt; node server.js</span>
+<span class="cut">… 4 lines cut</span>
+Error: listen EADDRINUSE: address already in use :::3210
+<span class="cut">… 22 lines cut</span>
+<span class="why">Why it failed: port 3210 is already in use</span>
+  server.js:3
+       1 | const http = require(&#x27;http&#x27;);
+       2 | const port = process.env.PORT || 3210;
+  &gt;    3 | http.createServer((req, res) =&gt; res.end(&#x27;ok&#x27;)).listen(port, () =&gt; {
+       4 |   console.log(&#x27;shop listening on &#x27; + port);
+  <span class="chk">checked</span>  python.exe (PID 8084) is listening on it
+  <span class="chk">checked</span>  your code reads the PORT variable (server.js:2)
+  <span class="try">try</span>      if you don&#x27;t need it: taskkill /PID 8084 /F
+  diagnosed in 1.808s
+
+<span class="fixing">Fixing: run on port 3211 instead</span>
+
+<span class="cmd">&gt; [PORT=3211] node server.js</span>
+shop listening on 3211
+
+<span class="working">Working. What fixed it:</span>
+  - run on port 3211 instead
+    to make it permanent: stop whatever holds the port, or set PORT yourself</pre>
+      </figure>
+    </div>
+
+    <div class="scene" id="s-env" role="tabpanel" aria-labelledby="t-env">
+      <div class="bench">
+        <h3 class="nojs-h">Empty .env value</h3>
+        <p class="say">The app needs API_KEY, and the .env file has a slot for it, but the slot is empty. Drop the value in.</p>
+        <div class="envbox">
+          <div class="envfile" aria-label=".env file">
+            <div class="envname">.env</div>
+            <code>PORT=4000</code>
+            <code>API_KEY=<span class="slot" id="slot" aria-label="empty value"></span></code>
+          </div>
+          <button class="chip" id="chip" type="button" aria-describedby="chip-help">demo-key</button>
+        </div>
+        <p class="hint" id="chip-help">Drag the value into the slot, or press it.</p>
+      </div>
+      <figure class="real">
+        <figcaption><span class="env-cap">Real output: first run, value empty</span><span>unbotch -y node server.js</span></figcaption>
+        <pre class="log env1" tabindex="0"><span class="cmd">&gt; node server.js</span>
+Error: API_KEY is not set
+
+<span class="why">Why it failed: the environment variable API_KEY isn&#x27;t set</span>
+  server.js:1
+  &gt;    1 | const key = process.env.API_KEY;
+       2 | if (!key) {
+  <span class="chk">checked</span>  your .env has API_KEY, but its value is empty
+  <span class="try">try</span>      fill in API_KEY in .env
+  I can only explain this one: the change is yours to make
+  diagnosed in 3ms</pre>
+        <figcaption class="nojs-only"><span>Real output: second run, value filled in</span><span>unbotch -y node server.js</span></figcaption>
+        <pre class="log env2" tabindex="0"><span class="cmd">&gt; node server.js</span>
+Error: API_KEY is not set
+
+<span class="why">Why it failed: the environment variable API_KEY isn&#x27;t set</span>
+  server.js:1
+  &gt;    1 | const key = process.env.API_KEY;
+       2 | if (!key) {
+  <span class="chk">checked</span>  API_KEY is in your .env file, but nothing loaded that file
+  diagnosed in 2ms
+
+<span class="fixing">Fixing: load .env for this run (2 variables)</span>
+
+<span class="cmd">&gt; [PORT=4000 API_KEY] node server.js</span>
+weather: using your API key, fetching forecast
+
+<span class="working">Working. What fixed it:</span>
+  - load .env for this run (2 variables)
+    to make it permanent: load .env when your app starts (dotenv for Node, python-dotenv, godotenv), or keep starting it with unbotch</pre>
+      </figure>
+    </div>
+
+    <div class="scene" id="s-py" role="tabpanel" aria-labelledby="t-py">
+      <div class="bench">
+        <h3 class="nojs-h">Wrong Python</h3>
+        <p class="say">The package is installed in the project's .venv, but the run used another Python. The wrong cog is in, so nothing turns.</p>
+        <svg class="pic" id="cogs" viewBox="0 0 360 230" role="img" aria-label="A big cog, app.py, next to a cog with the wrong teeth, the global Python. The project's .venv Python cog waits on a shelf.">
+          <g class="stk">
+            <g class="pos-big"><g class="cog-big"><path d="M39.0 0.0 L52.9 3.3 L51.7 11.6 L37.5 10.9 L33.8 19.5 L44.1 29.3 L39.0 35.9 L27.0 28.1 L19.5 33.8 L23.6 47.5 L15.8 50.6 L9.3 37.9 L0.0 39.0 L-3.3 52.9 L-11.6 51.7 L-10.9 37.5 L-19.5 33.8 L-29.3 44.1 L-35.9 39.0 L-28.1 27.0 L-33.8 19.5 L-47.5 23.6 L-50.6 15.8 L-37.9 9.3 L-39.0 0.0 L-52.9 -3.3 L-51.7 -11.6 L-37.5 -10.9 L-33.8 -19.5 L-44.1 -29.3 L-39.0 -35.9 L-27.0 -28.1 L-19.5 -33.8 L-23.6 -47.5 L-15.8 -50.6 L-9.3 -37.9 L-0.0 -39.0 L3.3 -52.9 L11.6 -51.7 L10.9 -37.5 L19.5 -33.8 L29.3 -44.1 L35.9 -39.0 L28.1 -27.0 L33.8 -19.5 L47.5 -23.6 L50.6 -15.8 L37.9 -9.3Z" fill="#9fb3a5" stroke="#183a2a" stroke-width="3"/><circle cx="0" cy="0" r="10" fill="#183a2a"/></g></g>
+            <g class="pos-bad"><g class="cog-bad"><path d="M24.0 0.0 L30.0 1.3 L29.6 4.6 L23.5 4.8 L22.4 8.7 L27.5 12.1 L26.0 15.0 L20.2 12.9 L17.7 16.2 L21.3 21.2 L18.8 23.4 L14.2 19.4 L10.7 21.5 L12.2 27.4 L9.1 28.6 L6.2 23.2 L2.2 23.9 L1.4 30.0 L-1.9 29.9 L-2.6 23.9 L-6.6 23.1 L-9.5 28.5 L-12.6 27.2 L-11.0 21.3 L-14.5 19.2 L-19.1 23.1 L-21.6 20.9 L-18.0 15.9 L-20.4 12.6 L-26.2 14.6 L-27.6 11.7 L-22.5 8.3 L-23.6 4.4 L-29.7 4.2 L-30.0 0.9 L-24.0 -0.4 L-23.6 -4.4 L-29.2 -6.8 L-28.3 -10.0 L-22.2 -9.0 L-20.4 -12.6 L-24.8 -16.9 L-22.8 -19.5 L-17.5 -16.4 L-14.5 -19.2 L-17.0 -24.7 L-14.2 -26.4 L-10.4 -21.6 L-6.6 -23.1 L-6.9 -29.2 L-3.6 -29.8 L-1.9 -23.9 L2.2 -23.9 L4.1 -29.7 L7.4 -29.1 L6.9 -23.0 L10.7 -21.5 L14.5 -26.2 L17.4 -24.5 L14.7 -18.9 L17.7 -16.2 L23.0 -19.2 L25.0 -16.5 L20.6 -12.3 L22.4 -8.7 L28.4 -9.6 L29.3 -6.4 L23.7 -4.1Z" fill="#c9d6bb" stroke="#183a2a" stroke-width="3"/><circle cx="0" cy="0" r="7" fill="#183a2a"/></g></g>
+            <path d="M232 200 H352" stroke="#183a2a" stroke-width="5" stroke-linecap="round"/>
+            <g class="pos-good"><g class="cog-good"><path d="M19.8 0.0 L33.6 3.6 L31.4 12.4 L17.5 9.2 L12.3 15.5 L18.1 28.5 L9.9 32.3 L3.7 19.4 L-4.4 19.3 L-11.0 32.0 L-19.1 27.9 L-12.9 15.0 L-17.8 8.6 L-31.9 11.3 L-33.7 2.4 L-19.8 -0.7 L-17.8 -8.6 L-28.7 -17.9 L-22.9 -24.8 L-11.8 -15.9 L-4.4 -19.3 L-3.9 -33.6 L5.1 -33.4 L5.1 -19.1 L12.3 -15.5 L23.8 -24.0 L29.3 -16.8 L18.1 -7.9Z" fill="#f3ead2" stroke="#183a2a" stroke-width="3"/><circle cx="0" cy="0" r="7" fill="#183a2a"/></g></g>
+          </g>
+          <text x="110" y="196" class="tag">app.py</text>
+          <text x="200" y="24" class="tag bad-lab">python (global)</text>
+          <text x="292" y="222" class="tag good-lab">.venv python</text>
+        </svg>
+        <div class="acts"><button class="btn act" type="button" data-act="py">Swap the cog</button></div>
+      </div>
+      <figure class="real">
+        <figcaption><span>Real output</span><span>unbotch -y python app.py</span></figcaption>
+        <pre class="log" tabindex="0"><span class="cmd">&gt; python app.py</span>
+Traceback (most recent call last):
+  File &quot;Q:\reports\app.py&quot;, line 1, in &lt;module&gt;
+    from tabulate import tabulate
+ModuleNotFoundError: No module named &#x27;tabulate&#x27;
+
+<span class="why">Why it failed: Python can&#x27;t find the module &quot;tabulate&quot;</span>
+  app.py:1
+  &gt;    1 | from tabulate import tabulate
+       2 | 
+  <span class="chk">checked</span>  it&#x27;s installed in Q:\reports\.venv\Scripts\python.exe, but you ran a different Python
+  diagnosed in 551ms
+
+<span class="fixing">Fixing: run with the project&#x27;s virtual environment</span>
+
+<span class="cmd">&gt; Q:\reports\.venv\Scripts\python.exe app.py</span>
+part    state
+------  -------
+api     up
+worker  up
+
+<span class="working">Working. What fixed it:</span>
+  - run with the project&#x27;s virtual environment
+    to make it permanent: activate the environment before running</pre>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="check" aria-labelledby="check-h">
+  <div class="wrap">
+    <h2 id="check-h">A guess, then a check</h2>
+    <p class="sub">A rule's guess is only a start. Before it offers a fix, unbotch checks the guess on your machine and shows what it found. Shine the torch behind the panel to see the checks from the runs above.</p>
+    <div class="torchbox">
+      <ul class="guesses">
+        <li><span class="k">guess</span>port 3210 is already in use</li>
+        <li><span class="k">guess</span>Python can't find the module "tabulate"</li>
+        <li><span class="k">guess</span>the environment variable API_KEY isn't set</li>
+      </ul>
+      <div class="plate" id="plate" tabindex="0" role="group" aria-label="The checks, behind a panel. Move the torch with the mouse, a finger or the arrow keys.">
+        <ul class="checks">
+          <li><span class="k">checked</span>python.exe (PID 8084) is listening on it</li>
+          <li><span class="k">checked</span>it's installed in Q:\reports\.venv\Scripts\python.exe, but you ran a different Python</li>
+          <li><span class="k">checked</span>your .env has API_KEY, but its value is empty</li>
+        </ul>
+        <div class="cover" aria-hidden="true"><span class="cover-lab">checks</span></div>
+      </div>
+    </div>
+    <div class="acts left"><button class="btn" type="button" id="lift">Lift the panel</button></div>
+  </div>
+</section>
+
+<section class="sec" id="score" aria-labelledby="score-h">
+  <div class="wrap">
+    <h2 id="score-h">How often it reads a project right</h2>
+    <p class="sub">unbotch plan was tried on 30 public projects it had never seen, picked before any scan. A plan counts only when every part, command, port, service and setup step is right. 13 of 30 were.</p>
+    <div class="tray-wrap">
+      <div class="tray" id="tray" role="group" aria-label="30 projects; pick one to see its result"></div>
+      <p class="tray-info" id="tray-info" aria-live="polite">Pick a part to see the project and what went wrong.</p>
+      <p class="legend"><span class="lg lg-ok">fully right: 13</span><span class="lg lg-mid">partly right: 15</span><span class="lg lg-bad">wrong: 2</span></p>
+    </div>
+    <p class="more"><a class="link" href="https://github.com/pritam-ago/unbotch/blob/main/docs/scan-scores.md">All 30 projects and what went wrong</a></p>
+  </div>
+</section>
+
+<section class="sec" id="install" aria-labelledby="install-h">
+  <div class="wrap">
+    <h2 id="install-h">Try it</h2>
+    <p class="sub">It's early: version 0.4.0. No LLM inside: plain rules, each with a test, then a check on your machine. Nothing is sent anywhere.</p>
+    <div class="cards">
+      <div class="card">
+        <h3>Download</h3>
+        <p>Get it from <a class="link" href="https://github.com/pritam-ago/unbotch/releases/latest">Releases</a> for Windows, Linux or macOS and put it on your PATH. No Go needed. Windows may warn you, because the file isn't signed.</p>
+      </div>
+      <div class="card">
+        <h3>Or with Go 1.22+</h3>
+        <div class="cmdline"><code id="goget">go install github.com/pritam-ago/unbotch@latest</code><button class="btn small" type="button" id="copy">Copy</button></div>
+        <p class="copied" id="copied" aria-live="polite"></p>
+      </div>
+      <div class="card">
+        <h3>Then</h3>
+        <dl class="mini">
+          <dt>unbotch app.py</dt><dd>run it; if it fails, diagnose, fix, run again</dd>
+          <dt>unbotch up</dt><dd>start every Node and Go part, in order</dd>
+          <dt>unbotch plan</dt><dd>how to run this project, from its files</dd>
+          <dt>unbotch -n app.py</dt><dd>only diagnose</dd>
+        </dl>
+      </div>
+    </div>
+    <h3 class="cant-h">What it can't do yet</h3>
+    <ul class="cant">
+      <li>Start databases. It checks whether they answer and says how to start one.</li>
+      <li>Run parts that aren't Node or Go with unbotch up.</li>
+      <li>Always read a project right: 13 of 30, above.</li>
+      <li>Notice a wrong answer, or recognise every error. It never edits your code.</li>
+    </ul>
+    <p class="gh-row"><a class="btn big" href="https://github.com/pritam-ago/unbotch">unbotch on GitHub</a></p>
+  </div>
+</section>
 </main>
+<footer class="foot">
+  <div class="wrap">
+    <p>Idea, design and real-world testing by @pritam-ago. Much of the code was written with Claude Code.</p>
+    <p>MIT licence. <a class="link" href="https://github.com/pritam-ago/unbotch/issues">Report a missed error</a></p>
+  </div>
+</footer>
 <script src="opening.js"></script>
+<script src="sections.js"></script>
 </body>
 </html>

@@ -478,7 +478,7 @@
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (es) {
       var on = es[0].isIntersecting;
-      d.getAnimations().forEach(function (a) { if (on) { if (a.playState === 'paused') a.play(); } else if (a.playState === 'running') a.pause(); });
+      ours.concat(hero.getAnimations({ subtree: true })).forEach(function (a) { if (on) { if (a.playState === 'paused') a.play(); } else if (a.playState === 'running') a.pause(); });
     }).observe(hero);
   }
 
