@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"regexp"
 	"strings"
 	"sync"
 	"syscall"
@@ -31,7 +32,22 @@ type running struct {
 	started chan struct{} // closed when it got past its waits and started
 	stopped chan struct{} // closed when it ended, or won't start
 	code    int
+
+	mu      sync.Mutex
+	lastErr string // the last line of its output that looks like an error
 }
+
+// errorLine marks output that looks like an error, for "its last error".
+var errorLine = regexp.MustCompile(`(?i)\berror\b|exception|\bfailed\b|\bfatal\b|refused|cannot |can't |not found|\bEADDR|\bENO`)
+
+// slowPort is how long a part's port may take to open before unbotch up says so.
+// UNBOTCH_SLOW_PORT changes it, for tests.
+var slowPort = func() time.Duration {
+	if d, err := time.ParseDuration(os.Getenv("UNBOTCH_SLOW_PORT")); err == nil {
+		return d
+	}
+	return 20 * time.Second
+}()
 
 // labels prints each part's output, one line at a time, as "name | line".
 type labels struct {
@@ -256,6 +272,11 @@ func (r *running) pump(rd io.Reader, lab *labels, brk *broker) {
 			fmt.Fprintln(r.stdin, reply)
 			continue
 		}
+		if errorLine.MatchString(line) {
+			r.mu.Lock()
+			r.lastErr = strings.TrimSpace(line)
+			r.mu.Unlock()
+		}
 		lab.line(r.Name, line)
 	}
 }
@@ -282,7 +303,23 @@ func (r *running) watchReady() {
 		}
 		return
 	}
+	var start time.Time // when its own program started: building it doesn't count
+	told := false
 	for {
+		if start.IsZero() && programRunning(r.c.Process.Pid) {
+			start = time.Now()
+		}
+		if !told && !start.IsZero() && time.Since(start) >= slowPort {
+			told = true
+			r.mu.Lock()
+			last := r.lastErr
+			r.mu.Unlock()
+			msg := "no error in its output so far"
+			if last != "" {
+				msg = "last error: " + last
+			}
+			upSay(r.upPart, "wait", yellow(fmt.Sprintf("port %d hasn't opened after %s of running; ", r.Port, slowPort))+msg)
+		}
 		if listening(fmt.Sprintf("127.0.0.1:%d", r.Port)) || listening(fmt.Sprintf("[::1]:%d", r.Port)) {
 			upSay(r.upPart, "ready", green(fmt.Sprintf("http://localhost:%d", r.Port)))
 			close(r.ready)
