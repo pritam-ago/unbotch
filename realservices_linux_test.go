@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -383,5 +384,152 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	kept("helperdb running before")
 	if state(cache) != "exited" || state(helper) != "running" {
 		t.Errorf("helperdb running before: cache %s (want exited), helperdb %s (want running):\n%s", state(cache), state(helper), out)
+	}
+}
+
+// realCompose writes a project whose api part needs redis on port app, with this compose file,
+// and removes its containers and volumes at the end (CI only).
+func realCompose(t *testing.T, name, compose string, app int) (root string, parts []*upPart, dc func(args ...string) string) {
+	root = filepath.Join(t.TempDir(), name+"-"+strconv.Itoa(app))
+	os.MkdirAll(filepath.Join(root, "api"), 0o755)
+	file := filepath.Join(root, "docker-compose.yml")
+	os.WriteFile(file, []byte(compose), 0o644)
+	os.WriteFile(filepath.Join(root, "api", "package.json"), []byte(`{"name":"api"}`), 0o644)
+	os.WriteFile(filepath.Join(root, "api", ".env"), []byte("REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n"), 0o644)
+	parts = []*upPart{{Part: &Part{Name: "api", Folder: "api", Run: "node a.js"}, kind: "node", dir: filepath.Join(root, "api"), root: root}}
+	dc = func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("docker", append([]string{"compose", "-f", file}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("docker compose %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	t.Cleanup(func() { exec.Command("docker", "compose", "-f", file, "down", "-v").Run() })
+	return root, parts, dc
+}
+
+// Ctrl+C in a real terminal while unbotch up is starting services: while it waits for one to be
+// ready, and while docker compose itself is still working with only some started. Either way,
+// what this run started is stopped.
+func TestRealCtrlCWhileStartingServices(t *testing.T) {
+	realDocker(t)
+	if !has("script") || !has("node") {
+		t.Skip("needs script and node")
+	}
+	never := "    healthcheck:\n      test: [\"CMD\", \"false\"]\n      interval: 1s\n      retries: 1000\n"
+	for _, c := range []struct{ name, compose, waitFor string }{
+		{"waiting for a service", "services:\n  helperdb:\n    image: alpine:3.20\n    command: [\"sleep\", \"infinity\"]\n" +
+			"  cache:\n    image: redis:7\n    ports:\n      - \"APP:6379\"\n" + never + "    depends_on:\n      - helperdb\n",
+			"waiting for cache to accept commands"},
+		{"compose still working", "services:\n  helperdb:\n    image: redis:7\n" + never +
+			"  cache:\n    image: redis:7\n    ports:\n      - \"APP:6379\"\n    depends_on:\n      helperdb:\n        condition: service_healthy\n",
+			""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			app := freeTestPort(t)
+			root, _, dc := realCompose(t, "ctrlc", strings.ReplaceAll(c.compose, "APP", strconv.Itoa(app)), app)
+			runmd := "# ctrlc\n\n## api\n- folder: api\n- run: node a.js\n- needs: redis:" + strconv.Itoa(app) + "\n"
+			os.WriteFile(filepath.Join(root, "RUN.md"), []byte(runmd), 0o644)
+			os.WriteFile(filepath.Join(root, "api", "a.js"), []byte("setInterval(() => {}, 1000)\n"), 0o644)
+			cfg := t.TempDir()
+			t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
+			if err := trust(root, planHash(runmd)); err != nil {
+				t.Fatal(err)
+			}
+			cmd := exec.Command("script", "-qec", bin+" up", "/dev/null")
+			cmd.Dir = root
+			cmd.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+cfg)
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			stdin, _ := cmd.StdinPipe()
+			var out tail
+			cmd.Stdout, cmd.Stderr = &out, &out
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) })
+			waitOut(t, &out, "Start Redis with the project's compose file")
+			stdin.Write([]byte("y\n"))
+			if c.waitFor != "" {
+				waitOut(t, &out, c.waitFor)
+			} else {
+				for i := 0; !strings.Contains(dc("ps", "--format", "{{.Service}} {{.State}}"), "helperdb running"); i++ {
+					if i > 120 {
+						t.Fatal("helperdb never started")
+					}
+					time.Sleep(time.Second)
+				}
+				time.Sleep(2 * time.Second) // compose is now waiting for helperdb to be healthy
+			}
+			stdin.Write([]byte{3}) // Ctrl+C, typed at the terminal
+			done := make(chan error, 1)
+			go func() { done <- cmd.Wait() }()
+			select {
+			case <-done:
+			case <-time.After(90 * time.Second):
+				t.Fatal("unbotch up didn't end after Ctrl+C")
+			}
+			b, _ := out.snapshot()
+			t.Logf("the terminal showed:\n%s", b)
+			if ps := dc("ps", "-a", "--format", "{{.Service}} {{.State}}"); strings.Contains(ps, "running") {
+				t.Errorf("started by this run, still running after Ctrl+C:\n%s", ps)
+			}
+		})
+	}
+}
+
+// What unbotch up's checks say, followed as written where there's no warning beside it, must
+// keep the existing container and what's inside it.
+func TestRealAdviceKeepsExisting(t *testing.T) {
+	realDocker(t)
+	have, want := freeTestPort(t), freeTestPort(t)
+	root, parts, dc := realCompose(t, "advice", keepCompose(have), want)
+	dc("up", "-d")
+	cache := dc("ps", "-a", "-q", "cache")
+	dc("exec", "cache", "sh", "-c", "echo kept > /marker")
+	dc("stop")
+	withInput(t, "")
+	out := captureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
+	t.Logf("the checks said:\n%s", out)
+	lines := strings.Split(out, "\n")
+	for i, l := range lines {
+		near := strings.Join(lines[i:min(i+3, len(lines))], "\n")
+		if strings.Contains(near, "Warning") || strings.Contains(near, "already exists") {
+			continue // the user is told what it costs
+		}
+		if m := regexp.MustCompile(`add this line to (\S+) \(the \.env beside \S+\): (\w+=\d+)`).FindStringSubmatch(l); m != nil {
+			f, _ := os.OpenFile(filepath.Join(root, m[1]), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+			f.WriteString(m[2] + "\n")
+			f.Close()
+		}
+		for _, c := range regexp.MustCompile(`docker compose[^()\n]*?(?:\s\(in |$)`).FindAllString(l, -1) {
+			c = strings.TrimSuffix(strings.TrimSpace(c), " (in")
+			t.Logf("following: %s", c)
+			sh := exec.Command("sh", "-c", c)
+			sh.Dir = root
+			sh.CombinedOutput()
+		}
+	}
+	if id := dc("ps", "-a", "-q", "cache"); id != cache {
+		t.Fatalf("following the advice replaced cache (%s, was %s)", id, cache)
+	}
+	if b, err := exec.Command("docker", "cp", cache+":/marker", "-").CombinedOutput(); err != nil || !strings.Contains(string(b), "kept") {
+		t.Fatalf("following the advice lost the data inside cache: %v %s", err, b)
+	}
+}
+
+// A service listening on another port inside its container is asked on that port; a dependency
+// the app doesn't use holds nothing up.
+func TestRealReadyOnTheContainersOwnPort(t *testing.T) {
+	realDocker(t)
+	app := freeTestPort(t)
+	_, parts, _ := realCompose(t, "ownport", portCompose(app), app)
+	root := parts[0].root
+	typed(t, key("y\n"))
+	start := time.Now()
+	out := captureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
+	t.Logf("after %s:\n%s", time.Since(start).Round(time.Second), out)
+	if time.Since(start) > 45*time.Second || !strings.Contains(out, "cache is ready") || strings.Contains(out, "isn't ready") {
+		t.Errorf("cache should be ready quickly, asked on 7000, with helperdb not waited on")
 	}
 }

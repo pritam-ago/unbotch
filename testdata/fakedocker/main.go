@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var dir = os.Getenv("FAKE_DOCKER")
@@ -154,6 +155,21 @@ func main() {
 			fmt.Fprintln(os.Stderr, "not ready yet")
 			os.Exit(1)
 		}
+		if in := read("containers/" + c + ".inport"); in != "" {
+			asked := ""
+			for _, f := range [][2]string{{"redis-cli", "-p"}, {"mongosh", "--port"}, {"pg_isready", "-p"}, {"mysqladmin", "-P"}} {
+				if contains(args, f[0]) {
+					asked = map[string]string{"redis-cli": "6379", "mongosh": "27017", "pg_isready": "5432", "mysqladmin": "3306"}[f[0]]
+					if p := flag(args, f[1]); p != "" {
+						asked = p
+					}
+				}
+			}
+			if asked != "" && asked != in {
+				fmt.Fprintf(os.Stderr, "Could not connect to 127.0.0.1:%s: Connection refused\n", asked)
+				os.Exit(1)
+			}
+		}
 		if exists("badlogin") && strings.Contains(strings.Join(args, " "), "UNBOTCH_LOGIN") {
 			fmt.Fprintln(os.Stderr, "Authentication failed.")
 			os.Exit(1)
@@ -219,7 +235,13 @@ func main() {
 						write(c+".id", "id-"+n)
 					}
 				}
+				if in := svcs[n].inport; in != 0 {
+					write(c+".inport", strconv.Itoa(in))
+				}
 				write(c, state)
+				for exists("hold-after-" + n) { // compose still working, like waiting for a dependency to be healthy
+					time.Sleep(100 * time.Millisecond)
+				}
 			}
 		case "ps":
 			n := rest[len(rest)-1]
@@ -236,6 +258,7 @@ func main() {
 
 type fakeSvc struct {
 	port, target int
+	inport       int // the port the service listens on inside its container
 	deps         []string
 }
 
@@ -253,6 +276,17 @@ func readCompose(f string) map[string]fakeSvc {
 		case ind == 2 && strings.HasSuffix(body, ":"):
 			cur, inPorts, inDeps = strings.TrimSuffix(body, ":"), false, false
 			out[cur] = fakeSvc{}
+		case ind == 4 && strings.HasPrefix(body, "command:"):
+			if f := strings.Fields(strings.NewReplacer("[", " ", "]", " ", ",", " ", `"`, " ").Replace(body)); len(f) > 0 {
+				for i, a := range f {
+					if a == "--port" && i+1 < len(f) {
+						s := out[cur]
+						s.inport, _ = strconv.Atoi(f[i+1])
+						out[cur] = s
+					}
+				}
+			}
+			inPorts, inDeps = false, false
 		case ind == 4:
 			inPorts, inDeps = body == "ports:", body == "depends_on:"
 		case cur != "" && strings.HasPrefix(body, "- ") && inDeps:
@@ -273,8 +307,20 @@ func readCompose(f string) map[string]fakeSvc {
 			s := out[cur]
 			s.port, _ = strconv.Atoi(pub)
 			s.target, _ = strconv.Atoi(target)
+			if s.inport == 0 {
+				s.inport = s.target
+			}
 			out[cur] = s
 		}
 	}
 	return out
+}
+
+func contains(s []string, x string) bool {
+	for _, v := range s {
+		if v == x {
+			return true
+		}
+	}
+	return false
 }
