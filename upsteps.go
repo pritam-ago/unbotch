@@ -78,8 +78,7 @@ func needsInstall(p *upPart) (bool, string) {
 }
 
 // preparePart installs, runs setup steps, builds and tests a part. It returns false when the
-// part can't run: the install or a setup step it was allowed to run failed, or the build did.
-// A failing test only warns.
+// part can't run: the install or the build failed. A failing setup step or test only warns.
 func preparePart(p *upPart) bool {
 	if p.Install != "" {
 		if need, why := needsInstall(p); !need {
@@ -103,8 +102,10 @@ func preparePart(p *upPart) bool {
 		}
 		upSay(p, "setup", s)
 		if stepCmd(p, s) != nil {
-			upSay(p, "setup", red("failed, so it won't run"))
-			return false
+			// A one-time step is asked, and may be skipped: failing, it doesn't stop the part
+			// either. It's asked again next time.
+			upSay(p, "setup", yellow("failed")+": it runs anyway; this step is asked again next time")
+			continue
 		}
 		mark(p, "setup "+s)
 	}
