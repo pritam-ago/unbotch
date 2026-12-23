@@ -94,10 +94,12 @@ func nodeABI(v string) string {
 
 var moduleFile = regexp.MustCompile(`((?:[A-Za-z]:)?[\\/][^\s:()'"]*?[\\/]node_modules)[\\/]((?:@[^\\/\s]+[\\/])?[^\\/\s:()'"]+)`)
 
-// outsideModule finds a package Node loaded from a node_modules folder outside this project.
+// outsideModule finds a package Node loaded from a node_modules folder above this project:
+// Node looks there when the project's own node_modules lacks it. Global packages and
+// npx's cache are outside the project too, but they're where they belong.
 func outsideModule(out string) (pkg, dir string) {
 	for _, m := range moduleFile.FindAllStringSubmatch(out, -1) {
-		if relPath(m[1]) == "" && filepath.IsAbs(m[1]) {
+		if filepath.IsAbs(m[1]) && relPath(m[1]) == "" && isAbove(filepath.Dir(m[1])) {
 			return strings.ReplaceAll(m[2], `\`, "/"), m[1]
 		}
 	}
@@ -390,4 +392,17 @@ func javaHome() string {
 		return m[1]
 	}
 	return ""
+}
+
+// isAbove says whether dir is one of the current folder's parents.
+func isAbove(dir string) bool {
+	wd, _ := os.Getwd()
+	if d, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = d
+	}
+	if w, err := filepath.EvalSymlinks(wd); err == nil {
+		wd = w
+	}
+	rel, err := filepath.Rel(dir, wd)
+	return err == nil && rel != "." && !strings.HasPrefix(rel, "..")
 }
