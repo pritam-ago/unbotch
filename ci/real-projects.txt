@@ -1,0 +1,12 @@
+# Public MERN and Next.js projects for the real-run score: repository, commit.
+# Chosen and committed before any was tried. Run only in the manual real-projects workflow.
+mohamedsamara/mern-ecommerce 7f73dfbd68a27b6945fe7fbf654067004816d09e
+shamahoque/mern-social 4a81f6c87b98fe54a8c92d33a6302f58876ecde1
+cefjoeii/mern-crud 44989d38935c25e28cb8b496aa37b3edd92a5004
+Yogndrr/MERN-School-Management-System 0e95609edb22e45fe252e29697e0ef6d30ae13ad
+HuXn-WebDev/MERN-E-Commerce-Store af14f9e6c6cbbb6e431c9b63d3b99ecda6ab62b6
+krishnaacharyaa/wanderlust 2d83720e4318a7f999d3f9d751013b105f0c805a
+raj074/mern-social-media a263449e79a73e70f7c88342f2e4da74caf885bb
+RishiBakshii/mern-ecommerce 82303dc20b9d9ccfd0b45ecb3a6217eafe481491
+hoangvvo/nextjs-mongodb-app 3a715f205da967e378a6d805614dcc13daf325f4
+FaztWeb/nextjs-mongodb-crud dcfdede6019373ea15c1c11f2d40b3809483c521
