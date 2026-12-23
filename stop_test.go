@@ -3,6 +3,7 @@ package main
 import (
 	"net"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -30,14 +31,18 @@ func freeTestPorts(t *testing.T) (int, int) {
 	}
 }
 
+// freeTestPort is a port free on every address unbotch's check opens. On Windows, 127.0.0.1
+// only: listening on every address there can bring up a firewall prompt.
 func freeTestPort(t *testing.T) int {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	l, err := net.Listen("tcp", testPortAddr+"0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer l.Close()
 	return l.Addr().(*net.TCPAddr).Port
 }
+
+var testPortAddr = map[bool]string{true: "127.0.0.1:", false: ":"}[runtime.GOOS == "windows"]
 
 const listenPy = "import socket,sys,time\ns=socket.socket()\ns.bind(('127.0.0.1',int(sys.argv[1])))\ns.listen()\ntime.sleep(60)\n"
 
