@@ -193,8 +193,13 @@ In reading order:
   parts, puts them in `after` order (`upOrder`), and prints the steps for `-n`.
 - **trust.go**: `askTrust` shows the commands and asks; the answer is a line in
   `trusted.txt` in your config folder: the plan's SHA-256 hash and the folder.
-- **upcheck.go**: `checkPart`: tools, ports, .env, databases. `howToStart` reads the
-  compose file to say how to start a database.
+- **upcheck.go**: `checkPart`: tools, ports, .env, databases. A busy port goes to
+  `fixBusyPort`, which offers another port (when `readsPort` finds the part reading
+  PORT; `pointsAt` warns about other parts' files and env lines that name the old
+  port) and then `stopFix`, asking each time even under -y. `emptyInBoth` lists
+  .env values the user is meant to fill in; `questions.wait` waits for Enter.
+  Each warning goes through `warn`, so the summary line can count them.
+  `howToStart` reads the compose file to say how to start a database.
 - **upsteps.go**: `preparePart`: install (only when `needsInstall` says the lock file
   changed), setup steps (asked once each), build, test. State lives in
   `marker` files in the config folder.
