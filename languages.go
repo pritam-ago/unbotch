@@ -333,8 +333,12 @@ func goRules(t *Target, r *Result) *Diagnosis {
 		d := &Diagnosis{Cause: m[1] + ": two goroutines used the same map at once"}
 		if len(t.Cmd) > 2 && t.Cmd[1] == "run" {
 			args := append([]string{"run", "-race"}, t.Cmd[2:]...)
-			out, _ := quiet(30*time.Second, t.Env, "go", args...)
-			if i := strings.Index(out, "WARNING: DATA RACE"); i >= 0 {
+			start := time.Now()
+			out, _ := quiet(raceLimit, t.Env, "go", args...)
+			if i := strings.Index(out, "WARNING: DATA RACE"); i < 0 && time.Since(start) >= raceLimit {
+				d.check("Go's race detector didn't finish within %s, so it can't point at the line: its first build compiles Go's standard library again, which takes a while", raceLimit)
+				d.advise("to see the line, run: go run -race %s", strings.Join(t.Cmd[2:], " "))
+			} else if i >= 0 {
 				seen := map[string]bool{}
 				for _, f := range regexp.MustCompile(`(?m)^\s+(\S+\.go):(\d+)`).FindAllStringSubmatch(out[i:], -1) {
 					k := filepath.Base(f[1]) + ":" + f[2]
@@ -644,3 +648,11 @@ func rustRules(t *Target, r *Result) *Diagnosis {
 	}
 	return nil
 }
+
+// raceLimit is how long the race detector's rerun gets. UNBOTCH_RACE_LIMIT changes it, for tests.
+var raceLimit = func() time.Duration {
+	if d, err := time.ParseDuration(os.Getenv("UNBOTCH_RACE_LIMIT")); err == nil {
+		return d
+	}
+	return 30 * time.Second
+}()

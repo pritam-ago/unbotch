@@ -148,7 +148,18 @@ func TestCases(t *testing.T) {
 			if c.needs != "" && !has(c.needs) {
 				t.Skip(c.needs + " not installed")
 			}
-			out, code, took := runIn(t, setup(t, c.files), strings.Fields(c.args)...)
+			dir := setup(t, c.files)
+			if c.name == "go map race" {
+				// What's tested is the line the race detector points at, which needs its build of
+				// the standard library. Built here, untimed, so a cold cache can't decide the result;
+				// a rerun that runs out of time is TestRaceRerunTooSlow's.
+				b := exec.Command("go", "build", "-race", "-o", filepath.Join(t.TempDir(), "race.exe"), ".")
+				b.Dir = dir
+				if out, err := b.CombinedOutput(); err != nil {
+					t.Skipf("no race detector here (it needs cgo): %v\n%s", err, out)
+				}
+			}
+			out, code, took := runIn(t, dir, strings.Fields(c.args)...)
 			t.Logf("exit %d in %s\n%s", code, took.Round(time.Millisecond), out)
 			if code != c.exit && !(c.exit == -1 && code != 0) {
 				t.Errorf("exit code %d, want %d", code, c.exit)
