@@ -1,0 +1,351 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// serviceWait is how long a started service gets to accept commands. UNBOTCH_SERVICE_WAIT
+// changes it, for tests.
+var serviceWait = func() time.Duration {
+	if d, err := time.ParseDuration(os.Getenv("UNBOTCH_SERVICE_WAIT")); err == nil {
+		return d
+	}
+	return 90 * time.Second
+}()
+
+// winServiceLookup finds a stopped Windows service; tests replace it.
+var winServiceLookup = stoppedWinService
+
+// startedSvc is something unbotch up started, and stops again at the end. It never removes it.
+type startedSvc struct {
+	file      string   // a compose file, with names: the services it started
+	names     []string // compose services
+	container string   // or a container
+}
+
+// docker runs docker with args and extra environment, and gives its output.
+func docker(env []string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	c := exec.CommandContext(ctx, "docker", args...)
+	c.Env = append(os.Environ(), env...)
+	out, err := c.CombinedOutput()
+	return strings.TrimSpace(string(out)), err
+}
+
+// dockerDown says why Docker isn't answering, plainly, or "" when it is.
+func dockerDown() string {
+	if !has("docker") {
+		return "Docker isn't installed, or isn't on your PATH"
+	}
+	out, err := docker(nil, "info", "--format", "{{.ServerVersion}}")
+	if err == nil {
+		return ""
+	}
+	if strings.Contains(out, "dockerDesktopLinuxEngine") || strings.Contains(out, "docker_engine") {
+		return "Docker Desktop isn't running (Windows can't find its engine: open //./pipe/dockerDesktopLinuxEngine)"
+	}
+	return "Docker isn't running"
+}
+
+// waitForDocker waits, with the user, until Docker answers. Without anyone to press Enter it
+// gives up at once.
+func waitForDocker() bool {
+	for {
+		why := dockerDown()
+		if why == "" {
+			return true
+		}
+		say(yellow("services: ") + why + ".")
+		if why == "Docker isn't installed, or isn't on your PATH" ||
+			!questions.wait("services: start Docker Desktop (on Linux: sudo systemctl start docker), wait until it says it's running, then press Enter") {
+			say(dim("services: not started, since Docker isn't running"))
+			return false
+		}
+	}
+}
+
+// startServices finds the local services the parts need that aren't answering, and offers to
+// start them: always asked, even with -y. It returns what it started, to stop at the end.
+func startServices(root, project string, parts []*upPart) []startedSvc {
+	var missing []need
+	var dirs []string
+	seen := map[string]bool{}
+	for _, p := range parts {
+		dirs = append(dirs, p.Folder)
+		for _, n := range needsOf(p, parts) {
+			key := n.Service + ":" + strconv.Itoa(n.Port)
+			if n.Remote || seen[key] || listening("127.0.0.1:"+strconv.Itoa(n.Port)) || listening("[::1]:"+strconv.Itoa(n.Port)) {
+				continue
+			}
+			seen[key] = true
+			missing = append(missing, n)
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	var started []startedSvc
+	for _, s := range planStarts(root, project, dirs, missing, winServiceLookup) {
+		switch s.kind {
+		case "winservice":
+			say(yellow("services: ") + s.adminHint())
+			if questions.wait("services: press Enter once it's started") && !s.answering() {
+				say(yellow("services: ") + s.labels() + " still isn't answering on its port")
+			}
+			continue
+		case "compose", "container":
+			if questions.confirm("services: "+s.question()) != yes || !waitForDocker() {
+				continue
+			}
+			if s.kind == "compose" {
+				started = append(started, s.startCompose(root)...)
+			} else if st := s.startContainer(root); st != nil {
+				started = append(started, *st)
+			}
+		}
+	}
+	return started
+}
+
+// answering says whether every service s covers accepts connections.
+func (s svcStart) answering() bool {
+	for _, n := range s.needs {
+		if !listening("127.0.0.1:" + strconv.Itoa(n.Port)) {
+			return false
+		}
+	}
+	return true
+}
+
+// startCompose starts the compose services, waits for each, and returns the ones that weren't
+// running before.
+func (s svcStart) startCompose(root string) []startedSvc {
+	var before []string
+	for _, n := range s.names {
+		if id := s.composeID(n); id != "" && strings.HasPrefix(inspectState(id), "running") {
+			before = append(before, n)
+		}
+	}
+	say(dim("services: docker " + strings.Join(s.composeArgs(), " ")))
+	if out, err := docker(s.env, s.composeArgs()...); err != nil {
+		say(red("services: docker compose failed: ") + lastLines(out, 15))
+		return nil
+	}
+	st := startedSvc{file: s.file}
+	for _, n := range s.names {
+		if !contains(before, n) {
+			st.names = append(st.names, n)
+		}
+	}
+	for _, name := range s.names {
+		kind := ""
+		for _, c := range readCompose(s.file) {
+			if c.Name == name {
+				kind = c.Service
+			}
+		}
+		// No login check: the project's compose file sets up its own users, if any.
+		s.waitReady(name, s.composeID(name), kind, nil)
+	}
+	if len(st.names) == 0 {
+		return nil
+	}
+	return []startedSvc{st}
+}
+
+func (s svcStart) composeID(name string) string {
+	out, err := docker(nil, "compose", "-f", s.file, "ps", "-a", "-q", name)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
+// startContainer starts unbotch's own container for the service: again if it exists, else new.
+func (s svcStart) startContainer(root string) *startedSvc {
+	out, _ := docker(nil, "ps", "-a", "--filter", "name=^/"+s.container+"$", "--format", "{{.Names}}")
+	switch {
+	case strings.TrimSpace(out) == s.container:
+		if strings.HasPrefix(inspectState(s.container), "running") {
+			say(dim("services: " + s.container + " is already running"))
+			s.waitReady(s.container, s.container, s.needs[0].Service, s.secretEnv)
+			return nil
+		}
+		say(dim("services: docker start " + s.container + "  (made by unbotch before; its data is kept)"))
+		if out, err := docker(nil, "start", s.container); err != nil {
+			say(red("services: docker start failed: ") + lastLines(out, 15))
+			return nil
+		}
+	default:
+		say(dim("services: docker " + strings.Join(s.runArgs(), " ")))
+		if out, err := docker(s.secretEnv, s.runArgs()...); err != nil {
+			say(red("services: docker run failed: ") + lastLines(scrub(out, s.secretEnv), 15))
+			return nil
+		}
+	}
+	s.waitReady(s.container, s.container, s.needs[0].Service, s.secretEnv)
+	return &startedSvc{container: s.container}
+}
+
+// scrub takes login values out of text.
+func scrub(text string, env []string) string {
+	for _, e := range env {
+		if _, v, ok := strings.Cut(e, "="); ok && len(v) > 2 {
+			text = strings.ReplaceAll(text, v, "****")
+		}
+	}
+	return text
+}
+
+func inspectState(id string) string {
+	out, _ := docker(nil, "inspect", "-f", "{{.State.Status}} {{.State.ExitCode}} {{if .State.Health}}{{.State.Health.Status}}{{end}}", id)
+	return strings.TrimSpace(out)
+}
+
+// readyCommand is a command inside the container that works once the service accepts commands,
+// not just connections.
+func readyCommand(kind string) []string {
+	switch kind {
+	case "mongodb":
+		return []string{"mongosh", "--quiet", "--eval", "db.runCommand({ping:1}).ok"}
+	case "postgres":
+		return []string{"pg_isready", "-h", "127.0.0.1", "-q"}
+	case "mysql":
+		return []string{"mysqladmin", "ping", "-h", "127.0.0.1", "--silent"}
+	case "redis":
+		return []string{"redis-cli", "ping"}
+	}
+	return nil
+}
+
+// loginCommand tries the app's own login details inside the container. They go in by name
+// (UNBOTCH_LOGIN_*), never in a command line.
+func loginCommand(kind string, login []string) (env []string, cmd []string) {
+	val := func(k string) string {
+		for _, e := range login {
+			if n, v, _ := strings.Cut(e, "="); n == k {
+				return v
+			}
+		}
+		return ""
+	}
+	user, pass := "", ""
+	switch kind {
+	case "mongodb":
+		user, pass = val("MONGO_INITDB_ROOT_USERNAME"), val("MONGO_INITDB_ROOT_PASSWORD")
+		if pass == "" {
+			return nil, nil
+		}
+		cmd = []string{"sh", "-c", `mongosh --quiet -u "$UNBOTCH_LOGIN_USER" -p "$UNBOTCH_LOGIN_PASS" --authenticationDatabase admin --eval "db.runCommand({ping:1}).ok"`}
+	case "postgres":
+		user, pass = val("POSTGRES_USER"), val("POSTGRES_PASSWORD")
+		if pass == "" {
+			return nil, nil
+		}
+		if user == "" {
+			user = "postgres"
+		}
+		cmd = []string{"sh", "-c", `PGPASSWORD="$UNBOTCH_LOGIN_PASS" psql -h 127.0.0.1 -U "$UNBOTCH_LOGIN_USER" -d postgres -tAc "select 1"`}
+	case "mysql":
+		user, pass = val("MYSQL_USER"), val("MYSQL_PASSWORD")
+		if pass == "" {
+			user, pass = "root", val("MYSQL_ROOT_PASSWORD")
+		}
+		if pass == "" {
+			return nil, nil
+		}
+		cmd = []string{"sh", "-c", `MYSQL_PWD="$UNBOTCH_LOGIN_PASS" mysql -h 127.0.0.1 -u "$UNBOTCH_LOGIN_USER" -e "select 1"`}
+	case "redis":
+		pass = val("REDIS_PASSWORD")
+		if pass == "" {
+			return nil, nil
+		}
+		cmd = []string{"sh", "-c", `REDISCLI_AUTH="$UNBOTCH_LOGIN_PASS" redis-cli ping | grep -q PONG`}
+	default:
+		return nil, nil
+	}
+	return []string{"UNBOTCH_LOGIN_USER=" + user, "UNBOTCH_LOGIN_PASS=" + pass}, cmd
+}
+
+// waitReady waits until a started service accepts commands: its health check when it has one,
+// else a command for the services unbotch knows, else its running state. A one-shot service
+// that exits with 0 has done its job. Then it tries the app's login details.
+func (s svcStart) waitReady(label, id, kind string, login []string) {
+	deadline := time.Now().Add(serviceWait)
+	said := false
+	for {
+		st := strings.Fields(inspectState(id) + " - - -")
+		state, code, health := st[0], st[1], st[2]
+		ok := false
+		switch {
+		case state == "exited" && code == "0":
+			say(green("services: ") + label + " ran and finished (exit 0): done")
+			return
+		case state == "exited" || state == "dead":
+			out, _ := docker(nil, "logs", "--tail", "15", id)
+			say(red("services: ") + label + " stopped with exit " + code + ":\n" + scrub(out, login))
+			return
+		case health == "healthy":
+			ok = true
+		case health == "starting" || health == "unhealthy":
+		case state == "running" && readyCommand(kind) != nil:
+			_, err := docker(nil, append([]string{"exec", id}, readyCommand(kind)...)...)
+			ok = err == nil
+		case state == "running":
+			ok = true
+		}
+		if ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			say(yellow("services: ") + fmt.Sprintf("%s still isn't ready after %s; the app may fail to connect", label, serviceWait))
+			return
+		}
+		if !said && time.Until(deadline) < serviceWait-5*time.Second {
+			said = true
+			say(dim("services: waiting for " + label + " to accept commands..."))
+		}
+		time.Sleep(time.Second)
+	}
+	if env, cmd := loginCommand(kind, login); cmd != nil {
+		args := []string{"exec", "-e", "UNBOTCH_LOGIN_USER", "-e", "UNBOTCH_LOGIN_PASS", id}
+		if _, err := docker(env, append(args, cmd...)...); err != nil {
+			msg := fmt.Sprintf("%s is up, but refuses the login details the app uses (from its .env).", label)
+			if s.kind == "container" {
+				msg += fmt.Sprintf(" The container was first set up with other details, and its volume %s keeps them."+
+					" Use those in .env, or start over (this deletes its data): docker rm -f %s, then docker volume rm %s", s.volume, s.container, s.volume)
+			}
+			say(yellow("services: ") + msg)
+			return
+		}
+	}
+	say(green("services: ") + label + " is ready")
+}
+
+// stopServices stops what this run started. It never removes a container or a volume.
+func stopServices(started []startedSvc) {
+	for _, st := range started {
+		if st.container != "" {
+			say(dim("services: docker stop " + st.container))
+			docker(nil, "stop", st.container)
+			continue
+		}
+		say(dim("services: docker compose -f " + st.file + " stop " + strings.Join(st.names, " ")))
+		docker(nil, append([]string{"compose", "-f", st.file, "stop"}, st.names...)...)
+	}
+}
+
+func lastLines(s string, n int) string {
+	l := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	if len(l) > n {
+		l = l[len(l)-n:]
+	}
+	return strings.Join(l, "\n")
+}
