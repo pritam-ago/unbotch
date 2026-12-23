@@ -33,6 +33,9 @@ func diagnose(t *Target, r *Result) *Diagnosis {
 	rules = append(rules, missingFile, system)
 	for _, f := range rules {
 		if d := f(t, r); d != nil {
+			for _, c := range programSuggests(r.out) {
+				d.advise("the program itself suggests: %s", c)
+			}
 			if d.File == "" {
 				d.File, d.Line = where(t, r)
 			}
