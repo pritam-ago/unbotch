@@ -48,6 +48,7 @@ func node(files map[string]string) map[string]string { return files }
 func breakCases(t *testing.T) []breakCase {
 	port := func() string { return strconv.Itoa(freeTestPort(t)) }
 	p1, p2, p3, p4, p5, p6 := port(), port(), port(), port(), port(), port()
+	h1, h2, h3 := port(), port(), port()
 	return []breakCase{
 		// ---- ports ----
 		{n: 1, real: true, args: []string{"app.js"}, want: []string{"in use", "busy"},
@@ -153,6 +154,45 @@ func breakCases(t *testing.T) []breakCase {
 		{n: 31, skip: "needs a Node.js older than 14"}, {n: 33, skip: "depends on the Node.js version"}, {n: 35, skip: "needs Node.js before 18"},
 		{n: 48, skip: "happens in the browser"}, {n: 77, skip: "happens in the browser"}, {n: 93, skip: "happens in the browser"},
 		{n: 41, skip: "needs the network (go mod tidy)"},
+
+		// ---- the 30 held back: written after every fix, and scored once ----
+		{n: 4, real: true, args: []string{"go", "run", "."}, want: []string{"in use", "busy"},
+			files: map[string]string{"go.mod": "module app\n\ngo 1.22\n", "main.go": "package main\n\nimport (\n\t\"net\"\n\t\"os\"\n)\n\nfunc main() {\n\tp := os.Getenv(\"PORT\")\n\tif p == \"\" {\n\t\tp = \"" + h1 + "\"\n\t}\n\tl, err := net.Listen(\"tcp\", \"127.0.0.1:\"+p)\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tl.Close()\n\tprintln(\"OK\")\n}\n"},
+			setup: func(t *testing.T, dir string) { holdWith(t, h1) }},
+		{n: 5, real: true, args: []string{"app.py"}, want: []string{"in use", "busy"},
+			files: map[string]string{"app.py": "import socket\ns = socket.socket()\ns.bind(('127.0.0.1', " + h2 + "))\nprint('OK')\n"},
+			setup: func(t *testing.T, dir string) { holdWith(t, h2) }},
+		{n: 6, args: []string{"app.js"}, want: []string{"reserved", "blocked", "permission", "security", "another port"}, files: replay("listen tcp 0.0.0.0:" + h3 + ": bind: An attempt was made to access a socket in a way forbidden by its access permissions.")},
+		{n: 9, args: []string{"app.js"}, want: []string{"file", "path", "doesn't exist", "spelling", "case"}, files: replay("Module not found: Error: Can't resolve './components/Header' in '/app/src'")},
+		{n: 10, args: []string{"app.js"}, want: []string{"peer", "legacy-peer-deps"}, files: replay("npm ERR! code ERESOLVE\nnpm ERR! ERESOLVE unable to resolve dependency tree\nnpm ERR! Could not resolve dependency:\nnpm ERR! peer react@\"^17.0.0\" from react-dom@17.0.2")},
+		{n: 13, args: []string{"app.js"}, want: []string{"integrity", "cache", "lock"}, files: replay("npm ERR! code EINTEGRITY\nnpm ERR! sha512-AAAA integrity checksum failed when using sha512: wanted sha512-AAAA but got sha512-BBBB. (1234 bytes)")},
+		{n: 14, args: []string{"app.js"}, want: []string{"version", "no matching"}, files: replay("npm ERR! code ETARGET\nnpm ERR! notarget No matching version found for react@99.0.0.")},
+		{n: 16, args: []string{"app.js"}, want: []string{"lock", "pnpm install"}, files: replay(" ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with \"frozen-lockfile\" because pnpm-lock.yaml is not up to date with package.json")},
+		{n: 22, args: []string{"app.js"}, want: []string{"python"}, files: replay("gyp ERR! find Python \ngyp ERR! find Python Python is not set from command line or npm configuration")},
+		{n: 36, args: []string{"app.js"}, want: []string{"1.99", "newer go", "toolchain"}, files: replay("go: go.mod requires go >= 1.99 (running go 1.24.2; GOTOOLCHAIN=local)")},
+		{n: 38, real: true, args: []string{"go", "build", "."}, want: []string{"go.mod", "module"}, files: map[string]string{"main.go": "package main\n\nfunc main() {}\n"}},
+		{n: 39, real: true, args: []string{"go", "run", "."}, want: []string{"go.sum", "go mod"},
+			files: map[string]string{"go.mod": "module app\n\ngo 1.22\n\nrequire github.com/google/uuid v1.6.0\n", "main.go": "package main\n\nimport \"github.com/google/uuid\"\n\nfunc main() { println(uuid.NewString() != \"\", \"OK\") }\n"}},
+		{n: 44, real: true, args: []string{"app.js"}, want: []string{"mongodb_uri", ".env"},
+			files: map[string]string{".env": "MONGODB_URI=mongodb://127.0.0.1:27017/shop\n", "app.js": "if (typeof process.env.MONGODB_URI !== 'string') { console.error('MongooseError: The `uri` parameter to `openUri()` must be a string, got \"undefined\". Make sure the first parameter to `mongoose.connect()` or `mongoose.createConnection()` is a string.'); process.exit(1) }\nconsole.log('OK')\n"}},
+		{n: 63, args: []string{"app.js"}, want: []string{"password", "auth"}, files: replay("ReplyError: NOAUTH Authentication required.")},
+		{n: 65, args: []string{"app.js"}, want: []string{"docker"}, files: replay("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?")},
+		{n: 66, args: []string{"app.js"}, want: []string{"docker"}, files: replay("error during connect: open //./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.")},
+		{n: 67, args: []string{"app.js"}, want: []string{"in use", "busy", "allocated", "5432"}, files: replay("Error response from daemon: driver failed programming external connectivity on endpoint db: Bind for 0.0.0.0:5432 failed: port is already allocated")},
+		{n: 69, args: []string{"app.js"}, want: []string{"docker group", "permission", "sudo"}, files: replay("permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Get \"http://%2Fvar%2Frun%2Fdocker.sock/v1.47/containers/json\": dial unix /var/run/docker.sock: connect: permission denied")},
+		{n: 71, args: []string{"app.js"}, want: []string{"not running", "docker compose up", "start"}, files: replay("service \"mongo\" is not running")},
+		{n: 72, args: []string{"app.js"}, want: []string{"image", "doesn't exist", "login", "pull"}, files: replay("Error response from daemon: pull access denied for minio/minio, repository does not exist or may require 'docker login'")},
+		{n: 79, real: true, args: []string{"go", "run", "."}, want: []string{"name", "dns", "lookup", "resolve", "address of"},
+			files: map[string]string{"go.mod": "module app\n\ngo 1.22\n", "main.go": "package main\n\nimport \"net\"\n\nfunc main() {\n\tif _, err := net.Dial(\"tcp\", \"db.unbotch-held.invalid:5432\"); err != nil {\n\t\tpanic(err)\n\t}\n}\n"}},
+		{n: 81, args: []string{"app.js"}, want: []string{"locked", "another program", "antivirus", "permission", "refused access"}, files: replay("npm ERR! Error: EPERM: operation not permitted, rename 'C:\\app\\node_modules\\.staging\\x' -> 'C:\\app\\node_modules\\x'")},
+		{n: 83, args: []string{"app.js"}, want: []string{"locked", "busy", "another program", "in use"}, files: replay("Error: EBUSY: resource busy or locked, unlink 'C:\\app\\node_modules\\.prisma\\client\\query_engine-windows.dll.node'")},
+		{n: 84, args: []string{"app.js"}, want: []string{"ssh", "key"}, files: replay("git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.")},
+		{n: 86, args: []string{"app.js"}, want: []string{"@types", "jest", "types", "declare", "import"}, files: replay("src/a.test.ts(3,1): error TS2304: Cannot find name 'describe'.")},
+		{n: 88, args: []string{"app.js"}, want: []string{"workspace", "@repo/ui"}, files: replay(" ERR_PNPM_WORKSPACE_PKG_NOT_FOUND  In apps/web: \"@repo/ui@workspace:*\" is in the dependencies but no package named \"@repo/ui\" is present in the workspace")},
+		{n: 94, skip: "happens in the browser"},
+		{n: 97, args: []string{"app.js"}, want: []string{"next build", "build"}, files: replay("Error: Could not find a production build in the '.next' directory. Try building your app with 'next build' before starting the production server.")},
+		{n: 99, args: []string{"app.js"}, want: []string{"too long", "long path"}, files: replay("Error: ENAMETOOLONG: name too long, open 'C:\\Users\\me\\projects\\app\\node_modules\\a\\node_modules\\b\\index.js'")},
+		{n: 100, real: true, args: []string{"bash", "s.sh"}, want: []string{"line ending", "crlf", "\\r"}, files: map[string]string{"s.sh": "#!/bin/bash\r\necho OK\r\n"}},
 	}
 }
 
