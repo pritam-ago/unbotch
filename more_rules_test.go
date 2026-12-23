@@ -177,3 +177,19 @@ func TestRuleSaysExplainOnly(t *testing.T) {
 		t.Errorf("an unknown error isn't explained at all:\n%s", out)
 	}
 }
+
+// .env has the name but no value: the advice is to fill it in there, not to copy .env.example.
+func TestEnvEmptyInDotEnv(t *testing.T) {
+	inDir(t, setup(t, map[string]string{
+		".env": "UNBOTCH_T_TOKEN=\n", ".env.example": "UNBOTCH_T_TOKEN=\n",
+		"app.js": "if (!process.env.UNBOTCH_T_TOKEN) throw new Error('UNBOTCH_T_TOKEN is not set')\n",
+	}))
+	d := envRule(&Target{Lang: "node", Cmd: []string{"node", "app.js"}}, &Result{exit: 1, out: "Error: UNBOTCH_T_TOKEN is not set\n"})
+	if d == nil {
+		t.Fatal("no diagnosis")
+	}
+	advice := strings.Join(d.Advice, "\n")
+	if !strings.Contains(advice, "fill in UNBOTCH_T_TOKEN in .env") || strings.Contains(advice, "copy") {
+		t.Errorf("advice: %q", d.Advice)
+	}
+}

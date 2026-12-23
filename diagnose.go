@@ -295,6 +295,11 @@ func envRule(t *Target, r *Result) *Diagnosis {
 			}}}
 		return d
 	}
+	if v, ok := env[name]; ok && v == "" {
+		d.check("your .env has %s, but its value is empty", name)
+		d.advise("fill in %s in .env", name)
+		return d
+	}
 	for _, f := range []string{".env.example", ".env.sample", ".env.template"} {
 		if _, ok := parseEnvFile(f)[name]; ok {
 			d.check("%s lists it, but your .env doesn't have a value", f)
