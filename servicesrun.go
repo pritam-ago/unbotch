@@ -154,8 +154,17 @@ func (s svcStart) startCompose(root string) []startedSvc {
 				kind = c.Service
 			}
 		}
+		port := 0
+		for _, n := range s.needs {
+			if n.Service == kind {
+				port = n.Port
+			}
+		}
+		if kind == "" && port == 0 {
+			port = -1 // a helper with no ports, like a job that makes a bucket: wait for it to finish
+		}
 		// No login check: the project's compose file sets up its own users, if any.
-		s.waitReady(name, s.composeID(name), kind, nil)
+		s.waitReady(name, s.composeID(name), kind, port, nil)
 	}
 	if len(st.names) == 0 {
 		return nil
@@ -178,7 +187,7 @@ func (s svcStart) startContainer(root string) *startedSvc {
 	case strings.TrimSpace(out) == s.container:
 		if strings.HasPrefix(inspectState(s.container), "running") {
 			say(dim("services: " + s.container + " is already running"))
-			s.waitReady(s.container, s.container, s.needs[0].Service, s.secretEnv)
+			s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.secretEnv)
 			return nil
 		}
 		say(dim("services: docker start " + s.container + "  (made by unbotch before; its data is kept)"))
@@ -193,7 +202,7 @@ func (s svcStart) startContainer(root string) *startedSvc {
 			return nil
 		}
 	}
-	s.waitReady(s.container, s.container, s.needs[0].Service, s.secretEnv)
+	s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.secretEnv)
 	return &startedSvc{container: s.container}
 }
 
@@ -255,7 +264,8 @@ func loginCommand(kind string, login []string) (env []string, cmd []string) {
 		if user == "" {
 			user = "postgres"
 		}
-		cmd = []string{"sh", "-c", `PGPASSWORD="$UNBOTCH_LOGIN_PASS" psql -h 127.0.0.1 -U "$UNBOTCH_LOGIN_USER" -d postgres -tAc "select 1"`}
+		// Not 127.0.0.1: the image trusts every login from there. Its own address checks passwords.
+		cmd = []string{"sh", "-c", `PGPASSWORD="$UNBOTCH_LOGIN_PASS" psql -h "$(hostname -i | cut -d' ' -f1)" -U "$UNBOTCH_LOGIN_USER" -d postgres -tAc "select 1"`}
 	case "mysql":
 		user, pass = val("MYSQL_USER"), val("MYSQL_PASSWORD")
 		if pass == "" {
@@ -278,9 +288,10 @@ func loginCommand(kind string, login []string) (env []string, cmd []string) {
 }
 
 // waitReady waits until a started service accepts commands: its health check when it has one,
-// else a command for the services unbotch knows, else its running state. A one-shot service
-// that exits with 0 has done its job. Then it tries the app's login details.
-func (s svcStart) waitReady(label, id, kind string, login []string) {
+// else a command for the services unbotch knows, else the app's port answering (port 0: its
+// running state). A one-shot service that exits with 0 has done its job. Then it tries the
+// app's login details.
+func (s svcStart) waitReady(label, id, kind string, port int, login []string) {
 	deadline := time.Now().Add(serviceWait)
 	said := false
 	for {
@@ -301,13 +312,18 @@ func (s svcStart) waitReady(label, id, kind string, login []string) {
 		case state == "running" && readyCommand(kind) != nil:
 			_, err := docker(nil, append([]string{"exec", id}, readyCommand(kind)...)...)
 			ok = err == nil
+		case state == "running" && port < 0:
 		case state == "running":
-			ok = true
+			ok = port == 0 || listening("127.0.0.1:"+strconv.Itoa(port))
 		}
 		if ok {
 			break
 		}
 		if time.Now().After(deadline) {
+			if port < 0 {
+				say(yellow("services: ") + fmt.Sprintf("%s is still running after %s; if it's a one-time job, it hasn't finished", label, serviceWait))
+				return
+			}
 			say(yellow("services: ") + fmt.Sprintf("%s still isn't ready after %s; the app may fail to connect", label, serviceWait))
 			return
 		}

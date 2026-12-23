@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: go test -v -timeout 30m -run 'TestRealServices' ./...
+      - run: go test -v -timeout 30m -run 'TestReal' ./...
         env:
           UNBOTCH_TEST_DOCKER: "1"
   test:
