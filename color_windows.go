@@ -37,3 +37,11 @@ func coloursFor(get func() (uint32, error), set func(uint32) error) bool {
 	}
 	return set(mode|vtProcessing) == nil
 }
+
+var getConsoleOutputCP = kernel32.NewProc("GetConsoleOutputCP")
+
+// consoleUTF8 says whether the console shows UTF-8 (code page 65001): then ✓ and ✕ show.
+func consoleUTF8() bool {
+	cp, _, _ := getConsoleOutputCP.Call()
+	return cp == 65001
+}

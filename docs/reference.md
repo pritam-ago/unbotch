@@ -223,3 +223,23 @@ New to the code? [how-it-works.md](how-it-works.md) walks through it.
 
 ## Adding a rule
 See [CONTRIBUTING.md](../CONTRIBUTING.md): a step-by-step guide with a full example.
+
+## How it looks
+
+Colours match the website: orange for what to do next, mint for what was checked or is ready,
+red for what failed, yellow for what needs a look, and sage for details. Normal text keeps the
+terminal's own colour, so it reads on dark and light backgrounds. In `unbotch up` each part has
+its own label colour, in RUN.md's order, and finished steps get a ✓ or ✕ (+ or x where those
+can't show), so nothing rests on colour alone. A program's own output is never recoloured.
+
+- Full colour where the terminal supports it, then 256, then 16 colours.
+- No colour in a pipe or a file, in CI, with `NO_COLOR`, or for `TERM=dumb`. `unbotch report`
+  never has any.
+- `UNBOTCH_THEME=caddy` (the default), `basic` (the 16 classic colours) or `none`.
+- `unbotch -v` and `-h` show Caddy, the robot from the website, only in a terminal. Piped,
+  they print what they always have.
+
+Screenshots: [error](screenshots/error-dark.png) ([light](screenshots/error-light.png)),
+[fix](screenshots/fix-dark.png) ([light](screenshots/fix-light.png)),
+[unbotch up](screenshots/up-dark.png) ([light](screenshots/up-light.png)),
+[unbotch -v](screenshots/version-dark.png) ([light](screenshots/version-light.png)).
