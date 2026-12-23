@@ -1,0 +1,813 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+)
+
+// scanProject works out a plan for the folder root by reading its files. It never runs
+// anything from the project: no installs, no builds, no scripts.
+func scanProject(root string) *Plan {
+	pl := &Plan{Name: filepath.Base(root)}
+	if p := readJSONPkg(filepath.Join(root, "package.json")); p != nil && p.Name != "" {
+		pl.Name = p.Name
+	}
+	for _, dir := range projectDirs(root) {
+		parts, lib := scanDir(root, dir)
+		pl.Parts = append(pl.Parts, parts...)
+		if lib {
+			pl.Libraries = append(pl.Libraries, dir)
+		}
+	}
+	rootStartsAll(root, pl)
+	uniqueNames(pl.Parts)
+	linkParts(pl)
+	for _, p := range pl.Parts {
+		for _, n := range p.Needs {
+			if port := servicePort[n]; port != "" {
+				pl.Rules = append(pl.Rules, PlanRule{Match: ":" + port, Say: fmt.Sprintf("%s needs %s running on port %s", p.Name, n, port)})
+			}
+		}
+	}
+	switch {
+	case len(pl.Parts) == 0 && len(pl.Libraries) == 0:
+		pl.Text = "I found nothing to run here."
+	case len(pl.Parts) == 0:
+		pl.Text = "I found only libraries here, nothing to run: " + strings.Join(pl.Libraries, ", ")
+	}
+	return pl
+}
+
+// projectDirs lists root and its folders up to 3 deep, without dependencies, build output and VCS data.
+func projectDirs(root string) []string {
+	dirs := []string{"."}
+	filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
+		if err != nil || !e.IsDir() || p == root {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, p)
+		if scanSkip[e.Name()] || strings.HasPrefix(e.Name(), ".") || strings.Count(filepath.ToSlash(rel), "/") >= 3 {
+			return filepath.SkipDir
+		}
+		dirs = append(dirs, filepath.ToSlash(rel))
+		return nil
+	})
+	return dirs
+}
+
+var scanSkip = map[string]bool{"node_modules": true, "vendor": true, "venv": true, "env": true, "build": true, "dist": true,
+	"out": true, "target": true, "__pycache__": true, "coverage": true, "bin": true, "obj": true}
+
+// scanDir finds the runnable parts in one folder, and says whether it holds a library instead.
+func scanDir(root, dir string) ([]*Part, bool) {
+	var parts []*Part
+	lib := false
+	for _, f := range []func(string, string) ([]*Part, bool){scanNode, scanGo, scanPython, scanJava, scanRust, scanC} {
+		ps, l := f(root, dir)
+		parts, lib = append(parts, ps...), lib || l
+	}
+	return parts, lib && len(parts) == 0
+}
+
+// ---- reading files ----
+
+func readIn(root, dir, name string) string {
+	p := filepath.Join(root, dir, name)
+	if st, err := os.Stat(p); err != nil || st.IsDir() || st.Size() > 1<<20 {
+		return ""
+	}
+	b, _ := os.ReadFile(p)
+	return strings.ReplaceAll(string(b), "\r\n", "\n")
+}
+
+func existsIn(root, dir, name string) bool {
+	_, err := os.Stat(filepath.Join(root, dir, name))
+	return err == nil
+}
+
+// grepIn finds re in the files of dir with one of exts, up to depth folders down.
+// It returns the file (relative to root), line and submatches.
+func grepIn(root, dir string, depth int, exts []string, re *regexp.Regexp) (string, int, []string) {
+	var file string
+	var line int
+	var sub []string
+	base := filepath.Join(root, dir)
+	filepath.WalkDir(base, func(p string, e os.DirEntry, err error) error {
+		if err != nil || file != "" {
+			return filepath.SkipAll
+		}
+		rel, _ := filepath.Rel(base, p)
+		if e.IsDir() {
+			if p != base && (scanSkip[e.Name()] || strings.HasPrefix(e.Name(), ".") || strings.Count(filepath.ToSlash(rel), "/") >= depth) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !contains(exts, filepath.Ext(p)) || testFile.MatchString(e.Name()) {
+			return nil // tests start their own servers, on their own ports
+		}
+		if st, _ := e.Info(); st == nil || st.Size() > 1<<20 {
+			return nil
+		}
+		b, _ := os.ReadFile(p)
+		for i, l := range strings.Split(string(b), "\n") {
+			if m := re.FindStringSubmatch(l); m != nil {
+				r, _ := filepath.Rel(root, p)
+				file, line, sub = filepath.ToSlash(r), i+1, m
+				return filepath.SkipAll
+			}
+		}
+		return nil
+	})
+	return file, line, sub
+}
+
+var testFile = regexp.MustCompile(`_test\.go$|\.(?:test|spec)\.[jt]sx?$|^test_.*\.py$|_test\.py$`)
+
+// sortedKeys gives a map's keys in order: Go's map order changes between runs, and a plan must not.
+func sortedKeys(m map[string]string) []string {
+	var ks []string
+	for k := range m {
+		ks = append(ks, k)
+	}
+	sort.Strings(ks)
+	return ks
+}
+
+func partName(dir, fallback string) string {
+	if dir == "." {
+		if fallback != "" {
+			return fallback
+		}
+		return "app"
+	}
+	return filepath.Base(dir)
+}
+
+func uniqueNames(parts []*Part) {
+	seen := map[string]int{}
+	for _, p := range parts {
+		if seen[p.Name]++; seen[p.Name] > 1 {
+			p.Name = fmt.Sprintf("%s-%d", p.Name, seen[p.Name])
+		}
+	}
+}
+
+// ---- what a part needs ----
+
+// Services by the name plans use, with their usual port.
+var servicePort = map[string]string{"postgres": "5432", "mysql": "3306", "redis": "6379", "mongodb": "27017",
+	"rabbitmq": "5672", "kafka": "9092", "elasticsearch": "9200", "nats": "4222"}
+
+// needFrom adds a service the part needs, with why.
+func (p *Part) needFrom(service, why string) {
+	if service == "" || contains(p.Needs, service) {
+		return
+	}
+	p.Needs = append(p.Needs, service)
+	sort.Strings(p.Needs)
+	if old := p.Why["needs"]; old != "" {
+		why = old + "; " + why
+	}
+	p.guess("needs", why)
+}
+
+var localURL = regexp.MustCompile(`(?i)^(mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis|amqp|kafka)://(?:[^@/]*@)?(localhost|127\.0\.0\.1|0\.0\.0\.0|host\.docker\.internal)|(?:localhost|127\.0\.0\.1):(\d{2,5})`)
+
+// envNeeds reads local service addresses from the folder's .env, or .env.example in a fresh clone.
+func envNeeds(root, dir string, p *Part) {
+	for _, f := range []string{".env", ".env.example", ".env.sample", ".env.local"} {
+		env := parseEnvFile(filepath.Join(root, dir, f))
+		var keys []string
+		for k := range env {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			m := localURL.FindStringSubmatch(env[k])
+			if m == nil {
+				continue
+			}
+			scheme := map[string]string{"mongodb": "mongodb", "mongodb+srv": "mongodb", "postgres": "postgres", "postgresql": "postgres",
+				"mysql": "mysql", "redis": "redis", "amqp": "rabbitmq", "kafka": "kafka"}[strings.ToLower(m[1])]
+			if scheme == "" {
+				for _, s := range sortedKeys(servicePort) {
+					if servicePort[s] == m[3] {
+						scheme = s
+					}
+				}
+			}
+			p.needFrom(scheme, filepath.ToSlash(filepath.Join(dir, f))+" "+k)
+		}
+		if len(env) > 0 {
+			return
+		}
+	}
+}
+
+// envPort reads PORT from the folder's .env files.
+func envPort(root, dir string) (int, string) {
+	for _, f := range []string{".env", ".env.example", ".env.sample", ".env.local"} {
+		env := parseEnvFile(filepath.Join(root, dir, f))
+		for _, k := range []string{"PORT", "HTTP_PORT", "SERVER_PORT", "APP_PORT", "API_PORT", "WEB_PORT"} { // the program's own, not a database's
+			if n, err := strconv.Atoi(env[k]); err == nil && n > 0 {
+				return n, filepath.ToSlash(filepath.Join(dir, f)) + " " + k
+			}
+		}
+	}
+	return 0, ""
+}
+
+// ---- which part waits for which ----
+
+// linkParts makes each frontend start after the backend it talks to.
+func linkParts(pl *Plan) {
+	var backends []*Part
+	for _, p := range pl.Parts {
+		if p.role == "backend" {
+			backends = append(backends, p)
+		}
+	}
+	for _, p := range pl.Parts {
+		if p.role != "frontend" || len(backends) == 0 {
+			continue
+		}
+		for _, b := range backends {
+			if b.Port > 0 && p.talksTo == b.Port {
+				p.After = []string{b.Name}
+				p.guess("after", fmt.Sprintf("%s points at port %d, where %s runs", p.talksFrom, b.Port, b.Name))
+			}
+		}
+		if len(p.After) == 0 && len(backends) == 1 {
+			p.After = []string{backends[0].Name}
+			p.guess("after", "it's a frontend, and "+backends[0].Name+" is the only backend here")
+		}
+	}
+}
+
+// ---- Node ----
+
+type nodePkg struct {
+	Name            string            `json:"name"`
+	Main            string            `json:"main"`
+	Proxy           string            `json:"proxy"`
+	Scripts         map[string]string `json:"scripts"`
+	Dependencies    map[string]string `json:"dependencies"`
+	DevDependencies map[string]string `json:"devDependencies"`
+	Workspaces      json.RawMessage   `json:"workspaces"`
+	Prisma          struct {
+		Schema string `json:"schema"`
+	} `json:"prisma"`
+}
+
+func readJSONPkg(path string) *nodePkg {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var p nodePkg
+	if json.Unmarshal(b, &p) != nil {
+		return nil
+	}
+	return &p
+}
+
+func (p *nodePkg) has(dep string) bool {
+	return p.Dependencies[dep] != "" || p.DevDependencies[dep] != ""
+}
+
+var nodeServices = map[string]string{"mongoose": "mongodb", "mongodb": "mongodb", "pg": "postgres", "pg-promise": "postgres",
+	"postgres": "postgres", "mysql": "mysql", "mysql2": "mysql", "redis": "redis", "ioredis": "redis", "amqplib": "rabbitmq",
+	"kafkajs": "kafka", "@elastic/elasticsearch": "elasticsearch", "nats": "nats"}
+
+// Dev servers and their usual ports.
+var nodeDevPorts = []struct {
+	dep, name string
+	port      int
+}{{"next", "Next.js", 3000}, {"nuxt", "Nuxt", 3000}, {"@angular/core", "Angular", 4200},
+	{"vite", "Vite", 5173}, {"react-scripts", "Create React App", 3000}, {"@vue/cli-service", "Vue CLI", 8080}, {"gatsby", "Gatsby", 8000}}
+
+var nodeTalksTo = regexp.MustCompile(`(?:localhost|127\.0\.0\.1):(\d{2,5})`)
+
+func scanNode(root, dir string) ([]*Part, bool) {
+	pkg := readJSONPkg(filepath.Join(root, dir, "package.json"))
+	if pkg == nil {
+		return nil, false
+	}
+	tool, lock := "npm", "package.json"
+	for _, l := range []struct{ file, tool string }{{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lockb", "bun"}, {"bun.lock", "bun"}, {"package-lock.json", "npm"}} {
+		if existsIn(root, dir, l.file) || existsIn(root, ".", l.file) {
+			tool, lock = l.tool, l.file
+			break
+		}
+	}
+	run := func(script string) string {
+		if tool == "npm" && (script == "start" || script == "test") {
+			return "npm " + script
+		}
+		return tool + " run " + script
+	}
+	p := &Part{Name: partName(dir, pkg.Name), Folder: dir}
+	for _, s := range []string{"dev", "start", "serve"} {
+		if pkg.Scripts[s] != "" {
+			p.Run, p.script = run(s), s
+			p.guess("run", fmt.Sprintf("package.json script %q", s))
+			break
+		}
+	}
+	if p.Run == "" {
+		return nil, true // no way to start it: a library, or a package other parts use
+	}
+	p.Install = tool + " install"
+	p.guess("install", lock)
+	if pkg.Scripts["setup"] != "" { // a project's own first-time step, like creating its database
+		p.Install += " && " + run("setup")
+		p.guess("install", lock+`, then package.json script "setup"`)
+	}
+	if pkg.Scripts["build"] != "" {
+		p.Build = run("build")
+		p.guess("build", `package.json script "build"`)
+	}
+	if t := pkg.Scripts["test"]; t != "" && !strings.Contains(t, "no test specified") {
+		p.Test = run("test")
+		p.guess("test", `package.json script "test"`)
+	}
+	for _, dep := range sortedKeys(nodeServices) {
+		if pkg.has(dep) {
+			p.needFrom(nodeServices[dep], "package "+dep)
+		}
+	}
+	schema := filepath.Join("prisma", "schema.prisma")
+	if pkg.Prisma.Schema != "" { // package.json can say where it is
+		schema = pkg.Prisma.Schema
+	}
+	if s := readIn(root, dir, schema); s != "" {
+		if m := find(`provider\s*=\s*"(postgresql|mysql|mongodb)"`, s); m != nil {
+			p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql", "mongodb": "mongodb"}[m[1]], filepath.ToSlash(schema))
+		}
+	}
+	envNeeds(root, dir, p)
+
+	// Which kind of program: a frontend waits for its backend.
+	for _, d := range []string{"express", "fastify", "koa", "@nestjs/core", "@hapi/hapi"} {
+		if pkg.has(d) {
+			p.role = "backend"
+		}
+	}
+	if p.role == "" && !pkg.has("next") && !pkg.has("nuxt") {
+		for _, d := range []string{"react", "vue", "svelte", "@angular/core", "vite", "react-scripts"} {
+			if pkg.has(d) {
+				p.role = "frontend"
+			}
+		}
+	}
+
+	// The port: the dev script, .env, the server's code, then the dev server's default.
+	if m := find(`(?:--port[= ]|-p )(\d{2,5})\b`, pkg.Scripts[p.script]); m != nil {
+		p.Port = atoi(m[1])
+		p.guess("port", "the run script")
+	} else if n, why := envPort(root, dir); n > 0 {
+		p.Port = n
+		p.guess("port", why)
+	} else if f, l, m := grepIn(root, dir, 2, []string{".js", ".ts", ".mjs", ".cjs"},
+		regexp.MustCompile(`(?:\.listen\(\s*(?:process\.env\.PORT\s*(?:\|\||\?\?)\s*)?|\bPORT\b[^\n;]*?(?:\|\||\?\?|=)\s*)['"]?(\d{4,5})\b`)); f != "" {
+		p.Port = atoi(m[1])
+		p.guess("port", fmt.Sprintf("%s:%d", f, l))
+	} else {
+		for _, d := range nodeDevPorts {
+			if pkg.has(d.dep) {
+				p.Port = d.port
+				p.guess("port", d.name+"'s default")
+				break
+			}
+		}
+	}
+	if p.role == "frontend" { // where it sends API calls
+		if m := nodeTalksTo.FindStringSubmatch(pkg.Proxy); m != nil {
+			p.talksTo, p.talksFrom = atoi(m[1]), "package.json proxy"
+		} else if f, _, m := grepIn(root, dir, 1, []string{".js", ".ts", ".mjs"}, regexp.MustCompile(`(?:target|proxy)\W.*(?:localhost|127\.0\.0\.1):(\d{2,5})`)); f != "" {
+			p.talksTo, p.talksFrom = atoi(m[1]), f
+		} else {
+			for _, f := range []string{".env", ".env.example", ".env.local", ".env.development"} {
+				env := parseEnvFile(filepath.Join(root, dir, f))
+				for _, k := range sortedKeys(env) {
+					if m := nodeTalksTo.FindStringSubmatch(env[k]); m != nil {
+						p.talksTo, p.talksFrom = atoi(m[1]), filepath.ToSlash(filepath.Join(dir, f))
+					}
+				}
+			}
+		}
+	}
+	return []*Part{p}, false
+}
+
+// ---- Go ----
+
+var goServices = map[string]string{"github.com/lib/pq": "postgres", "github.com/jackc/pgx": "postgres", "gorm.io/driver/postgres": "postgres",
+	"github.com/go-sql-driver/mysql": "mysql", "gorm.io/driver/mysql": "mysql", "go.mongodb.org/mongo-driver": "mongodb",
+	"github.com/redis/go-redis": "redis", "github.com/go-redis/redis": "redis", "github.com/gomodule/redigo": "redis",
+	"github.com/rabbitmq/amqp091-go": "rabbitmq", "github.com/streadway/amqp": "rabbitmq", "github.com/segmentio/kafka-go": "kafka",
+	"github.com/IBM/sarama": "kafka", "github.com/Shopify/sarama": "kafka", "github.com/nats-io/nats.go": "nats"}
+
+var goListen = regexp.MustCompile(`(?:ListenAndServe(?:TLS)?|Listen|\.Run|\.Start|Addr\s*:)\(?\s*"[^"]*:(\d{2,5})"`)
+
+// goPortLit: an address or port kept in a variable or a config default, like
+// defaultAddress = ":9090", port = "8080" or `conf:"default:0.0.0.0:3000"`.
+var goPortLit = regexp.MustCompile(`(?i)(?:addr|address|host|port|listen)\w*\W[^\n]*?"(?:default:)?[\w.\[\]]*:?(\d{4,5})"`)
+
+// Folders whose programs are helpers, not parts of the running project.
+var goNotParts = map[string]bool{"testdata": true, "tools": true, "tooling": true, "scripts": true, "hack": true,
+	"examples": true, "example": true, "_examples": true}
+
+// scanGo makes a part of every main package in the module in dir. go run names it after its folder.
+func scanGo(root, dir string) ([]*Part, bool) {
+	mod := readIn(root, dir, "go.mod")
+	if mod == "" {
+		return nil, false
+	}
+	modName := ""
+	if m := find(`(?m)^module\s+(\S+)`, mod); m != nil {
+		modName = m[1][strings.LastIndex(m[1], "/")+1:]
+	}
+	var mains []string
+	base := filepath.Join(root, dir)
+	filepath.WalkDir(base, func(p string, e os.DirEntry, err error) error {
+		if err != nil || !e.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(base, p)
+		if p != base && (scanSkip[e.Name()] || goNotParts[e.Name()] || strings.HasPrefix(e.Name(), ".") ||
+			existsIn(base, rel, "go.mod") || strings.Count(filepath.ToSlash(rel), "/") >= 3) {
+			return filepath.SkipDir // another module has its own go.mod and is scanned on its own
+		}
+		if hasMain(p) {
+			mains = append(mains, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	if len(mains) == 0 {
+		return nil, true
+	}
+	var parts []*Part
+	for _, m := range mains {
+		p := &Part{Name: partName(filepath.ToSlash(filepath.Join(dir, m)), modName), Folder: dir, Install: "go mod download",
+			Build: "go build ./...", Test: "go test ./...", Run: "go run ./" + m}
+		if m == "." {
+			p.Run = "go run ."
+		}
+		p.guess("install", "go.mod")
+		p.guess("build", "go.mod")
+		p.guess("test", "go.mod")
+		p.guess("run", "package main in "+filepath.ToSlash(filepath.Join(dir, m)))
+		direct := regexp.MustCompile(`(?m)^.*// indirect.*$`).ReplaceAllString(mod, "") // what a dependency needs, not this program
+		for _, path := range sortedKeys(goServices) {
+			if strings.Contains(direct, path) {
+				p.needFrom(goServices[path], "go.mod requires "+path)
+			}
+		}
+		envNeeds(root, dir, p)
+		mainDir := filepath.ToSlash(filepath.Join(dir, m))
+		if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goListen); f != "" {
+			p.Port = atoi(sub[1])
+			p.guess("port", fmt.Sprintf("%s:%d", f, l))
+		} else if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goPortLit); f != "" {
+			p.Port = atoi(sub[1])
+			p.guess("port", fmt.Sprintf("%s:%d", f, l))
+		} else if f, l, _ := grepIn(root, mainDir, 1, []string{".go"}, regexp.MustCompile(`\.Run\(\s*\)`)); f != "" && strings.Contains(mod+readIn(root, mainDir, filepath.Base(f)), "gin-gonic/gin") {
+			p.Port = 8080
+			p.guess("port", fmt.Sprintf("gin's default, from %s:%d", f, l))
+		} else if n, why := envPort(root, dir); n > 0 {
+			p.Port = n
+			p.guess("port", why)
+		}
+		if p.Port > 0 {
+			p.role = "backend"
+		}
+		parts = append(parts, p)
+	}
+	return parts, false
+}
+
+// ---- Python ----
+
+// readReqs reads a requirements file and the files its -r lines include.
+func readReqs(path string, depth int) string {
+	b, err := os.ReadFile(path)
+	if err != nil || depth == 0 {
+		return ""
+	}
+	s := string(b)
+	for _, m := range regexp.MustCompile(`(?m)^\s*-r\s+(\S+)`).FindAllStringSubmatch(s, -1) {
+		s += "\n" + readReqs(filepath.Join(filepath.Dir(path), m[1]), depth-1)
+	}
+	return s
+}
+
+var pyServices = []struct{ pkg, svc string }{{"psycopg", "postgres"}, {"asyncpg", "postgres"}, {"mysqlclient", "mysql"},
+	{"pymysql", "mysql"}, {"mysql-connector", "mysql"}, {"pymongo", "mongodb"}, {"motor", "mongodb"}, {"mongoengine", "mongodb"},
+	{"redis", "redis"}, {"pika", "rabbitmq"}, {"kafka-python", "kafka"}, {"confluent-kafka", "kafka"}, {"nats-py", "nats"}}
+
+func scanPython(root, dir string) ([]*Part, bool) {
+	deps := ""
+	for _, f := range []string{"pyproject.toml", "Pipfile", "setup.py", "setup.cfg"} {
+		deps += strings.ToLower(readIn(root, dir, f))
+	}
+	reqs := "requirements.txt" // often only for deployment, when a requirements folder has a development file
+	for _, f := range []string{"dev.txt", "development.txt", "local.txt", "dev-requirements.txt"} {
+		if existsIn(root, dir, filepath.Join("requirements", f)) {
+			reqs = "requirements/" + f
+			break
+		}
+	}
+	deps += strings.ToLower(readReqs(filepath.Join(root, dir, reqs), 3))
+	django := existsIn(root, dir, "manage.py")
+	if deps == "" && !django {
+		return nil, false
+	}
+	p := &Part{Name: partName(dir, filepath.Base(root)), Folder: dir}
+	for _, i := range []struct{ file, cmd string }{{"uv.lock", "uv sync"}, {"poetry.lock", "poetry install"}, {"pyproject.toml", ""},
+		{"Pipfile", "pipenv install"}, {reqs, "pip install -r " + reqs}} {
+		if !existsIn(root, dir, i.file) && !(strings.HasSuffix(i.file, ".lock") && existsIn(root, ".", i.file)) {
+			continue // a uv or poetry workspace keeps one lockfile at the root
+		}
+		cmd := i.cmd
+		if i.file == "pyproject.toml" {
+			if !strings.Contains(readIn(root, dir, i.file), "[tool.poetry]") {
+				continue // plain pyproject: requirements.txt, if there is one, says more
+			}
+			cmd = "poetry install"
+		}
+		p.Install = cmd
+		p.guess("install", i.file)
+		break
+	}
+	if p.Install == "" && existsIn(root, dir, "pyproject.toml") {
+		p.Install = "pip install -e ."
+		p.guess("install", "pyproject.toml")
+	}
+	if strings.Contains(deps, "pytest") || existsIn(root, dir, "pytest.ini") || existsIn(root, dir, "conftest.py") {
+		p.Test = "pytest"
+		p.guess("test", "pytest is a dependency or configured")
+	} else if existsIn(root, dir, "tests") {
+		p.Test = "pytest"
+		p.guess("test", "a tests folder")
+	}
+	py := []string{".py"}
+	switch {
+	case django:
+		p.Run, p.Port, p.role = "python manage.py runserver", 8000, "backend"
+		p.guess("run", "manage.py: a Django project")
+		p.guess("port", "Django's default")
+		if !strings.Contains(deps, "pytest-django") {
+			p.Test = "python manage.py test"
+			p.guess("test", "Django's test runner")
+		}
+		if f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`ENGINE['"]?\s*[:=]\s*['"]django\.db\.backends\.(postgresql|mysql)`)); f != "" {
+			p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql"}[m[1]], f)
+		}
+	case strings.Contains(deps, "fastapi"):
+		f, _, m := grepIn(root, dir, 3, py, regexp.MustCompile(`^(\w+)\s*=\s*FastAPI\(`))
+		if f == "" {
+			return nil, true
+		}
+		rel, _ := filepath.Rel(dir, f)
+		mod := strings.ReplaceAll(strings.TrimSuffix(filepath.ToSlash(rel), ".py"), "/", ".")
+		p.Run, p.Port, p.role = "uvicorn "+mod+":"+m[1]+" --reload", 8000, "backend"
+		p.guess("run", "FastAPI app in "+f)
+		p.guess("port", "uvicorn's default")
+	case strings.Contains(deps, "flask"):
+		f, _, _ := grepIn(root, dir, 3, py, regexp.MustCompile(`Flask\(__name__`))
+		if f == "" {
+			return nil, true
+		}
+		rel, _ := filepath.Rel(dir, f)
+		src := readIn(root, ".", f)
+		p.role, p.Port = "backend", 5000
+		p.guess("port", "Flask's default")
+		if strings.Contains(src, "__main__") && strings.Contains(src, ".run(") {
+			p.Run = "python " + filepath.ToSlash(rel)
+			if m := find(`\.run\([^)]*port\s*=\s*(\d{2,5})`, src); m != nil {
+				p.Port = atoi(m[1])
+				p.guess("port", f)
+			}
+		} else {
+			mod := strings.TrimSuffix(strings.ReplaceAll(strings.TrimSuffix(filepath.ToSlash(rel), ".py"), "/", "."), ".__init__")
+			if top, _, _ := grepIn(root, dir, 0, py, regexp.MustCompile(`^app\s*=\s*(?:create_app|Flask)\(`)); top != "" {
+				mod = strings.TrimSuffix(filepath.Base(top), ".py") // it builds the app, with its settings
+				f = top
+			}
+			p.Run = "flask --app " + mod + " run"
+		}
+		p.guess("run", "Flask app in "+f)
+		for _, e := range []string{".flaskenv", ".env"} { // flask run reads FLASK_APP from these itself
+			if app := parseEnvFile(filepath.Join(root, dir, e))["FLASK_APP"]; app != "" {
+				p.Run = "flask run"
+				p.guess("run", e+" FLASK_APP="+app)
+				break
+			}
+		}
+	default:
+		for _, f := range []string{"main.py", "app.py", "run.py", "__main__.py"} {
+			if strings.Contains(readIn(root, dir, f), "__main__") {
+				p.Run = "python " + f
+				p.guess("run", f+" runs as a script")
+				break
+			}
+		}
+		if p.Run == "" {
+			return nil, existsIn(root, dir, "pyproject.toml") || existsIn(root, dir, "setup.py")
+		}
+	}
+	sqlite, _, _ := grepIn(root, dir, 2, py, regexp.MustCompile(`["']sqlite:///`))
+	for _, s := range pyServices {
+		if sqlite != "" && (s.svc == "postgres" || s.svc == "mysql") {
+			continue // it falls back to SQLite; the server's driver is for deployment
+		}
+		if strings.Contains(deps, s.pkg) {
+			p.needFrom(s.svc, "package "+s.pkg)
+		}
+	}
+	envNeeds(root, dir, p)
+	if n, why := envPort(root, dir); n > 0 {
+		p.Port = n
+		p.guess("port", why)
+	}
+	return []*Part{p}, false
+}
+
+// ---- Java ----
+
+var jvmServices = []struct{ dep, svc string }{{"postgresql", "postgres"}, {"mysql", "mysql"}, {"mongodb", "mongodb"},
+	{"redis", "redis"}, {"jedis", "redis"}, {"lettuce", "redis"}, {"amqp", "rabbitmq"}, {"kafka", "kafka"}}
+
+func scanJava(root, dir string) ([]*Part, bool) {
+	pom, gradle := readIn(root, dir, "pom.xml"), readIn(root, dir, "build.gradle")+readIn(root, dir, "build.gradle.kts")
+	if pom == "" && gradle == "" {
+		return nil, false
+	}
+	if strings.Contains(pom, "<modules>") || strings.Contains(pom, "<packaging>pom</packaging>") {
+		return nil, false // a parent: its modules are scanned on their own
+	}
+	tool, file, build := "mvn", "pom.xml", " package"
+	if pom == "" {
+		tool, file, build = "gradle", "build.gradle", " build"
+		if existsIn(root, dir, "gradlew") {
+			tool = "./gradlew"
+		}
+	} else if existsIn(root, dir, "mvnw") {
+		tool = "./mvnw"
+	}
+	all := pom + gradle
+	p := &Part{Name: partName(dir, filepath.Base(root)), Folder: dir, Build: tool + build, Test: tool + " test"}
+	p.guess("build", file)
+	p.guess("test", file)
+	mainFile, _, _ := grepIn(root, filepath.Join(dir, "src", "main"), 8, []string{".java", ".kt"}, regexp.MustCompile(`static void main\(|^fun main\(`))
+	switch {
+	case strings.Contains(all, "spring-boot") || strings.Contains(all, "org.springframework.boot"):
+		p.Run, p.Port, p.role = tool+" spring-boot:run", 8080, "backend"
+		if pom == "" {
+			p.Run = tool + " bootRun"
+		}
+		p.guess("run", "Spring Boot in "+file)
+		p.guess("port", "Spring Boot's default")
+		res := filepath.Join("src", "main", "resources")
+		if m := find(`(?m)^server\.port\s*=\s*(\d+)`, readIn(root, dir, filepath.Join(res, "application.properties"))); m != nil {
+			p.Port = atoi(m[1])
+			p.guess("port", "application.properties")
+		} else if m := find(`(?m)^server:\s*\n(?:\s+.*\n)*?\s+port:\s*(\d+)`, readIn(root, dir, filepath.Join(res, "application.yml"))); m != nil {
+			p.Port = atoi(m[1])
+			p.guess("port", "application.yml")
+		}
+		for _, f := range []string{"application.properties", "application.yml"} {
+			if m := find(`jdbc:(postgresql|mysql)://(?:localhost|127\.0\.0\.1)`, readIn(root, dir, filepath.Join(res, f))); m != nil {
+				p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql"}[m[1]], f)
+			}
+		}
+	case pom == "" && regexp.MustCompile(`\bapplication\b|mainClass`).MatchString(gradle):
+		p.Run = tool + " run"
+		p.guess("run", "the application plugin in "+file)
+	case pom != "" && mainFile != "" && regexp.MustCompile(`<mainClass>|Main-Class`).MatchString(pom):
+		src := readIn(root, ".", mainFile)
+		class := strings.TrimSuffix(filepath.Base(mainFile), filepath.Ext(mainFile))
+		if m := find(`(?m)^package\s+([\w.]+)`, src); m != nil {
+			class = m[1] + "." + class
+		}
+		p.Run = tool + " compile exec:java -Dexec.mainClass=" + class
+		p.guess("run", "main() in "+mainFile+", the main class pom.xml names")
+	default:
+		return nil, true
+	}
+	inMemory := regexp.MustCompile(`<artifactId>(?:h2|hsqldb)</artifactId>|com\.h2database|org\.hsqldb`).MatchString(all)
+	for _, s := range jvmServices {
+		if inMemory && (s.svc == "postgres" || s.svc == "mysql") {
+			continue // it runs on an in-memory database; the others are optional profiles
+		}
+		if strings.Contains(strings.ToLower(all), s.dep) {
+			p.needFrom(s.svc, file+" depends on "+s.dep)
+		}
+	}
+	return []*Part{p}, false
+}
+
+// ---- Rust and C ----
+
+func scanRust(root, dir string) ([]*Part, bool) {
+	cargo := readIn(root, dir, "Cargo.toml")
+	if !strings.Contains(cargo, "[package]") {
+		return nil, false // nothing, or a workspace whose members are scanned on their own
+	}
+	if !existsIn(root, dir, filepath.Join("src", "main.rs")) && !strings.Contains(cargo, "[[bin]]") {
+		return nil, true
+	}
+	p := &Part{Name: partName(dir, filepath.Base(root)), Folder: dir, Build: "cargo build", Test: "cargo test", Run: "cargo run"}
+	for _, k := range []string{"build", "test", "run"} {
+		p.guess(k, "Cargo.toml with a binary")
+	}
+	if f, l, m := grepIn(root, dir, 3, []string{".rs"}, regexp.MustCompile(`"(?:[\d.]+|localhost|\[::\])?:(\d{4,5})"`)); f != "" {
+		p.Port, p.role = atoi(m[1]), "backend"
+		p.guess("port", fmt.Sprintf("%s:%d", f, l))
+	}
+	for _, s := range []struct{ dep, svc string }{{"postgres", "postgres"}, {"mysql", "mysql"}, {"mongodb", "mongodb"}, {"redis", "redis"}} {
+		if strings.Contains(cargo, s.dep) {
+			p.needFrom(s.svc, "Cargo.toml mentions "+s.dep)
+		}
+	}
+	return []*Part{p}, false
+}
+
+func scanC(root, dir string) ([]*Part, bool) {
+	p := &Part{Name: partName(dir, filepath.Base(root)), Folder: dir}
+	if cm := readIn(root, dir, "CMakeLists.txt"); cm != "" {
+		m := find(`add_executable\(\s*([\w.-]+)`, cm)
+		if m == nil {
+			return nil, strings.Contains(cm, "add_library")
+		}
+		p.Build, p.Run = "cmake -B build && cmake --build build", "./build/"+m[1]
+		p.guess("build", "CMakeLists.txt")
+		p.guess("run", "add_executable("+m[1]+") in CMakeLists.txt")
+		return []*Part{p}, false
+	}
+	cs, _ := filepath.Glob(filepath.Join(root, dir, "*.c"))
+	cpps, _ := filepath.Glob(filepath.Join(root, dir, "*.cpp"))
+	if mk := readIn(root, dir, "Makefile"); mk != "" && len(cs)+len(cpps) > 0 && regexp.MustCompile(`(?m)^run:`).MatchString(mk) {
+		p.Build, p.Run = "make", "make run"
+		p.guess("build", "Makefile")
+		p.guess("run", "the Makefile's run target")
+		return []*Part{p}, false
+	}
+	return nil, false
+}
+
+// installIn says how a Node package manager installs in another folder.
+func installIn(install, folder string) string {
+	switch {
+	case strings.HasPrefix(install, "yarn"):
+		return "--cwd " + folder
+	case strings.HasPrefix(install, "pnpm"):
+		return "--dir " + folder
+	}
+	return "--prefix " + folder
+}
+
+var startsAll = regexp.MustCompile(`concurrently|npm-run-all|\brun-p\b|\bturbo\b|nx run-many|lerna run|--workspaces|\s-ws\b|pnpm (?:-r|--recursive)|yarn workspaces|--prefix|--filter`)
+
+// rootStartsAll: when the root's run script starts the other Node parts itself (concurrently,
+// turbo, workspaces), that script is the way to run the project, and the parts aren't listed twice.
+func rootStartsAll(root string, pl *Plan) {
+	pkg := readJSONPkg(filepath.Join(root, "package.json"))
+	var top *Part
+	for _, p := range pl.Parts {
+		if p.Folder == "." && p.script != "" {
+			top = p
+		}
+	}
+	if pkg == nil || top == nil || !startsAll.MatchString(pkg.Scripts[top.script]) {
+		return
+	}
+	var keep []*Part
+	var folded []string
+	for _, p := range pl.Parts {
+		if p == top || p.script == "" { // only Node parts are started by a Node script
+			keep = append(keep, p)
+			continue
+		}
+		folded = append(folded, p.Folder)
+		if len(pkg.Workspaces) == 0 && p.Install != "" { // without workspaces, each folder installs on its own
+			top.Install += " && " + strings.Replace(p.Install, " install", " install "+installIn(p.Install, p.Folder), 1)
+			top.guess("install", top.Why["install"]+", and "+p.Folder+" has its own package.json")
+		}
+		for _, n := range p.Needs {
+			top.needFrom(n, p.Folder+" needs it")
+		}
+	}
+	if len(folded) > 0 {
+		pl.Parts = keep
+		pl.Text = fmt.Sprintf("The root script (%s) starts the parts in %s, so they aren't listed on their own.", top.Run, strings.Join(folded, ", "))
+	}
+}
