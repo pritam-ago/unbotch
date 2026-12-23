@@ -176,6 +176,7 @@ func TestRealServicesCtrlC(t *testing.T) {
 		t.Fatal("unbotch up didn't end after Ctrl+C")
 	}
 	b, _ := out.snapshot()
+	t.Logf("the terminal showed:\n%s", b) // evidence: this test is quick when the image is cached
 	if st := inspectState(container); !strings.HasPrefix(st, "exited") {
 		t.Errorf("stopped after Ctrl+C, not removed (%q):\n%s", st, b)
 	}

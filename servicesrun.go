@@ -255,7 +255,8 @@ func loginCommand(kind string, login []string) (env []string, cmd []string) {
 		if user == "" {
 			user = "postgres"
 		}
-		cmd = []string{"sh", "-c", `PGPASSWORD="$UNBOTCH_LOGIN_PASS" psql -h 127.0.0.1 -U "$UNBOTCH_LOGIN_USER" -d postgres -tAc "select 1"`}
+		// Not 127.0.0.1: the image trusts every login from there. Its own address checks passwords.
+		cmd = []string{"sh", "-c", `PGPASSWORD="$UNBOTCH_LOGIN_PASS" psql -h "$(hostname -i | cut -d' ' -f1)" -U "$UNBOTCH_LOGIN_USER" -d postgres -tAc "select 1"`}
 	case "mysql":
 		user, pass = val("MYSQL_USER"), val("MYSQL_PASSWORD")
 		if pass == "" {
