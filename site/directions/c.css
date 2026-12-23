@@ -8,8 +8,8 @@ body { background: var(--bg); color: var(--ink); font: 17px/1.5 "Helvetica Neue"
 .hero { max-width: 1180px; margin: 0 auto; padding: 28px 24px 72px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 40px; align-items: start; }
 .note { margin: 0 0 14px; font: 600 12px/1.4 ui-monospace, Consolas, monospace; text-transform: uppercase; letter-spacing: .1em; color: var(--soft); }
 .note::before { content: "■ "; color: var(--yellow); }
-.h { font-weight: 800; font-size: clamp(44px, 7vw, 96px); line-height: .94; letter-spacing: -.05em; margin: 0 0 20px; color: var(--blue); transform-origin: 0 0; }
-.h span { color: var(--ink); background: var(--yellow); padding: 0 .08em; }
+.h { font-weight: 800; font-size: clamp(42px, 6vw, 84px); line-height: 1.02; letter-spacing: -.05em; margin: 0 0 20px; color: var(--blue); transform-origin: 0 0; }
+.h span { color: var(--ink); background: linear-gradient(transparent 12%, var(--yellow) 12% 94%, transparent 94%); padding: 0 .08em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .lede { font-size: 20px; margin: 0 0 22px; max-width: 30em; }
 .err { margin: 0 0 28px; font: 600 15px/1.4 ui-monospace, Consolas, monospace; }
 .err .bad { display: inline-block; color: var(--err); border: 2px solid var(--err); padding: 6px 12px; }
@@ -20,7 +20,8 @@ body { background: var(--bg); color: var(--ink); font: 17px/1.5 "Helvetica Neue"
 .panels li::before { content: "0" counter(p); display: block; font: 700 13px ui-monospace, Consolas, monospace; color: var(--blue); margin-bottom: 8px; }
 .panels b { display: block; font-size: 18px; letter-spacing: -.01em; }
 .panels span { font-size: 15px; color: var(--soft); }
-.botched:not(.ok-panel) .p2 { background: repeating-linear-gradient(90deg, transparent 0 6px, #ececE4 6px 7px); filter: grayscale(1); transform: translateX(10px); }
+.botched:not(.ok-panel) .p2 { background: repeating-linear-gradient(90deg, transparent 0 6px, #ececE4 6px 7px); color: var(--soft); transform: translateX(10px); }
+.botched:not(.ok-panel) .p2::before { color: var(--soft); }
 .dead { margin-top: 8px; font: 600 13px ui-monospace, Consolas, monospace; color: var(--err); }
 .term { background: var(--blue); color: #fff; font: 15px/1.6 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; }
 .term-top { display: flex; justify-content: space-between; padding: 8px 16px; border-bottom: 1px solid rgba(255,255,255,.35); font-size: 12px; text-transform: uppercase; letter-spacing: .1em; }

@@ -9,7 +9,7 @@ body { margin: 0; }
 .botched:not(.ok-error) .err .bad { display: inline; }
 .dead { display: none; font-style: normal; }
 .botched:not(.ok-panel) .p2 .dead { display: block; }
-.botched:not(.ok-panel) .p2 b, .botched:not(.ok-panel) .p2 span { opacity: .55; }
+.botched:not(.ok-panel) .p2 b, .botched:not(.ok-panel) .p2 span { opacity: .78; }
 .caret { display: inline-block; width: .55em; height: 1.05em; vertical-align: text-bottom; margin-left: .15em; background: currentColor; animation: blink 1s steps(1) infinite; }
 .fixed .caret { display: none; }
 @keyframes blink { 50% { opacity: 0; } }
@@ -18,4 +18,13 @@ button { font: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--focus, #1a5cff); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+/* On a phone the terminal comes up, under the error, so it's on the first screen. */
+@media (max-width: 760px) {
+  .hero { display: flex; flex-direction: column; gap: 0 !important; }
+  .term { margin-bottom: 26px; }
+  .stage { display: contents; }
+  .note { order: 0; align-self: flex-start; } .h { order: 1; } .lede { order: 2; } .err { order: 3; }
+  .term { order: 4; } .panels { order: 5; }
+  .term pre { min-height: 0 !important; }
 }
