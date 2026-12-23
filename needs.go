@@ -432,6 +432,9 @@ func readCompose(file string) []composeSvc {
 				continue
 			}
 		}
+		if inPorts && ind <= portsIndent {
+			inPorts, long = false, nil
+		}
 		if k, v, _ := strings.Cut(body, ":"); !inPorts && k == "depends_on" {
 			if f := strings.TrimSpace(stripComment(v)); strings.HasPrefix(f, "[") {
 				for _, d := range strings.Split(strings.Trim(f, "[]"), ",") {
@@ -591,18 +594,8 @@ func portMismatches(root, dir string, ns []need) []string {
 						msg = fmt.Sprintf("this app expects %s on port %d (%s), but %s:%d publishes it on %d.",
 							serviceLabel(n.Service), n.Port, n.From, cf, p.Line, p.Published)
 					}
-					if p.Var != "" {
-						envFile := filepath.ToSlash(relTo(root, filepath.Join(filepath.Dir(f), ".env")))
-						switch p.VarFrom {
-						case "default":
-							msg += fmt.Sprintf(" It takes that port from %s, which isn't set. To publish it on %d, add this line to %s (the .env beside %s): %s=%d",
-								p.Var, n.Port, envFile, filepath.Base(f), p.Var, n.Port)
-						case ".env":
-							msg += fmt.Sprintf(" It takes that port from %s in %s (the .env beside %s). To publish it on %d, set it there: %s=%d",
-								p.Var, envFile, filepath.Base(f), n.Port, p.Var, n.Port)
-						case "shell":
-							msg += fmt.Sprintf(" It takes that port from %s, set in your shell. To publish it on %d: %s=%d", p.Var, n.Port, p.Var, n.Port)
-						}
+					if fix := composePortFix(root, f, p, n.Port); fix != "" {
+						msg += " " + fix
 					} else {
 						msg += fmt.Sprintf(" Change one of them so they match.")
 					}
@@ -613,6 +606,23 @@ func portMismatches(root, dir string, ns []need) []string {
 		}
 	}
 	return out
+}
+
+// composePortFix says how to make a compose file publish p on port instead, when a variable sets
+// it: the line to add or change, and where. "" when the port is written in the file itself.
+func composePortFix(root, f string, p composePort, port int) string {
+	envFile := filepath.ToSlash(relTo(root, filepath.Join(filepath.Dir(f), ".env")))
+	switch p.VarFrom {
+	case "default":
+		return fmt.Sprintf("It takes that port from %s, which isn't set. To publish it on %d, add this line to %s (the .env beside %s): %s=%d",
+			p.Var, port, envFile, filepath.Base(f), p.Var, port)
+	case ".env":
+		return fmt.Sprintf("It takes that port from %s in %s (the .env beside %s). To publish it on %d, set it there: %s=%d",
+			p.Var, envFile, filepath.Base(f), port, p.Var, port)
+	case "shell":
+		return fmt.Sprintf("It takes that port from %s, set in your shell. To publish it on %d: %s=%d", p.Var, port, p.Var, port)
+	}
+	return ""
 }
 
 // needName splits a RUN.md need, "mongodb" or "mongodb:27018", into the service and its port:
