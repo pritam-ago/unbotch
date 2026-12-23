@@ -62,7 +62,7 @@ type labels struct {
 func (l *labels) line(name, s string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	say(dim(fmt.Sprintf("%-*s | ", l.width, name)) + s)
+	say(partLabel(name, l.width) + dim(" | ") + s) // the program's own line, never recoloured
 }
 
 // broker asks the user one question at a time, naming the part that asks.

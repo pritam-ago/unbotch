@@ -218,8 +218,9 @@ func plainText(s string) string {
 	return strings.ReplaceAll(s, "\r", "")
 }
 
-// colours says whether the console got colour codes, before plainText took them out.
+// colours says whether the console got colour codes, before plainText took them out: a classic
+// colour (31 to 37), or one of 256 or 24-bit ones (38;5;n, 38;2;r;g;b), as the theme picks.
 func (c *console) colours() bool {
 	b, _ := c.out.snapshot()
-	return regexp.MustCompile("\x1b\\[(?:\\d+;)*3[1-3](?:;\\d+)*m").Match(b)
+	return regexp.MustCompile("\x1b\\[(?:\\d+;)*(?:3[1-7]|38;5;\\d+|38;2;\\d+;\\d+;\\d+)(?:;\\d+)*m").Match(b)
 }

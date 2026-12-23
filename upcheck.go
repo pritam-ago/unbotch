@@ -12,7 +12,25 @@ import (
 
 // upSay prints one short line for a part's step.
 func upSay(p *upPart, step, msg string) {
-	say(fmt.Sprintf("%-10s %-8s %s", p.Name, step, msg))
+	mark := ""
+	if theme.depth != depthNone { // marks come with colour, so a verdict never rests on colour alone
+		mark = stepMark(step, msg)
+	}
+	say(partLabel(p.Name, 10) + " " + dim(fmt.Sprintf("%-8s", step)) + " " + mark + msg)
+}
+
+// stepMark is a check mark or a cross, and a space, for the steps that end well or badly.
+func stepMark(step, msg string) string {
+	plain := ansi.ReplaceAllString(msg, "")
+	switch {
+	case step == "ready" && !strings.Contains(plain, "isn't connected"), step == "check" && plain == "ok",
+		strings.HasPrefix(plain, "passed"):
+		return markOK() + " "
+	case step == "skipped", step == "stopped" && !strings.HasPrefix(plain, "exit 0"),
+		strings.Contains(plain, "failed"), strings.Contains(plain, "isn't connected"):
+		return markBad() + " "
+	}
+	return ""
 }
 
 // warn prints a warning from a part's check, and counts it.

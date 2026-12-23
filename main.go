@@ -43,9 +43,15 @@ func main() {
 		case "-n", "--dry-run":
 			o.dry = true
 		case "-v", "--version":
+			if styledOut() {
+				fmt.Print(caddy(theme))
+			}
 			fmt.Println("unbotch", version)
 			return
 		case "-h", "--help":
+			if styledOut() {
+				fmt.Print(caddy(theme) + "\n")
+			}
 			fmt.Print(usage)
 			return
 		default:

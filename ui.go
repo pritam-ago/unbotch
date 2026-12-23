@@ -7,19 +7,14 @@ import (
 	"time"
 )
 
-var color = isTTY(os.Stderr) && os.Getenv("NO_COLOR") == "" && coloursWork(os.Stderr)
-
-func paint(c, s string) string {
-	if !color {
-		return s
-	}
-	return "\x1b[" + c + "m" + s + "\x1b[0m"
-}
-func red(s string) string    { return paint("31;1", s) }
-func green(s string) string  { return paint("32;1", s) }
-func yellow(s string) string { return paint("33", s) }
-func bold(s string) string   { return paint("1", s) }
-func dim(s string) string    { return paint("2", s) }
+// The colours come from the theme (theme.go): none in a pipe, a file or CI.
+func red(s string) string    { return theme.wrap("1;"+theme.code(roleBad), s) }
+func green(s string) string  { return theme.wrap("1;"+theme.code(roleOK), s) }
+func yellow(s string) string { return theme.paint(roleWarn, s) }
+func bold(s string) string   { return theme.wrap("1", s) }
+func dim(s string) string    { return theme.paint(roleDim, s) }
+func accent(s string) string { return theme.paint(roleAccent, s) }
+func mint(s string) string   { return theme.paint(roleOK, s) }
 
 // Everything unbotch says goes to stderr, so piping the program's stdout still works.
 func say(s string) { fmt.Fprintln(os.Stderr, s) }
@@ -60,11 +55,12 @@ func (d *Diagnosis) print(took time.Duration) {
 	if d.File != "" {
 		say(snippet(d.File, d.Line))
 	}
+	// What was checked in mint, what to do in orange, details dim: the cause stands out first.
 	for _, c := range d.Checks {
-		say("  " + bold("checked") + "  " + c)
+		say("  " + bold(mint("checked")) + "  " + mint(c))
 	}
 	for _, a := range d.Advice {
-		say("  " + bold("try") + "      " + a)
+		say("  " + bold(accent("try")) + "      " + accent(a))
 	}
 	if !d.ok && len(d.Fixes) == 0 && !d.echo && !strings.HasPrefix(d.Cause, "I don't recognise") {
 		say(dim("  I can only explain this one: the change is yours to make"))
