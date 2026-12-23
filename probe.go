@@ -295,14 +295,17 @@ var skipDirs = map[string]bool{"node_modules": true, ".git": true, ".venv": true
 	"target": true, "build": true, "dist": true, "__pycache__": true, "vendor": true, ".next": true}
 
 // walk visits project files, with a cap so huge folders stay fast.
-func walk(fn func(path string) bool) {
+func walk(fn func(path string) bool) { walkFrom(".", fn) }
+
+// walkFrom is walk in the folder root.
+func walkFrom(root string, fn func(path string) bool) {
 	n := 0
-	filepath.WalkDir(".", func(p string, e os.DirEntry, err error) error {
+	filepath.WalkDir(root, func(p string, e os.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}
 		if e.IsDir() {
-			if p != "." && skipDirs[e.Name()] {
+			if p != root && skipDirs[e.Name()] {
 				return filepath.SkipDir
 			}
 			return nil

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -64,22 +65,22 @@ func TestUpChecks(t *testing.T) {
 
 	withInput(t, "y\n")
 	taken := map[int]string{}
-	if stop := checkPart(part("api", "go run .", free, "postgres"), taken); stop != "" {
+	if stop := checkPart(part("api", "go run .", free, "postgres"), nil, taken); stop != "" {
 		t.Errorf("api should start: %s", stop)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "api", ".env")); string(b) != "API_KEY=changeme\n" {
 		t.Errorf(".env from .env.example: %q", b)
 	}
-	if stop := checkPart(part("web", "npm run dev", free), taken); !strings.Contains(stop, "api wants port "+strconv.Itoa(free)+" too") {
+	if stop := checkPart(part("web", "npm run dev", free), nil, taken); !strings.Contains(stop, "api wants port "+strconv.Itoa(free)+" too") {
 		t.Errorf("two parts on one port: %q", stop)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "web", ".env")); string(b) != "X=mine\n" {
 		t.Errorf(".env was overwritten: %q", b)
 	}
-	if stop := checkPart(part("worker", "go run .", busyPort), taken); !strings.Contains(stop, "port "+strconv.Itoa(busyPort)+" is busy") {
+	if stop := checkPart(part("worker", "go run .", busyPort), nil, taken); !strings.Contains(stop, "port "+strconv.Itoa(busyPort)+" is busy") {
 		t.Errorf("busy port: %q", stop)
 	}
-	if stop := checkPart(part("tool", "nosuchtool-xyz serve", 0), taken); !strings.Contains(stop, "nosuchtool-xyz isn't installed") {
+	if stop := checkPart(part("tool", "nosuchtool-xyz serve", 0), nil, taken); !strings.Contains(stop, "nosuchtool-xyz isn't installed") {
 		t.Errorf("missing tool: %q", stop)
 	}
 }
@@ -131,5 +132,82 @@ func TestUpPrepare(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {\n"), 0o644)
 	if preparePart(p) {
 		t.Error("a build error stops the part")
+	}
+}
+
+// captureStderr returns what fn prints with say, and the questions it asks.
+func captureStderr(t *testing.T, fn func()) string {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stderr
+	os.Stderr = w
+	done := make(chan string)
+	go func() { b, _ := io.ReadAll(r); done <- string(b) }()
+	defer func() { os.Stderr = old }()
+	fn()
+	os.Stderr = old
+	w.Close()
+	return <-done
+}
+
+// A part's port is busy: unbotch up offers what plain unbotch does, another port when the code
+// reads PORT, then stopping the owner, and asks every time, even with -y. No to both stops the part.
+func TestUpBusyPortFixes(t *testing.T) {
+	for _, c := range []struct {
+		name           string
+		input          string
+		asked          int
+		moved, stopped bool
+	}{
+		{"yes to another port", "y\n", 1, true, false},
+		{"no to moving, yes to stopping", "n\ny\n", 2, false, true},
+		{"no to both", "n\nn\n", 2, false, false},
+		{"empty input is no", "\n\n", 2, false, false},
+		{"end of input stops asking", "", 1, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := freeTestPort(t)
+			ps := strconv.Itoa(p)
+			startPy(t, listenPy, ps)
+			for i := 0; i < 100 && !listening("127.0.0.1:"+ps); i++ {
+				time.Sleep(100 * time.Millisecond)
+			}
+			dir := setup(t, map[string]string{
+				"api/main.go":        "package main\n\nimport \"os\"\n\nfunc main() { println(os.Getenv(\"PORT\")) }\n",
+				"web/vite.config.js": "export default { server: { proxy: { '/api': 'http://localhost:" + ps + "' } } }\n",
+			})
+			api := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "go run .", Port: p}, kind: "go", dir: filepath.Join(dir, "api")}
+			web := &upPart{Part: &Part{Name: "web", Folder: "web", Run: "npm run dev", Port: freeTestPort(t)}, kind: "node", dir: filepath.Join(dir, "web")}
+			q := withInput(t, c.input)
+			var why string
+			out := captureStderr(t, func() { why = checkPart(api, []*upPart{api, web}, map[int]string{}) })
+			if len(q.asked) != c.asked {
+				t.Errorf("asked %d questions, want %d: %q", len(q.asked), c.asked, q.asked)
+			}
+			for _, a := range q.asked {
+				if !strings.HasPrefix(a, "api: ") {
+					t.Errorf("the question must name the part: %q", a)
+				}
+			}
+			if !strings.Contains(out, "web") || !strings.Contains(out, "vite.config.js") {
+				t.Errorf("web points at the old port: say so before asking:\n%s", out)
+			}
+			moved := api.Port != p
+			if moved != c.moved || (moved && !contains(api.Env, "PORT="+strconv.Itoa(api.Port))) {
+				t.Errorf("moved: port %d, env %q; want moved %v", api.Port, api.Env, c.moved)
+			}
+			time.Sleep(300 * time.Millisecond)
+			if stopped := !listening("127.0.0.1:" + ps); stopped != c.stopped {
+				t.Errorf("owner stopped: %v, want %v", stopped, c.stopped)
+			}
+			if starts := why == ""; starts != (c.moved || c.stopped) {
+				t.Errorf("starts: %v (%q)\n%s", starts, why, out)
+			}
+			if !c.moved && !c.stopped && !strings.Contains(why, "port "+ps+" is busy") {
+				t.Errorf("refused: %q", why)
+			}
+		})
 	}
 }

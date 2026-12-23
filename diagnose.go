@@ -165,6 +165,9 @@ func notFound(t *Target, r *Result) *Diagnosis {
 	return d
 }
 
+// readsPort matches code that reads the PORT variable.
+var readsPort = regexp.MustCompile(`process\.env\.PORT\b|process\.env\[["']PORT["']\]|(?:Getenv|LookupEnv|getenv|environ\.get|get)\(\s*["']PORT["']|environ\[["']PORT["']\]`)
+
 func portRule(t *Target, r *Result) *Diagnosis {
 	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|port \d+ (is|was) (already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|EACCES.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated`).MatchString(r.out) {
 		return nil
@@ -194,8 +197,7 @@ func portRule(t *Target, r *Result) *Diagnosis {
 		return d
 	}
 	// Only offer another port if the program really reads PORT.
-	re := regexp.MustCompile(`process\.env\.PORT\b|process\.env\[["']PORT["']\]|(?:Getenv|LookupEnv|getenv|environ\.get|get)\(\s*["']PORT["']|environ\[["']PORT["']\]`)
-	if f, n, _ := grepLang(re, t.Lang); f != "" {
+	if f, n, _ := grepLang(readsPort, t.Lang); f != "" {
 		if free := freePort(port); free > 0 {
 			d.check("your code reads the PORT variable (%s:%d)", f, n)
 			move := Fix{Desc: fmt.Sprintf("run on port %d instead", free), Safe: true,

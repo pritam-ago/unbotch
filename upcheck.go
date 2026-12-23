@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -15,7 +16,7 @@ func upSay(p *upPart, step, msg string) {
 
 // checkPart checks what a part needs before it starts. It returns why the part can't start,
 // or "", and prints warnings for the rest. taken holds the ports earlier parts claimed.
-func checkPart(p *upPart, taken map[int]string) string {
+func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 	// Tools: the first word of each command.
 	seen := map[string]bool{}
 	for _, cmd := range append([]string{p.Install, p.Build, p.Test, p.Run}, p.Setup...) {
@@ -32,8 +33,8 @@ func checkPart(p *upPart, taken map[int]string) string {
 		return "node isn't installed, or isn't on your PATH"
 	}
 
-	// Ports: free, and not wanted by another part.
-	for _, port := range append([]int{p.Port}, p.MorePorts...) {
+	// Ports: free, and not wanted by another part. A busy one gets the fixes plain unbotch offers.
+	for i, port := range append([]int{p.Port}, p.MorePorts...) {
 		if port == 0 {
 			continue
 		}
@@ -42,7 +43,14 @@ func checkPart(p *upPart, taken map[int]string) string {
 		}
 		if bindErr(port) != nil {
 			d := explainPort(port, nil)
-			return fmt.Sprintf("port %d is busy: %s", port, strings.Join(append([]string{d.Cause}, d.Checks...), "; "))
+			why := fmt.Sprintf("port %d is busy: %s", port, strings.Join(append([]string{d.Cause}, d.Checks...), "; "))
+			upSay(p, "check", yellow(why))
+			if !fixBusyPort(p, all, port, i == 0, d, taken) {
+				return why
+			}
+			if i == 0 {
+				port = p.Port // it may have moved
+			}
 		}
 		taken[port] = p.Name
 	}
@@ -117,4 +125,98 @@ func howToStart(dir, service string) string {
 		return "Start it, for example: brew services start " + service
 	}
 	return "Start it, for example: sudo systemctl start " + service
+}
+
+// fixBusyPort offers what plain unbotch offers for a busy port: another port, if it's the
+// part's main port and its code reads PORT, then stopping the owner, with all of stopOwner's
+// checks. It always asks, even with -y. It returns true once the part can start.
+func fixBusyPort(p *upPart, all []*upPart, port int, main bool, d *Diagnosis, taken map[int]string) bool {
+	var fixes []Fix
+	if main && !strings.Contains(p.Run, "PORT=") {
+		if f, n, _ := grepIn(p.dir, ".", 3, srcExts, readsPort); f != "" {
+			if free := freeFor(port, all, taken); free > 0 {
+				for _, m := range pointsAt(p, all, port) {
+					upSay(p, "check", yellow(fmt.Sprintf("%s points at port %d: it would still use the old port", m, port)))
+				}
+				fixes = append(fixes, Fix{Desc: fmt.Sprintf("run on port %d instead (your code reads PORT: %s:%d)", free, f, n),
+					Apply: func() error {
+						p.Port, p.Env = free, setVar(p.Env, "PORT", strconv.Itoa(free))
+						return nil
+					}})
+			}
+		}
+	}
+	for _, f := range append(fixes, d.Fixes...) {
+		switch questions.confirm(p.Name + ": " + f.Desc + "?") {
+		case yes:
+			if err := f.Apply(); err != nil {
+				upSay(p, "check", red("that didn't work: ")+err.Error())
+				return false
+			}
+			upSay(p, "check", green("done: ")+f.Desc)
+			return true
+		case noOne:
+			return false
+		}
+	}
+	return false
+}
+
+var srcExts = []string{".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx", ".go", ".py", ".java"}
+
+// freeFor finds a free port after port that no part has claimed or plans to use.
+func freeFor(port int, all []*upPart, taken map[int]string) int {
+	used := func(n int) bool {
+		if taken[n] != "" {
+			return true
+		}
+		for _, q := range all {
+			if q.Port == n || containsInt(q.MorePorts, n) {
+				return true
+			}
+		}
+		return false
+	}
+	for f := freePort(port); f > 0; f = freePort(f) {
+		if !used(f) {
+			return f
+		}
+	}
+	return 0
+}
+
+// pointsAt lists where the other parts point at port: their config files and their env lines.
+func pointsAt(p *upPart, all []*upPart, port int) []string {
+	var found []string
+	inside := func(path, dir string) bool {
+		rel, err := filepath.Rel(dir, path)
+		return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	}
+	for _, q := range all {
+		if q == p || filepath.Clean(q.dir) == filepath.Clean(p.dir) {
+			continue
+		}
+		for _, f := range portMentionsIn(q.dir, port, func(f string) bool { return inside(f, p.dir) }) {
+			rel, _ := filepath.Rel(q.dir, f)
+			found = append(found, fmt.Sprintf("%s (%s)", q.Name, filepath.ToSlash(filepath.Join(q.Folder, rel))))
+		}
+		for _, e := range q.Env {
+			if pointsAtPort(port).MatchString(e) {
+				k, _, _ := strings.Cut(e, "=")
+				found = append(found, fmt.Sprintf("%s (its env %s)", q.Name, k))
+			}
+		}
+	}
+	return found
+}
+
+// setVar sets k=v in env, replacing an earlier k.
+func setVar(env []string, k, v string) []string {
+	for i, e := range env {
+		if strings.HasPrefix(e, k+"=") {
+			env[i] = k + "=" + v
+			return env
+		}
+	}
+	return append(env, k+"="+v)
 }

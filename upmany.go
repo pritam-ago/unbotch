@@ -67,7 +67,7 @@ func startParts(parts []*upPart, o options) int {
 		r := &running{upPart: p, ready: make(chan struct{}), stopped: make(chan struct{})}
 		runs[p.Name], order = r, append(order, r)
 		lab.width = max(lab.width, len(p.Name))
-		if why := checkPart(p, taken); why != "" {
+		if why := checkPart(p, parts, taken); why != "" {
 			upSay(p, "check", red(why))
 			r.fail(1)
 			continue
