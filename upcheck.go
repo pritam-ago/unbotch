@@ -97,13 +97,37 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		}
 	}
 
-	// Databases: say how to start one that isn't answering. Never start it.
-	for _, n := range p.Needs {
-		port := servicePort[n]
-		if port == "" || listening("127.0.0.1:"+port) || listening("[::1]:"+port) {
+	// Services: what it needs, where the app and compose disagree, and what isn't answering.
+	ns := needsOf(p, all)
+	var list []string
+	for _, n := range ns {
+		list = append(list, n.String())
+	}
+	if len(list) > 0 {
+		upSay(p, "needs", strings.Join(list, ", "))
+	}
+	root := p.root
+	if root == "" {
+		root = filepath.Dir(p.dir)
+	}
+	for _, m := range portMismatches(root, p.Folder, ns) {
+		p.warn(yellow("ports differ: ") + m)
+	}
+	for _, n := range ns {
+		port := strconv.Itoa(n.Port)
+		if !n.Remote {
+			if msg := doubleHeld(n.Port); msg != "" {
+				p.warn(yellow(serviceLabel(n.Service)+": ") + msg)
+			}
+		}
+		if n.Remote || listening("127.0.0.1:"+port) || listening("[::1]:"+port) {
 			continue
 		}
-		p.warn(yellow(n+" isn't answering on port "+port+". ") + howToStart(p.dir, n))
+		where := ""
+		if n.From != "package" && n.From != "" {
+			where = " (" + n.From + ")"
+		}
+		p.warn(yellow(serviceLabel(n.Service)+" isn't answering on port "+port+where+". ") + howToStart(p.dir, n.Service))
 	}
 	return ""
 }

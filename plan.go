@@ -24,10 +24,11 @@ type Part struct {
 	Name                      string
 	Folder                    string
 	Install, Build, Test, Run string
-	Setup                     []string // one-time steps, like migrations: never run without asking
-	Port                      int      // the main port
-	MorePorts                 []int    // any others, like a frontend a root script starts too
-	Needs, Env, After         []string
+	Setup                     []string          // one-time steps, like migrations: never run without asking
+	Port                      int               // the main port
+	MorePorts                 []int             // any others, like a frontend a root script starts too
+	Needs, Env, After         []string          // a need is a service, with ":port" when it isn't the usual one
+	Remote                    []string          // services on other machines: "redis at cache.example.com:6380"
 	Why                       map[string]string // key -> where the guess came from
 
 	role      string // "frontend" or "backend", to work out after
@@ -70,6 +71,7 @@ func (p *Part) fields() [][2]string {
 		add("port", strings.Join(ports, ", "))
 	}
 	add("needs", strings.Join(p.Needs, ", "))
+	add("remote", strings.Join(p.Remote, ", "))
 	for _, e := range p.Env {
 		add("env", e)
 	}
@@ -77,7 +79,7 @@ func (p *Part) fields() [][2]string {
 	return f
 }
 
-var planKeys = []string{"folder", "install", "setup", "build", "test", "run", "port", "needs", "env", "after"}
+var planKeys = []string{"folder", "install", "setup", "build", "test", "run", "port", "needs", "remote", "env", "after"}
 
 // RunMD writes the plan in RUN.md's format.
 func (pl *Plan) RunMD() string {
@@ -203,6 +205,8 @@ func (p *Part) set(k, v string) string {
 		}
 	case "needs":
 		p.Needs = append(p.Needs, list()...)
+	case "remote":
+		p.Remote = append(p.Remote, list()...)
 	case "env":
 		if !strings.Contains(v, "=") {
 			return "env looks like: NAME=value"

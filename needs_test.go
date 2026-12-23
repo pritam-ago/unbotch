@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -191,3 +192,64 @@ func TestServiceByPort(t *testing.T) {
 		t.Errorf("labels: %q %q", serviceLabel("s3"), serviceLabel("mail"))
 	}
 }
+
+// plan shows each need with its port, and remote ones apart; RUN.md keeps both.
+func TestPlanShowsNeeds(t *testing.T) {
+	root := gumbo(t, map[string]string{
+		"worker/package.json": `{"name":"worker","scripts":{"start":"node w.js"},"dependencies":{"ioredis":"5"}}`,
+		"worker/w.js":         "console.log('w')\n",
+		"worker/.env":         "REDIS_URL=rediss://default:pw@cache.example.com:6380\n",
+	})
+	pl := scanProject(root)
+	server := partOf(t, pl, "server")
+	if !contains(server.Needs, "mongodb:27018") || !contains(server.Needs, "s3") {
+		t.Errorf("server needs: %q", server.Needs)
+	}
+	if w := partOf(t, pl, "worker"); len(w.Needs) != 0 || len(w.Remote) != 1 || w.Remote[0] != "redis at cache.example.com:6380" {
+		t.Errorf("worker: needs %q, remote %q", w.Needs, w.Remote)
+	}
+	md := pl.RunMD()
+	if strings.Contains(md, "pw") || strings.Contains(md, "hunter2") {
+		t.Errorf("no login details in RUN.md:\n%s", md)
+	}
+	back, errs := parseRunMD(md)
+	if len(errs) > 0 {
+		t.Fatalf("RUN.md doesn't read back: %v\n%s", errs, md)
+	}
+	if s := partOf(t, back, "server"); !contains(s.Needs, "mongodb:27018") {
+		t.Errorf("read back: %q", s.Needs)
+	}
+	if w := partOf(t, back, "worker"); len(w.Remote) != 1 {
+		t.Errorf("read back remote: %q", w.Remote)
+	}
+}
+
+// unbotch up's check lists what a part needs, says where the app and compose disagree, and
+// which service isn't answering on the port the app really uses.
+func TestUpCheckNeeds(t *testing.T) {
+	mongo, s3 := freeTestPort(t), freeTestPort(t)
+	root := gumbo(t, map[string]string{
+		"server/.env": "PORT=3000\nMONGODB_URI=mongodb://u:p@127.0.0.1:" + itoa(mongo) + "/x\nS3_ENDPOINT=http://127.0.0.1:" + itoa(s3) + "\n",
+	})
+	holder := listenOn(t, s3) // MinIO answers; MongoDB doesn't
+	defer holder.Close()
+	p := &upPart{Part: &Part{Name: "server", Folder: "server", Run: "node server.js", Port: freeTestPort(t), Needs: []string{"mongodb"}},
+		kind: "node", dir: filepath.Join(root, "server"), root: root}
+	withInput(t, "")
+	var why string
+	out := captureStderr(t, func() { why = checkPart(p, []*upPart{p}, map[int]string{}) })
+	for _, w := range []string{"needs", "MongoDB on port " + itoa(mongo), "docker-compose.yml:15", "MONGO_PORT=" + itoa(mongo),
+		"MongoDB isn't answering on port " + itoa(mongo), "server/.env:2 MONGODB_URI"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %q:\n%s", w, out)
+		}
+	}
+	if strings.Contains(out, "isn't answering on port "+itoa(s3)) || strings.Contains(out, "u:p") {
+		t.Errorf("MinIO answers; no login details:\n%s", out)
+	}
+	if why != "" {
+		t.Errorf("warnings don't stop the part: %q", why)
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }

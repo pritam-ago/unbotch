@@ -15,6 +15,7 @@ type upPart struct {
 	*Part
 	kind     string // "node" or "go"
 	dir      string // the part's folder, absolute
+	root     string // the project's folder, where RUN.md is
 	warnings int    // what its check warned about
 }
 
@@ -105,7 +106,7 @@ func upCommand(args []string, o options) int {
 			continue
 		}
 		if k := partKind(p); k != "" {
-			parts = append(parts, &upPart{Part: p, kind: k, dir: filepath.Join(root, p.Folder)})
+			parts = append(parts, &upPart{Part: p, kind: k, dir: filepath.Join(root, p.Folder), root: root})
 		} else {
 			say(dim(p.Name + ": skipped, unbotch up runs Node and Go parts only"))
 		}

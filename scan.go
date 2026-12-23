@@ -29,10 +29,11 @@ func scanProject(root string) *Plan {
 	rootStartsAll(root, pl)
 	uniqueNames(pl.Parts)
 	linkParts(pl)
+	placeNeeds(root, pl)
 	for _, p := range pl.Parts {
 		for _, n := range p.Needs {
-			if port := servicePort[n]; port != "" {
-				pl.Rules = append(pl.Rules, PlanRule{Match: ":" + port, Say: fmt.Sprintf("%s needs %s running on port %s", p.Name, n, port)})
+			if svc, port := needName(n); port > 0 {
+				pl.Rules = append(pl.Rules, PlanRule{Match: ":" + strconv.Itoa(port), Say: fmt.Sprintf("%s needs %s running on port %d", p.Name, svc, port)})
 			}
 		}
 	}

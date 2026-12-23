@@ -587,3 +587,88 @@ func portMismatches(root, dir string, ns []need) []string {
 	}
 	return out
 }
+
+// needName splits a RUN.md need, "mongodb" or "mongodb:27018", into the service and its port:
+// the usual one when none is given.
+func needName(s string) (string, int) {
+	svc, p, ok := strings.Cut(strings.TrimSpace(s), ":")
+	port, err := strconv.Atoi(p)
+	if !ok || err != nil {
+		port, _ = strconv.Atoi(servicePort[svc])
+	}
+	return svc, port
+}
+
+// partPorts lists the ports the parts serve on.
+func partPorts(parts []*Part) []int {
+	var ports []int
+	for _, p := range parts {
+		if p.Port > 0 {
+			ports = append(ports, p.Port)
+		}
+		ports = append(ports, p.MorePorts...)
+	}
+	return ports
+}
+
+// placeNeeds fills in each part's needs from findNeeds: a port when it isn't the usual one, and
+// remote services apart.
+func placeNeeds(root string, pl *Plan) {
+	ports := partPorts(pl.Parts)
+	for _, p := range pl.Parts {
+		ns := findNeeds(root, p.Folder, p.Needs, ports)
+		old := p.Why["needs"]
+		p.Needs, p.Remote = nil, nil
+		var why []string
+		for _, n := range ns {
+			if n.Remote {
+				p.Remote = append(p.Remote, fmt.Sprintf("%s at %s:%d", n.Service, n.Host, n.Port))
+				continue
+			}
+			name := n.Service
+			if strconv.Itoa(n.Port) != servicePort[n.Service] {
+				name += ":" + strconv.Itoa(n.Port)
+			}
+			p.Needs = append(p.Needs, name)
+			if n.From != "package" {
+				why = append(why, n.From)
+			}
+		}
+		if old != "" {
+			why = append([]string{old}, why...)
+		}
+		if len(p.Needs) > 0 {
+			p.guess("needs", strings.Join(why, "; "))
+		}
+		if len(p.Remote) > 0 {
+			p.guess("remote", "its .env")
+		}
+	}
+}
+
+// needsOf works out what an unbotch up part needs, from RUN.md's needs and its files.
+func needsOf(p *upPart, all []*upPart) []need {
+	var parts []*Part
+	for _, q := range all {
+		parts = append(parts, q.Part)
+	}
+	var names []string
+	for _, n := range p.Needs {
+		svc, _ := needName(n)
+		names = append(names, svc)
+	}
+	root := p.root
+	if root == "" {
+		root = filepath.Dir(p.dir)
+	}
+	ns := findNeeds(root, p.Folder, names, partPorts(append(parts, p.Part)))
+	for _, n := range p.Needs { // RUN.md's own port, where the files don't say
+		svc, port := needName(n)
+		for i := range ns {
+			if ns[i].Service == svc && ns[i].From == "package" {
+				ns[i].Port, ns[i].From = port, "RUN.md"
+			}
+		}
+	}
+	return ns
+}
