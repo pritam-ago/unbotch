@@ -14,8 +14,9 @@ import (
 // svcStart is one way to start missing services: the project's compose file, an installed
 // Windows service, or a new container.
 type svcStart struct {
-	kind  string // "compose", "winservice" or "container"
-	needs []need // what it starts
+	kind  string  // "compose", "winservice" or "container"
+	needs []need  // what it starts
+	run   *svcRun // the unbotch up run it belongs to: Ctrl+C ends its waits
 
 	// compose
 	file   string

@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -27,15 +28,108 @@ var winServiceLookup = stoppedWinService
 // loginTries is how often the app's login details are tried before they count as refused.
 var loginTries = 5
 
-// startedSvc is something unbotch up started, and stops again at the end. It never removes it.
+// startedSvc is a start unbotch up asked Docker for, recorded before it was asked: it is stopped
+// at the end, or on Ctrl+C at any moment, even half done. It's never removed.
 type startedSvc struct {
-	names []string // what people know them by: compose services, or unbotch's container
-	ids   []string // the containers, stopped by id: "docker compose stop" would stop what depends on them too
+	file      string          // a compose file
+	names     []string        // the compose services this start covers
+	before    map[string]bool // those already running before: never stopped
+	container string          // or unbotch's own container, not running before
+}
+
+// svcRun is one unbotch up's services. Each start is recorded before Docker is asked, and Ctrl+C
+// can come at any moment: a start under way is waited for, waits end, nothing new starts, and
+// what this run started is stopped.
+type svcRun struct {
+	mu      sync.Mutex // held from recording a start until Docker has answered
+	started []startedSvc
+	closed  bool
+	done    chan struct{}
+	once    sync.Once
+	ctx     context.Context // for the commands that start things: cancelled if they don't end
+	cancel  context.CancelFunc
+}
+
+func newSvcRun() *svcRun {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &svcRun{done: make(chan struct{}), ctx: ctx, cancel: cancel}
+}
+
+// begin records st and holds the run until end. It is false once Ctrl+C was pressed.
+func (r *svcRun) begin(st startedSvc) bool {
+	if r == nil {
+		return true
+	}
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		return false
+	}
+	r.started = append(r.started, st)
+	return true
+}
+
+func (r *svcRun) end() {
+	if r != nil {
+		r.mu.Unlock()
+	}
+}
+
+// stopping is closed on Ctrl+C. A nil run never stops.
+func (r *svcRun) stopping() <-chan struct{} {
+	if r == nil {
+		return nil
+	}
+	return r.done
+}
+
+func (r *svcRun) isStopping() bool {
+	select {
+	case <-r.stopping():
+		return true
+	default:
+		return false
+	}
+}
+
+func (r *svcRun) context() context.Context {
+	if r == nil {
+		return context.Background()
+	}
+	return r.ctx
+}
+
+func (r *svcRun) recorded() []startedSvc {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]startedSvc(nil), r.started...)
+}
+
+// interrupt is Ctrl+C. A start under way gets Ctrl+C too and is waited for; if it hasn't ended
+// within 30 seconds (or at once, when the signal didn't come from the terminal) its docker
+// command is ended. Then what this run started is stopped.
+func (r *svcRun) interrupt(now bool) {
+	r.once.Do(func() { close(r.done) })
+	if now {
+		r.cancel()
+	} else {
+		t := time.AfterFunc(30*time.Second, r.cancel)
+		defer t.Stop()
+	}
+	r.mu.Lock()
+	r.closed = true
+	started := append([]startedSvc(nil), r.started...)
+	r.mu.Unlock()
+	stopServices(started)
 }
 
 // docker runs docker with args and extra environment, and gives its output.
 func docker(env []string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	return dockerCtx(context.Background(), env, args...)
+}
+
+func dockerCtx(parent context.Context, env []string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 	defer cancel()
 	c := exec.CommandContext(ctx, "docker", args...)
 	c.Env = append(os.Environ(), env...)
@@ -78,6 +172,12 @@ func waitForDocker() bool {
 // startServices finds the local services the parts need that aren't answering, and offers to
 // start them: always asked, even with -y. It returns what it started, to stop at the end.
 func startServices(root, project string, parts []*upPart) []startedSvc {
+	r := newSvcRun()
+	r.startServices(root, project, parts)
+	return r.recorded()
+}
+
+func (r *svcRun) startServices(root, project string, parts []*upPart) {
 	var missing []need
 	var dirs []string
 	seen := map[string]bool{}
@@ -93,10 +193,13 @@ func startServices(root, project string, parts []*upPart) []startedSvc {
 		}
 	}
 	if len(missing) == 0 {
-		return nil
+		return
 	}
-	var started []startedSvc
 	for _, s := range planStarts(root, project, dirs, missing, winServiceLookup) {
+		if r.isStopping() {
+			return
+		}
+		s.run = r
 		switch s.kind {
 		case "winservice":
 			say(yellow("services: ") + s.adminHint())
@@ -118,13 +221,12 @@ func startServices(root, project string, parts []*upPart) []startedSvc {
 				continue
 			}
 			if s.kind == "compose" {
-				started = append(started, s.startCompose(root)...)
-			} else if st := s.startContainer(root); st != nil {
-				started = append(started, *st)
+				s.startCompose(root)
+			} else {
+				s.startContainer(root)
 			}
 		}
 	}
-	return started
 }
 
 // answering says whether every service s covers accepts connections.
@@ -244,26 +346,32 @@ func hostPorts(id string, target int) []int {
 	return ports
 }
 
-// startCompose starts the compose services, waits for each, and returns the containers that
-// weren't running before: those, and only those, are stopped at the end.
-func (s svcStart) startCompose(root string) []startedSvc {
+// startCompose starts the compose services and waits for each. What wasn't running before is
+// recorded first: that, and only that, is stopped at the end or on Ctrl+C.
+func (s svcStart) startCompose(root string) {
 	running := map[string]bool{}
 	for _, n := range s.names {
 		if id := s.composeID(n); id != "" && strings.HasPrefix(inspectState(id), "running") {
 			running[n] = true
 		}
 	}
-	say(dim("services: docker " + strings.Join(s.composeArgs(), " ")))
-	if out, err := docker(s.env, s.composeArgs()...); err != nil {
-		say(red("services: docker compose failed: ") + lastLines(out, 15))
-		return nil
+	if !s.run.begin(startedSvc{file: s.file, names: s.names, before: running}) {
+		return
 	}
-	var st startedSvc
-	for _, name := range s.names {
-		id := s.composeID(name)
-		if !running[name] && id != "" {
-			st.names, st.ids = append(st.names, name), append(st.ids, id)
+	say(dim("services: docker " + strings.Join(s.composeArgs(), " ")))
+	out, err := dockerCtx(s.run.context(), s.env, s.composeArgs()...)
+	s.run.end()
+	if err != nil {
+		if !s.run.isStopping() {
+			say(red("services: docker compose failed: ") + lastLines(out, 15))
 		}
+		return
+	}
+	for _, name := range s.names {
+		if s.run.isStopping() {
+			return
+		}
+		id := s.composeID(name)
 		c, _ := s.svc(name)
 		n, wanted := s.wanted[name]
 		switch {
@@ -287,14 +395,12 @@ func (s svcStart) startCompose(root string) []startedSvc {
 			s.waitReady(name, id, c.Service, -1, 0, nil) // a one-time helper, like a job that makes a bucket: wait for it to finish
 		}
 	}
-	if len(st.ids) == 0 {
-		return nil
-	}
-	return []startedSvc{st}
 }
 
-func (s svcStart) composeID(name string) string {
-	out, err := docker(nil, "compose", "-f", s.file, "ps", "-a", "-q", name)
+func (s svcStart) composeID(name string) string { return composeIDOf(s.file, name) }
+
+func composeIDOf(file, name string) string {
+	out, err := docker(nil, "compose", "-f", file, "ps", "-a", "-q", name)
 	if err != nil {
 		return ""
 	}
@@ -304,13 +410,13 @@ func (s svcStart) composeID(name string) string {
 // startContainer starts unbotch's own container for the service: again if it exists, else new.
 // A container or volume by that name that unbotch didn't make is left alone, and so is its own
 // container when it publishes another port than the app now expects.
-func (s svcStart) startContainer(root string) *startedSvc {
+func (s svcStart) startContainer(root string) {
 	out, _ := docker(nil, "ps", "-a", "--filter", "name=^/"+s.container+"$", "--format", "{{.Names}}")
 	switch {
 	case strings.TrimSpace(out) == s.container:
 		if l, _ := docker(nil, "inspect", "-f", `{{index .Config.Labels "made-by"}}`, s.container); strings.TrimSpace(l) != "unbotch" {
 			say(yellow("services: ") + fmt.Sprintf("a container named %s already exists, and unbotch didn't make it: it's left alone. Start %s yourself, on port %d.", s.container, s.labels(), s.port))
-			return nil
+			return
 		}
 		if ports := hostPorts(s.container, s.target); !containsInt(ports, s.port) {
 			back := "make it publish a port again: docker rm " + s.container + ", then unbotch up"
@@ -321,36 +427,45 @@ func (s svcStart) startContainer(root string) *startedSvc {
 			}
 			say(yellow("services: ") + fmt.Sprintf("%s (made by unbotch before) %s, but the app now expects %d. It's left as it is. Either %s. "+
 				"Its data is in the volume %s, which docker rm doesn't touch.", s.container, has, s.port, back, s.volume))
-			return nil
+			return
 		}
 		if strings.HasPrefix(inspectState(s.container), "running") {
 			say(dim("services: " + s.container + " is already running"))
 			s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.target, s.secretEnv)
-			return nil
+			return
+		}
+		if !s.run.begin(startedSvc{container: s.container}) {
+			return
 		}
 		say(dim("services: docker start " + s.container + "  (made by unbotch before; its data is kept)"))
-		if out, err := docker(nil, "start", s.container); err != nil {
+		out, err := dockerCtx(s.run.context(), nil, "start", s.container)
+		s.run.end()
+		if err != nil {
 			say(red("services: docker start failed: ") + lastLines(out, 15))
-			return nil
+			return
 		}
 	default:
 		if l, err := docker(nil, "volume", "inspect", "-f", `{{index .Labels "made-by"}}`, s.volume); err == nil && strings.TrimSpace(l) != "unbotch" {
 			say(yellow("services: ") + fmt.Sprintf("a volume named %s already exists, and unbotch didn't make it: unbotch won't put a database in it. Start %s yourself, on port %d.", s.volume, s.labels(), s.port))
-			return nil
+			return
 		} else if err != nil {
 			if out, err := docker(nil, "volume", "create", "--label", "made-by=unbotch", s.volume); err != nil {
 				say(red("services: docker volume create failed: ") + lastLines(out, 15))
-				return nil
+				return
 			}
 		}
+		if !s.run.begin(startedSvc{container: s.container}) {
+			return
+		}
 		say(dim("services: docker " + strings.Join(s.runArgs(), " ")))
-		if out, err := docker(s.secretEnv, s.runArgs()...); err != nil {
+		out, err := dockerCtx(s.run.context(), s.secretEnv, s.runArgs()...)
+		s.run.end()
+		if err != nil {
 			say(red("services: docker run failed: ") + lastLines(scrub(out, s.secretEnv), 15))
-			return nil
+			return
 		}
 	}
 	s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.target, s.secretEnv)
-	return &startedSvc{names: []string{s.container}, ids: []string{s.container}}
 }
 
 // scrub takes login values out of text.
@@ -482,7 +597,11 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 			said = true
 			say(dim("services: waiting for " + label + " to accept commands..."))
 		}
-		time.Sleep(time.Second)
+		select {
+		case <-s.run.stopping():
+			return
+		case <-time.After(time.Second):
+		}
 	}
 	if env, cmd := loginCommand(kind, login); cmd != nil {
 		args := []string{"exec", "-e", "UNBOTCH_LOGIN_USER", "-e", "UNBOTCH_LOGIN_PASS", id}
@@ -492,7 +611,11 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 			if _, err = docker(env, append(args, cmd...)...); err == nil {
 				break
 			}
-			time.Sleep(2 * time.Second)
+			select {
+			case <-s.run.stopping():
+				return
+			case <-time.After(2 * time.Second):
+			}
 		}
 		if err != nil {
 			msg := fmt.Sprintf("%s is up, but refuses the login details the app uses (from its .env).", label)
@@ -511,8 +634,20 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 // running before, and not what depends on it. It never removes a container or a volume.
 func stopServices(started []startedSvc) {
 	for _, st := range started {
-		say(dim("services: stopping " + strings.Join(st.names, ", ") + ": docker stop " + strings.Join(st.ids, " ")))
-		docker(nil, append([]string{"stop"}, st.ids...)...)
+		names, ids := []string{st.container}, []string{st.container}
+		if st.container == "" {
+			names, ids = nil, nil
+			for _, n := range st.names {
+				if id := composeIDOf(st.file, n); id != "" && !st.before[n] {
+					names, ids = append(names, n), append(ids, id)
+				}
+			}
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		say(dim("services: stopping " + strings.Join(names, ", ") + ": docker stop " + strings.Join(ids, " ")))
+		docker(nil, append([]string{"stop"}, ids...)...)
 	}
 }
 

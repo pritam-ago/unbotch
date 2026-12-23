@@ -92,19 +92,40 @@ func startParts(parts []*upPart, o options) int {
 		}
 		upSay(p, "check", checkSummary(p.warnings))
 	}
+	// Ctrl+C is caught from here on. Until the parts run, it stops the services this run
+	// started, even half started, and ends unbotch up.
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sig)
+	svc := newSvcRun()
+	defer func() { stopServices(svc.recorded()) }()
+	setupDone, handedOver := make(chan struct{}), make(chan struct{})
+	go func() {
+		select {
+		case s := <-sig:
+			say(bold("\nunbotch up: ") + "stopping")
+			svc.interrupt(s != os.Interrupt)
+			say(bold("unbotch up: ") + "everything stopped")
+			os.Exit(0)
+		case <-setupDone:
+			close(handedOver)
+		}
+	}()
 	if len(parts) > 0 && parts[0].root != "" {
 		root := parts[0].root
-		defer stopServices(startServices(root, filepath.Base(root), parts))
+		svc.startServices(root, filepath.Base(root), parts)
 	}
 	for _, r := range order {
+		if svc.isStopping() {
+			break
+		}
 		if !r.isStopped() && !preparePart(r.upPart) {
 			r.fail(1)
 		}
 	}
+	close(setupDone)
+	<-handedOver // if Ctrl+C came first, unbotch up ends there
 
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-	defer signal.Stop(sig)
 	quit := make(chan struct{})
 	brk := &broker{}
 	for _, r := range order {
