@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -90,6 +91,10 @@ func startParts(parts []*upPart, o options) int {
 			continue
 		}
 		upSay(p, "check", checkSummary(p.warnings))
+	}
+	if len(parts) > 0 && parts[0].root != "" {
+		root := parts[0].root
+		defer stopServices(startServices(root, filepath.Base(root), parts))
 	}
 	for _, r := range order {
 		if !r.isStopped() && !preparePart(r.upPart) {
