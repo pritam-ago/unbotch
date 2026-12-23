@@ -180,9 +180,9 @@ func TestDockerNotRunning(t *testing.T) {
 
 func TestStartContainerWrongLoginAndSlowStart(t *testing.T) {
 	state := fakeDocker(t)
-	old := serviceWait
-	serviceWait = 20 * time.Second
-	defer func() { serviceWait = old }()
+	old, oldTries := serviceWait, loginTries
+	serviceWait, loginTries = 20*time.Second, 1
+	defer func() { serviceWait, loginTries = old, oldTries }()
 	os.WriteFile(filepath.Join(state, "badlogin"), nil, 0o644)
 	os.WriteFile(filepath.Join(state, "notready-unbotch-shop-mongodb"), []byte("3"), 0o644)
 	parts := shopParts(t, "MONGODB_URI=mongodb://admin:hunter2@127.0.0.1:"+strconv.Itoa(freeTestPort(t))+"/x\n", nil)

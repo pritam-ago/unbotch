@@ -22,6 +22,9 @@ var serviceWait = func() time.Duration {
 // winServiceLookup finds a stopped Windows service; tests replace it.
 var winServiceLookup = stoppedWinService
 
+// loginTries is how often the app's login details are tried before they count as refused.
+var loginTries = 5
+
 // startedSvc is something unbotch up started, and stops again at the end. It never removes it.
 type startedSvc struct {
 	file      string   // a compose file, with names: the services it started
@@ -316,7 +319,15 @@ func (s svcStart) waitReady(label, id, kind string, login []string) {
 	}
 	if env, cmd := loginCommand(kind, login); cmd != nil {
 		args := []string{"exec", "-e", "UNBOTCH_LOGIN_USER", "-e", "UNBOTCH_LOGIN_PASS", id}
-		if _, err := docker(env, append(args, cmd...)...); err != nil {
+		var err error
+		// A few tries: some images restart once after setting up their first user.
+		for try := 0; try < loginTries; try++ {
+			if _, err = docker(env, append(args, cmd...)...); err == nil {
+				break
+			}
+			time.Sleep(2 * time.Second)
+		}
+		if err != nil {
 			msg := fmt.Sprintf("%s is up, but refuses the login details the app uses (from its .env).", label)
 			if s.kind == "container" {
 				msg += fmt.Sprintf(" The container was first set up with other details, and its volume %s keeps them."+
