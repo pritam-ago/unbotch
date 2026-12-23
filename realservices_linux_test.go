@@ -299,3 +299,89 @@ Promise.all([reach(port(env.MONGODB_URI)), reach(port(env.S3_ENDPOINT))]).then((
 		t.Errorf("stopped, not removed:\n%s", ps)
 	}
 }
+
+// The data loss seen on a real machine, with real containers: compose has cache (no volume, its
+// port from ${CACHE_PORT:-have}) depending on helperdb. Both exist, stopped, with data inside
+// cache. unbotch must never replace cache, must name everything it starts, and must stop on the
+// way out exactly what it started.
+func TestRealComposeKeepsExisting(t *testing.T) {
+	realDocker(t)
+	have, want := freeTestPort(t), freeTestPort(t)
+	root := filepath.Join(t.TempDir(), "keep-"+strconv.Itoa(have))
+	os.MkdirAll(filepath.Join(root, "api"), 0o755)
+	compose := filepath.Join(root, "docker-compose.yml")
+	os.WriteFile(compose, []byte(keepCompose(have)), 0o644)
+	os.WriteFile(filepath.Join(root, "api", "package.json"), []byte(`{"name":"api"}`), 0o644)
+	env := filepath.Join(root, "api", ".env")
+	expect := func(port int) {
+		os.WriteFile(env, []byte("REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(port)+"\n"), 0o644)
+	}
+	parts := []*upPart{{Part: &Part{Name: "api", Folder: "api", Run: "node a.js"}, kind: "node", dir: filepath.Join(root, "api"), root: root}}
+	dc := func(args ...string) string {
+		t.Helper()
+		out, err := exec.Command("docker", append([]string{"compose", "-f", compose}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("docker compose %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	t.Cleanup(func() { exec.Command("docker", "compose", "-f", compose, "down", "-v").Run() }) // CI only
+	dc("up", "-d")
+	cache, helper := dc("ps", "-a", "-q", "cache"), dc("ps", "-a", "-q", "helperdb")
+	dc("exec", "cache", "sh", "-c", "echo kept > /marker") // data inside the container, in no volume
+	dc("stop")
+	state := func(id string) string { return strings.Fields(inspectState(id) + " -")[0] }
+	kept := func(when string) {
+		t.Helper()
+		if id := dc("ps", "-a", "-q", "cache"); id != cache {
+			t.Fatalf("%s: cache was replaced (%s, was %s)", when, id, cache)
+		}
+		out, err := exec.Command("docker", "cp", cache+":/marker", "-").CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "kept") {
+			t.Fatalf("%s: the data inside cache is gone: %v %s", when, err, out)
+		}
+	}
+
+	// The app expects another port: nothing starts, nothing is replaced, and it says what to do.
+	expect(want)
+	typed(t, key("y\n"))
+	out := captureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
+	t.Logf("other port:\n%s", out)
+	kept("other port")
+	if state(cache) != "exited" || state(helper) != "exited" {
+		t.Errorf("other port: nothing should start: cache %s, helperdb %s", state(cache), state(helper))
+	}
+	for _, s := range []string{"cache already exists on port " + strconv.Itoa(have), "--force-recreate cache", "no volume"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("other port: missing %q", s)
+		}
+	}
+
+	// The app expects the container's port: both start, both are named, both stop after.
+	expect(have)
+	q := typed(t, key("y\n"))
+	var started []startedSvc
+	out = captureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
+	t.Logf("same port:\n%s", out)
+	if len(q.asked) != 1 || !strings.Contains(q.asked[0], "cache") || !strings.Contains(q.asked[0], "helperdb") {
+		t.Errorf("same port: one question naming both: %q", q.asked)
+	}
+	kept("same port")
+	if state(cache) != "running" || state(helper) != "running" || !listening("127.0.0.1:"+strconv.Itoa(have)) {
+		t.Errorf("same port: both run: cache %s, helperdb %s", state(cache), state(helper))
+	}
+	stopServices(started)
+	if state(cache) != "exited" || state(helper) != "exited" {
+		t.Errorf("same port: both stopped after, since this run started both: cache %s, helperdb %s", state(cache), state(helper))
+	}
+
+	// helperdb was already running: it is left running.
+	dc("start", "helperdb")
+	typed(t, key("y\n"))
+	out = captureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
+	stopServices(started)
+	kept("helperdb running before")
+	if state(cache) != "exited" || state(helper) != "running" {
+		t.Errorf("helperdb running before: cache %s (want exited), helperdb %s (want running):\n%s", state(cache), state(helper), out)
+	}
+}
