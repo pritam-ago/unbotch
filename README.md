@@ -134,9 +134,6 @@ No LLM inside: plain rules, each with a test, then a check on your machine.
 Nothing is sent anywhere. It installs packages your project already lists, and
 asks before installing anything else.
 
-Idea, design and real-world testing by @pritam-ago. Much of the code was written
-with Claude Code.
-
 ## Links
 
 - [Reference](docs/reference.md): everything in detail
