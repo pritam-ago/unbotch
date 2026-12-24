@@ -96,4 +96,4 @@ jobs:
       - run: go test -v -p 1 ./...  # one package at a time: tests pick free ports, and mustn't take each other's
       - name: parts starting together, under the race detector
         if: runner.os != 'Windows'
-        run: go test -race -count=3 -run '^TestWatchParentKeepsEveryPipe$' .
+        run: go test -race -count=3 -run '^TestWatchParentKeepsEveryPipe$' ./internal/up

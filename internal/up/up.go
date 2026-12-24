@@ -1,4 +1,6 @@
-package main
+// Package up is unbotch up: it checks each part of a project, prepares it, starts the parts in order, says
+// when each is ready, and stops everything it started.
+package up
 
 import (
 	"fmt"
@@ -71,8 +73,8 @@ func upOrder(parts []*plan.UpPart) ([]*plan.UpPart, error) {
 	return out, nil
 }
 
-// upCommand: unbotch up [part], with -n to only print the steps.
-func upCommand(args []string, o checks.Options) int {
+// UpCommand: unbotch up [part], with -n to only print the steps.
+func UpCommand(args []string, o checks.Options) int {
 	var only []string
 	for _, a := range args {
 		switch a {

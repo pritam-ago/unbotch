@@ -13,6 +13,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/run"
 	"github.com/pritam-ago/unbotch/internal/term"
+	"github.com/pritam-ago/unbotch/internal/up"
 )
 
 const version = "0.6.0-beta.1"
@@ -87,7 +88,7 @@ func main() {
 		os.Exit(1)
 	}
 	if len(args) > 0 && args[0] == "up" {
-		os.Exit(upCommand(args[1:], o))
+		os.Exit(up.UpCommand(args[1:], o))
 	}
 	if len(args) > 0 && (args[0] == "plan" || args[0] == "init") {
 		os.Exit(plan.PlanCommand(args[0], args[1:]))
