@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -122,7 +123,7 @@ func TestConsoleNoColoursInCI(t *testing.T) {
 	con.wait()
 	s := con.waitFor("Why it failed")
 	if con.colours() {
-		b, _ := con.out.snapshot()
+		b, _ := con.out.Snapshot()
 		t.Errorf("colour codes with CI set:\n%q", b)
 	}
 	for _, junk := range []string{"[31", "[33", "[0m", "[1m", "\u2190", "\x1b"} {
@@ -135,7 +136,7 @@ func TestConsoleNoColoursInCI(t *testing.T) {
 // trustedNodeApp is a project with one Node part, trusted as if the user had said yes, with
 // files added.
 func trustedNodeApp(t *testing.T, files map[string]string) (dir string, env []string) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	runmd := "# x\n\n## app\n- folder: .\n- run: node app.js\n"
@@ -198,14 +199,14 @@ func holdPort(t *testing.T) int {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { h.Process.Kill(); h.Wait() })
-	for i := 0; i < 100 && !listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+	for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	return p
 }
 
 func TestConsoleStopPortOwner(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {
@@ -217,7 +218,7 @@ func TestConsoleStopPortOwner(t *testing.T) {
 			code := con.wait()
 			s := con.screen()
 			time.Sleep(300 * time.Millisecond)
-			free := !listening("127.0.0.1:" + strconv.Itoa(p))
+			free := !checks.Listening("127.0.0.1:" + strconv.Itoa(p))
 			if free != (c.keys == "y\r") || (code == 0) != free {
 				t.Errorf("exit %d, port free: %v:\n%s", code, free, s)
 			}
@@ -226,7 +227,7 @@ func TestConsoleStopPortOwner(t *testing.T) {
 }
 
 func TestConsoleInstall(t *testing.T) {
-	if !has("npm") {
+	if !checks.Has("npm") {
 		t.Skip("npm not installed")
 	}
 	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {
@@ -249,7 +250,7 @@ func TestConsoleInstall(t *testing.T) {
 // While it runs, the program says it couldn't connect to a port that answers by now. After
 // Ctrl+C, unbotch offers to run it again.
 func TestConsoleLiveFixAfterCtrlC(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {

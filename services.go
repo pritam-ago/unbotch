@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // svcStart is one way to start missing services: the project's compose file, an installed
@@ -70,7 +72,7 @@ func planStarts(root, project string, dirs []string, missing []need, winService 
 	var files []string
 	for _, d := range dirs {
 		for _, f := range composeFiles(root, d) {
-			if !contains(files, f) {
+			if !checks.Contains(files, f) {
 				files = append(files, f)
 			}
 		}
@@ -344,7 +346,7 @@ func (s svcStart) question() string {
 func (s svcStart) dependents(d string) []string {
 	var out []string
 	for _, n := range s.names {
-		if c, _ := s.svc(n); contains(c.DependsOn, d) {
+		if c, _ := s.svc(n); checks.Contains(c.DependsOn, d) {
 			out = append(out, n)
 		}
 	}
@@ -390,7 +392,7 @@ func stoppedWinService(svc string) string {
 	if runtime.GOOS != "windows" || re == nil {
 		return ""
 	}
-	out, _ := quiet(10*time.Second, nil, "sc", "query", "state=", "inactive")
+	out, _ := checks.Quiet(10*time.Second, nil, "sc", "query", "state=", "inactive")
 	for _, l := range strings.Split(out, "\n") {
 		if name, ok := strings.CutPrefix(strings.TrimSpace(l), "SERVICE_NAME: "); ok && re.MatchString(strings.TrimSpace(name)) {
 			return strings.TrimSpace(name)

@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // portMismatches says where the app and a compose file disagree on a service's port, naming
@@ -92,7 +94,7 @@ func howToStart(dir string, n need) string {
 				continue
 			}
 			p, hasPort := c.portFor(service)
-			if id, ports, known := existingContainer(file, c.Name, p.Target); known && id != "" && hasPort && n.Port != 0 && !containsInt(ports, n.Port) {
+			if id, ports, known := existingContainer(file, c.Name, p.Target); known && id != "" && hasPort && n.Port != 0 && !checks.ContainsInt(ports, n.Port) {
 				return svcStart{file: file}.cantUse(d, c, p, n, id, ports)
 			}
 			return "Start it with: docker compose up -d --no-recreate " + c.Name + " (in " + d + "; --no-recreate starts a container that exists as it is)"

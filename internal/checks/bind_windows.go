@@ -1,4 +1,4 @@
-package main
+package checks
 
 import (
 	"fmt"
@@ -12,14 +12,14 @@ import (
 type listeners map[int]int
 
 func systemListeners() listeners {
-	out, err := quiet(5*time.Second, nil, "netstat", "-ano")
+	out, err := Quiet(5*time.Second, nil, "netstat", "-ano")
 	if err != nil {
 		return nil // the bind below still finds most of it
 	}
 	return netstatListening(out)
 }
 
-// bindErr checks port without listening on it. Listening on all addresses, even for a moment,
+// BindErr checks port without listening on it. Listening on all addresses, even for a moment,
 // makes Windows Firewall ask the user to allow unbotch on the network.
 func (l listeners) bindErr(port int) error {
 	if pid, ok := l[port]; ok {
@@ -27,7 +27,7 @@ func (l listeners) bindErr(port int) error {
 	}
 	// Without netstat's list (nil), a bind can succeed on a port a program holds on 127.0.0.1
 	// only: whether something answers there is still known.
-	if l == nil && listening(net.JoinHostPort("127.0.0.1", strconv.Itoa(port))) {
+	if l == nil && Listening(net.JoinHostPort("127.0.0.1", strconv.Itoa(port))) {
 		return fmt.Errorf("port %d is in use: something answers on it", port)
 	}
 	// Binding without listen finds ranges Windows reserved, and ports held for exclusive use.

@@ -8,12 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // A part whose port hasn't opened after a while says so once, with its last error.
 func TestUpPortSlowToOpen(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	p := testkit.FreePort(t)
@@ -27,7 +28,7 @@ func TestUpPortSlowToOpen(t *testing.T) {
 		t.Errorf("with its last error:\n%s", text)
 	}
 	time.Sleep(4 * time.Second)
-	if b, _ := out.snapshot(); strings.Count(string(b), "hasn't opened") != 1 {
+	if b, _ := out.Snapshot(); strings.Count(string(b), "hasn't opened") != 1 {
 		t.Errorf("once:\n%s", b)
 	}
 	stopUp(t, up, up.Process.Pid, p)

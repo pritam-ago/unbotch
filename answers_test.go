@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -72,7 +73,7 @@ func (t *typing) Read(b []byte) (int, error) {
 	return copy(b, s), nil
 }
 
-func diagText(d *Diagnosis) string {
+func diagText(d *checks.Diagnosis) string {
 	if d == nil {
 		return ""
 	}

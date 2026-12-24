@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -142,10 +143,10 @@ func TestRuleNeverShowsPassword(t *testing.T) {
 func TestRuleLocalhostIPv6(t *testing.T) {
 	p := strconv.Itoa(testkit.FreePort(t))
 	testkit.StartPy(t, testkit.ListenPy, p)
-	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+	for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
-	if listening("[::1]:" + p) {
+	if checks.Listening("[::1]:" + p) {
 		t.Skip("something listens on ::1 too")
 	}
 	out := "MongooseServerSelectionError: connect ECONNREFUSED ::1:" + p + "\n"
@@ -167,7 +168,7 @@ func TestRuleDockerPortAllocated(t *testing.T) {
 
 // A diagnosis without a fix says so, instead of leaving the user waiting for one.
 func TestRuleSaysExplainOnly(t *testing.T) {
-	if !has(python()) {
+	if !checks.Has(checks.Python()) {
 		t.Skip("python not installed")
 	}
 	out, _, _ := testkit.RunIn(t, testkit.Setup(t, map[string]string{"a.py": "x = None\nprint(x.name)\n"}), "a.py")

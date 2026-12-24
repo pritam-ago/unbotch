@@ -4,10 +4,12 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // composeNameRule: a program run on this machine looked up a compose service's name.
-func composeNameRule(t *Target, r *Result) *Diagnosis {
+func composeNameRule(t *Target, r *Result) *checks.Diagnosis {
 	host := lookupFailed(r.out)
 	file, c, ok := composeHost(".", ".", host)
 	if !ok {
@@ -27,9 +29,9 @@ func composeNameRule(t *Target, r *Result) *Diagnosis {
 	}
 	note := composeNameNote(".", ".", file, c, host, port, from)
 	cause, rest, _ := strings.Cut(note, ". ")
-	d := &Diagnosis{Cause: cause}
+	d := &checks.Diagnosis{Cause: cause}
 	if rest != "" {
-		d.advise("%s", rest)
+		d.Advise("%s", rest)
 	}
 	return d
 }

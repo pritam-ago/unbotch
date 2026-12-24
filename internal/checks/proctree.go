@@ -1,4 +1,4 @@
-package main
+package checks
 
 // descendants gives root and every process below it. ok, if set, can refuse a child.
 func descendants(root int, parent map[int]int, ok func(child, parent int) bool) map[int]bool {

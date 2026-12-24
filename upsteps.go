@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -46,7 +47,7 @@ func lockFile(p *upPart) string {
 		names = []string{"go.sum", "go.mod"}
 	}
 	for _, n := range names {
-		if f := filepath.Join(p.dir, n); exists(f) {
+		if f := filepath.Join(p.dir, n); checks.Exists(f) {
 			return f
 		}
 	}
@@ -55,7 +56,7 @@ func lockFile(p *upPart) string {
 
 // needsInstall: only when the lock file is newer than the last install, or nothing is installed.
 func needsInstall(p *upPart) (bool, string) {
-	if p.kind == "node" && !exists(filepath.Join(p.dir, "node_modules")) {
+	if p.kind == "node" && !checks.Exists(filepath.Join(p.dir, "node_modules")) {
 		return true, "node_modules is missing"
 	}
 	m, err := os.Stat(marker(p, "install"))
@@ -86,7 +87,7 @@ func preparePart(p *upPart) bool {
 		}
 	}
 	for _, s := range p.Setup {
-		if exists(marker(p, "setup "+s)) {
+		if checks.Exists(marker(p, "setup "+s)) {
 			continue
 		}
 		if term.Questions.Confirm(p.Name+": run the one-time setup step "+s+"?") != term.Yes {

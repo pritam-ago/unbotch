@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -33,14 +34,14 @@ Options (put them first):
 `
 
 func main() {
-	var o options
+	var o checks.Options
 	args := os.Args[1:]
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
 		switch args[0] {
 		case "-y", "--yes":
-			o.yes = true
+			o.Yes = true
 		case "-n", "--dry-run":
-			o.dry = true
+			o.Dry = true
 		case "-v", "--version":
 			if term.StyledOut() {
 				fmt.Print(term.Caddy(term.Theme))
@@ -65,15 +66,15 @@ func main() {
 			fmt.Fprintln(os.Stderr, "usage: unbotch port 8080")
 			os.Exit(2)
 		}
-		d := explainPort(p, nil)
-		d.print(0)
-		if d.ok {
+		d := checks.ExplainPort(p, nil)
+		d.Print(0)
+		if d.Ok {
 			return
 		}
-		if o.dry { // -n only diagnoses: it never offers a fix
+		if o.Dry { // -n only diagnoses: it never offers a fix
 			os.Exit(1)
 		}
-		if f := chooseFix(d, map[string]bool{}, options{}); f != nil {
+		if f := checks.ChooseFix(d, map[string]bool{}, checks.Options{}); f != nil {
 			if err := f.Apply(); err != nil {
 				term.Say(term.Red("That fix failed: ") + err.Error())
 				os.Exit(1)

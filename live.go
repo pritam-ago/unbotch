@@ -3,6 +3,8 @@ package main
 import (
 	"regexp"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // Dev servers log an error and keep running. These are the lines worth a look while a program
@@ -15,7 +17,7 @@ var liveTrigger = regexp.MustCompile(`(?m)\[nodemon\] app crashed|\[vite\] Inter
 
 // liveDiagnosis explains a problem in the output of a program that is still running, or
 // returns nil when there's nothing to say.
-func liveDiagnosis(t *Target, out string) *Diagnosis {
+func liveDiagnosis(t *Target, out string) *checks.Diagnosis {
 	if !liveTrigger.MatchString(out) {
 		return nil
 	}
@@ -28,39 +30,39 @@ func liveDiagnosis(t *Target, out string) *Diagnosis {
 		if !nodemon {
 			return nil
 		}
-		d = &Diagnosis{Cause: "the app crashed"}
+		d = &checks.Diagnosis{Cause: "the app crashed"}
 		d.File, d.Line = where(t, &Result{out: out})
 	}
 	if nodemon {
-		d.check("nodemon stopped the app, and starts it again when you save a file")
+		d.Check("nodemon stopped the app, and starts it again when you save a file")
 	}
 	return d
 }
 
 // buildFailed explains a dev server (Vite, webpack, tsc --watch) that can't build the code.
-func buildFailed(out string) *Diagnosis {
+func buildFailed(out string) *checks.Diagnosis {
 	var msg, file, line string
-	if m := find(`(?m)^([^\s(:]+)(?:\((\d+),\d+\)|:(\d+):\d+)(?::| -) error (TS\d+: .+)$`, out); m != nil {
+	if m := checks.Find(`(?m)^([^\s(:]+)(?:\((\d+),\d+\)|:(\d+):\d+)(?::| -) error (TS\d+: .+)$`, out); m != nil {
 		msg, file, line = m[4], m[1], m[2]+m[3]
-	} else if m := find(`\[vite\] Internal server error: (.+)`, out); m != nil {
+	} else if m := checks.Find(`\[vite\] Internal server error: (.+)`, out); m != nil {
 		msg = m[1]
-		if f := find(`File: (\S+?):(\d+):\d+`, out); f != nil {
+		if f := checks.Find(`File: (\S+?):(\d+):\d+`, out); f != nil {
 			file, line = f[1], f[2]
 		}
-	} else if m := find(`(?m)^Failed to compile\.?\s+(.+)`, out); m != nil {
+	} else if m := checks.Find(`(?m)^Failed to compile\.?\s+(.+)`, out); m != nil {
 		msg = m[1]
-		if f := find(`(?m)^ERROR in (\S+) (\d+):`, out); f != nil {
+		if f := checks.Find(`(?m)^ERROR in (\S+) (\d+):`, out); f != nil {
 			file, line = f[1], f[2]
 		}
-	} else if m := find(`(?m)^ERROR in (\S+) (\d+):\S*\s+(.+)`, out); m != nil {
+	} else if m := checks.Find(`(?m)^ERROR in (\S+) (\d+):\S*\s+(.+)`, out); m != nil {
 		msg, file, line = m[3], m[1], m[2]
 	} else {
 		return nil
 	}
-	d := &Diagnosis{Cause: "the dev server can't build your code: " + strings.TrimSpace(msg)}
-	if userFile(file) {
-		d.File, d.Line = file, atoi(line)
+	d := &checks.Diagnosis{Cause: "the dev server can't build your code: " + strings.TrimSpace(msg)}
+	if checks.UserFile(file) {
+		d.File, d.Line = file, checks.Atoi(line)
 	}
-	d.advise("fix it in the code: the dev server builds again when you save. This one I can only explain, not fix")
+	d.Advise("fix it in the code: the dev server builds again when you save. This one I can only explain, not fix")
 	return d
 }

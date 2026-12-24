@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // need is a service a part needs, and where that was found. Host and From never hold login
@@ -74,7 +76,7 @@ var serviceKinds = []struct {
 
 func serviceOfScheme(scheme string) string {
 	for _, k := range serviceKinds {
-		if contains(k.schemes, strings.ToLower(scheme)) {
+		if checks.Contains(k.schemes, strings.ToLower(scheme)) {
 			return k.name
 		}
 	}
@@ -90,7 +92,7 @@ func serviceOfImage(image string) string {
 		name = name[:i]
 	}
 	for _, k := range serviceKinds {
-		if contains(k.images, strings.ToLower(name)) {
+		if checks.Contains(k.images, strings.ToLower(name)) {
 			return k.name
 		}
 	}
@@ -99,7 +101,7 @@ func serviceOfImage(image string) string {
 
 // serviceAtPort names the service a port usually belongs to, or "".
 func serviceAtPort(port int) string {
-	for _, s := range sortedKeys(servicePort) {
+	for _, s := range checks.SortedKeys(servicePort) {
 		if servicePort[s] == strconv.Itoa(port) {
 			return s
 		}
@@ -186,10 +188,10 @@ type envEntry struct {
 	line       int
 }
 
-// envEntries reads a .env file with line numbers, as parseEnvFile does.
+// envEntries reads a .env file with line numbers, as ParseEnvFile does.
 func envEntries(p string) []envEntry {
 	var out []envEntry
-	for i, l := range readLines(p) {
+	for i, l := range checks.ReadLines(p) {
 		if kv := parseEnvFile1(l); kv != nil {
 			out = append(out, envEntry{kv[0], kv[1], i + 1})
 		}
@@ -225,7 +227,7 @@ func findNeeds(root, dir string, names []string, partPorts []int) []need {
 	byService := map[string]need{}
 	var remote []need
 	add := func(n need) {
-		if containsInt(partPorts, n.Port) && !n.Remote {
+		if checks.ContainsInt(partPorts, n.Port) && !n.Remote {
 			return
 		}
 		if n.Remote {
@@ -328,13 +330,13 @@ func sourceAddresses(dir string, found func(file string, line int, n need)) {
 			}
 			return nil
 		}
-		if !contains(sourceExts, filepath.Ext(p)) || testFile.MatchString(e.Name()) {
+		if !checks.Contains(sourceExts, filepath.Ext(p)) || testFile.MatchString(e.Name()) {
 			return nil
 		}
 		if st, _ := e.Info(); st == nil || st.Size() > 512<<10 {
 			return nil
 		}
-		for i, l := range readLines(p) {
+		for i, l := range checks.ReadLines(p) {
 			var ns []need
 			for _, m := range quoted.FindAllStringSubmatch(l, -1) {
 				ns = append(ns, addressesIn(m[1], "")...)
@@ -370,7 +372,7 @@ func composeFiles(root, dir string) []string {
 	root = filepath.Clean(root)
 	for d := filepath.Clean(filepath.Join(root, dir)); ; d = filepath.Dir(d) {
 		for _, n := range composeNames {
-			if f := filepath.Join(d, n); exists(f) {
+			if f := filepath.Join(d, n); checks.Exists(f) {
 				out = append(out, f)
 			}
 		}
@@ -406,8 +408,8 @@ type composeSvc struct {
 // readCompose reads the services of a compose file, with their published ports worked out as
 // Compose does: the shell's variables, then the .env beside the file, then the default.
 func readCompose(file string) []composeSvc {
-	lines := readLines(file)
-	env := parseEnvFile(filepath.Join(filepath.Dir(file), ".env"))
+	lines := checks.ReadLines(file)
+	env := checks.ParseEnvFile(filepath.Join(filepath.Dir(file), ".env"))
 	indent := func(l string) int { return len(l) - len(strings.TrimLeft(l, " ")) }
 	var out []composeSvc
 	var cur *composeSvc

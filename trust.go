@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -45,7 +46,7 @@ func trustFile() string { return filepath.Join(configDir(), "trusted.txt") }
 
 // trusted says whether this folder's plan, with this hash, was trusted before.
 func trusted(folder, hash string) bool {
-	for _, l := range readLines(trustFile()) {
+	for _, l := range checks.ReadLines(trustFile()) {
 		if h, f, ok := strings.Cut(l, " "); ok && h == hash && f == trustKey(folder) {
 			return true
 		}
@@ -57,7 +58,7 @@ func trusted(folder, hash string) bool {
 func trust(folder, hash string) error {
 	key := trustKey(folder)
 	var keep []string
-	for _, l := range readLines(trustFile()) {
+	for _, l := range checks.ReadLines(trustFile()) {
 		if _, f, ok := strings.Cut(l, " "); ok && f != key {
 			keep = append(keep, l)
 		}

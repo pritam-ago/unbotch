@@ -7,18 +7,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // watchFor runs watch on c's process for d, then stops it the way exec does, and returns what it said.
 func watchFor(c *exec.Cmd, status bool, slow, d time.Duration) string {
-	var buf, out tail
+	var buf, out checks.Tail
 	done, end := make(chan struct{}), make(chan struct{})
 	go func() { watch(&Target{}, c.Process.Pid, &buf, done, &out, status, slow); close(end) }()
 	time.Sleep(d)
 	close(done)
 	<-end
-	b, _ := out.snapshot()
+	b, _ := out.Snapshot()
 	return string(b)
 }
 
@@ -35,7 +36,7 @@ func TestWatchStatus(t *testing.T) {
 	grand := "import socket,sys,time\ns=socket.socket()\ns.bind(('127.0.0.1',int(sys.argv[1])))\ns.listen()\ntime.sleep(30)\n"
 	c := testkit.StartPy(t, "import subprocess,sys\nsubprocess.run([sys.executable,'-c',sys.argv[1],sys.argv[2]])\n", grand, p)
 	deadline := time.Now().Add(10 * time.Second)
-	for !listening("127.0.0.1:"+p) && time.Now().Before(deadline) {
+	for !checks.Listening("127.0.0.1:"+p) && time.Now().Before(deadline) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	if out := watchFor(c, true, time.Hour, 3*time.Second); out != "running: http://localhost:"+p+"\n" {
@@ -52,14 +53,14 @@ func TestWatchStatus(t *testing.T) {
 
 	// A program that ends before slow: exec stops the watcher as soon as it exits.
 	fast := testkit.StartPy(t, "import time\ntime.sleep(0.5)\n")
-	var buf, out tail
+	var buf, out checks.Tail
 	done, end := make(chan struct{}), make(chan struct{})
 	go func() { watch(&Target{}, fast.Process.Pid, &buf, done, &out, true, time.Second); close(end) }()
 	fast.Wait()
 	close(done)
 	<-end
 	time.Sleep(1500 * time.Millisecond)
-	if b, _ := out.snapshot(); len(b) != 0 {
+	if b, _ := out.Snapshot(); len(b) != 0 {
 		t.Errorf("program ended first: got %q, want nothing", b)
 	}
 }
@@ -75,7 +76,7 @@ func TestOwnPorts(t *testing.T) {
 	other := testkit.Busy(t) // this test process listens here: it isn't part of the program's tree
 	grand := "import socket,sys,time\ns=socket.socket()\ns.bind(('127.0.0.1',int(sys.argv[1])))\ns.listen()\ntime.sleep(30)\n"
 	c := testkit.StartPy(t, "import subprocess,sys\nsubprocess.run([sys.executable,'-c',sys.argv[1],sys.argv[2]])\n", grand, strconv.Itoa(p))
-	for i := 0; i < 100 && !listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+	for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	if got := ownPorts(c.Process.Pid); len(got) != 1 || got[0] != p {

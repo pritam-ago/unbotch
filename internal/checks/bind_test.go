@@ -1,4 +1,4 @@
-package main
+package checks
 
 import (
 	"net"
@@ -35,27 +35,27 @@ func TestBindErr(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := l.Addr().(*net.TCPAddr).Port
-	if bindErr(p) == nil {
+	if BindErr(p) == nil {
 		t.Errorf("port %d is held on 127.0.0.1, but bindErr says it's free", p)
 	}
 	l.Close()
 	time.Sleep(100 * time.Millisecond)
-	if err := bindErr(p); err != nil {
+	if err := BindErr(p); err != nil {
 		t.Errorf("port %d is free again: %v", p, err)
 	}
 	if runtime.GOOS != "windows" {
 		return
 	}
 	// A range Windows reserved has no listener, so only the bind can find it.
-	out, _ := quiet(5*time.Second, nil, "netsh", "interface", "ipv4", "show", "excludedportrange", "protocol=tcp")
-	m := find(`(?m)^\s*(\d+)\s+\d+`, out)
+	out, _ := Quiet(5*time.Second, nil, "netsh", "interface", "ipv4", "show", "excludedportrange", "protocol=tcp")
+	m := Find(`(?m)^\s*(\d+)\s+\d+`, out)
 	if m == nil {
 		t.Log("no port range is reserved on this machine, so that part can't be checked here")
 		return
 	}
-	r := atoi(m[1])
-	ns, _ := quiet(5*time.Second, nil, "netstat", "-ano")
-	if _, busy := netstatListening(ns)[r]; !busy && bindErr(r) == nil {
+	r := Atoi(m[1])
+	ns, _ := Quiet(5*time.Second, nil, "netstat", "-ano")
+	if _, busy := netstatListening(ns)[r]; !busy && BindErr(r) == nil {
 		t.Errorf("port %d is in a reserved range, but bindErr says it's free", r)
 	}
 }
@@ -72,9 +72,14 @@ func TestPortOwnerCouldntCheck(t *testing.T) {
 	}
 	defer l.Close()
 	t.Setenv("PATH", t.TempDir()) // no netstat, no lsof
-	d := explainPort(l.Addr().(*net.TCPAddr).Port, nil)
-	s := diagText(d)
+	d := ExplainPort(l.Addr().(*net.TCPAddr).Port, nil)
+	s := portText(d)
 	if strings.Contains(s, "no process is listening") || !strings.Contains(s, "couldn't find out which program has it") {
 		t.Errorf("unknown owner told as no owner:\n%s", s)
 	}
+}
+
+// portText is all a diagnosis says, without its fixes.
+func portText(d *Diagnosis) string {
+	return d.Cause + "\n" + strings.Join(append(d.Checks, d.Advice...), "\n")
 }

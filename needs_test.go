@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -157,7 +158,7 @@ func TestPlanShowsNeeds(t *testing.T) {
 	})
 	pl := scanProject(root)
 	server := partOf(t, pl, "server")
-	if !contains(server.Needs, "mongodb:27018") || !contains(server.Needs, "s3") {
+	if !checks.Contains(server.Needs, "mongodb:27018") || !checks.Contains(server.Needs, "s3") {
 		t.Errorf("server needs: %q", server.Needs)
 	}
 	if w := partOf(t, pl, "worker"); len(w.Needs) != 0 || len(w.Remote) != 1 || w.Remote[0] != "redis at cache.example.com:6380" {
@@ -171,7 +172,7 @@ func TestPlanShowsNeeds(t *testing.T) {
 	if len(errs) > 0 {
 		t.Fatalf("RUN.md doesn't read back: %v\n%s", errs, md)
 	}
-	if s := partOf(t, back, "server"); !contains(s.Needs, "mongodb:27018") {
+	if s := partOf(t, back, "server"); !checks.Contains(s.Needs, "mongodb:27018") {
 		t.Errorf("read back: %q", s.Needs)
 	}
 	if w := partOf(t, back, "worker"); len(w.Remote) != 1 {

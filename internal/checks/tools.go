@@ -1,4 +1,4 @@
-package main
+package checks
 
 import (
 	"encoding/json"
@@ -10,18 +10,18 @@ import (
 	"strings"
 )
 
-func has(cmd string) bool { _, err := exec.LookPath(cmd); return err == nil }
+func Has(cmd string) bool { _, err := exec.LookPath(cmd); return err == nil }
 
-func first(cmds ...string) string {
+func First(cmds ...string) string {
 	for _, c := range cmds {
-		if has(c) {
+		if Has(c) {
 			return c
 		}
 	}
 	return cmds[0]
 }
 
-func toolName(p string) string {
+func ToolName(p string) string {
 	b := strings.ToLower(filepath.Base(p))
 	for _, e := range []string{".exe", ".cmd", ".bat"} {
 		b = strings.TrimSuffix(b, e)
@@ -29,14 +29,14 @@ func toolName(p string) string {
 	return b
 }
 
-func venvPython() string {
+func VenvPython() string {
 	for _, d := range []string{".venv", "venv", "env"} {
 		ps := []string{filepath.Join(d, "bin", "python")}
 		if runtime.GOOS == "windows" { // python.org's Python uses Scripts, MSYS2's and Cygwin's bin
 			ps = []string{filepath.Join(d, "Scripts", "python.exe"), filepath.Join(d, "bin", "python.exe")}
 		}
 		for _, p := range ps {
-			if exists(p) {
+			if Exists(p) {
 				a, _ := filepath.Abs(p)
 				return a
 			}
@@ -45,27 +45,27 @@ func venvPython() string {
 	return ""
 }
 
-func python() string {
-	if v := venvPython(); v != "" {
+func Python() string {
+	if v := VenvPython(); v != "" {
 		return v
 	}
 	if runtime.GOOS == "windows" {
 		// Without Python installed, Windows has a fake python.exe that opens the Store.
-		if strings.Contains(lookable("python"), "WindowsApps") && has("py") {
+		if strings.Contains(Lookable("python"), "WindowsApps") && Has("py") {
 			return "py"
 		}
-		return first("python", "py", "python3")
+		return First("python", "py", "python3")
 	}
-	return first("python3", "python")
+	return First("python3", "python")
 }
 
-func langOfExt(f string) string {
+func LangOfExt(f string) string {
 	return map[string]string{".py": "python", ".js": "node", ".mjs": "node", ".cjs": "node", ".ts": "node",
 		".go": "go", ".java": "java", ".c": "c", ".cpp": "c", ".cc": "c", ".cxx": "c", ".rs": "rust"}[strings.ToLower(filepath.Ext(f))]
 }
 
-func langOfCmd(a []string) string {
-	n := toolName(a[0])
+func LangOfCmd(a []string) string {
+	n := ToolName(a[0])
 	switch {
 	case strings.HasPrefix(n, "python"), n == "py", n == "flask", n == "uvicorn", n == "gunicorn", n == "pytest":
 		return "python"
@@ -83,7 +83,7 @@ func langOfCmd(a []string) string {
 	return ""
 }
 
-type pkgJSON struct {
+type PkgJSON struct {
 	Main            string            `json:"main"`
 	Type            string            `json:"type"`
 	Scripts         map[string]string `json:"scripts"`
@@ -91,26 +91,26 @@ type pkgJSON struct {
 	DevDependencies map[string]string `json:"devDependencies"`
 }
 
-func readPkg() (*pkgJSON, error) {
+func ReadPkg() (*PkgJSON, error) {
 	b, err := os.ReadFile("package.json")
 	if err != nil {
 		return nil, err
 	}
-	var p pkgJSON
+	var p PkgJSON
 	return &p, json.Unmarshal(b, &p)
 }
 
-func npmTool() string {
+func NpmTool() string {
 	switch {
-	case exists("pnpm-lock.yaml") && has("pnpm"):
+	case Exists("pnpm-lock.yaml") && Has("pnpm"):
 		return "pnpm"
-	case exists("yarn.lock") && has("yarn"):
+	case Exists("yarn.lock") && Has("yarn"):
 		return "yarn"
 	}
 	return "npm"
 }
 
-func hasMain(dir string) bool {
+func HasMain(dir string) bool {
 	fs, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 	for _, f := range fs {
 		if b, err := os.ReadFile(f); err == nil && regexp.MustCompile(`(?m)^package main\b`).Match(b) {
@@ -120,7 +120,7 @@ func hasMain(dir string) bool {
 	return false
 }
 
-func lookable(cmd string) string {
+func Lookable(cmd string) string {
 	p, err := exec.LookPath(cmd)
 	if err != nil {
 		return ""

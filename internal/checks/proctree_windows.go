@@ -1,18 +1,18 @@
-package main
+package checks
 
 import (
 	"syscall"
 	"unsafe"
 )
 
-// procTree gives root and the processes it started, and theirs.
-func procTree(root int) map[int]bool {
-	tree, _ := procTreeNames(root)
+// ProcTree gives root and the processes it started, and theirs.
+func ProcTree(root int) map[int]bool {
+	tree, _ := ProcTreeNames(root)
 	return tree
 }
 
-// procTreeNames is procTree, with every process's program name.
-func procTreeNames(root int) (map[int]bool, map[int]string) {
+// ProcTreeNames is ProcTree, with every process's program name.
+func ProcTreeNames(root int) (map[int]bool, map[int]string) {
 	parent, names := map[int]int{}, map[int]string{}
 	snap, err := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
 	if err == nil {

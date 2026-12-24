@@ -14,6 +14,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -41,8 +42,8 @@ type startupInfoEx struct {
 // console is a program running in its own pseudo console.
 type console struct {
 	t    *testing.T
-	in   *os.File // what's typed
-	out  tail     // what the console shows, escape codes and all
+	in   *os.File    // what's typed
+	out  checks.Tail // what the console shows, escape codes and all
 	hpc  uintptr
 	proc syscall.Handle
 	pid  int
@@ -157,7 +158,7 @@ func (c *console) close() {
 	if c.hpc == 0 {
 		return
 	}
-	for pid := range procTree(c.pid) {
+	for pid := range checks.ProcTree(c.pid) {
 		if p, err := os.FindProcess(pid); err == nil && testkit.Alive(pid) {
 			p.Kill()
 		}
@@ -177,7 +178,7 @@ func (c *console) typeKeys(s string) {
 
 // screen is what the console showed so far, as text.
 func (c *console) screen() string {
-	b, _ := c.out.snapshot()
+	b, _ := c.out.Snapshot()
 	return plainText(string(b))
 }
 
@@ -254,6 +255,6 @@ func plainText(s string) string {
 // colours says whether the console got colour codes, before plainText took them out: a classic
 // colour (31 to 37), or one of 256 or 24-bit ones (38;5;n, 38;2;r;g;b), as the theme picks.
 func (c *console) colours() bool {
-	b, _ := c.out.snapshot()
+	b, _ := c.out.Snapshot()
 	return regexp.MustCompile("\x1b\\[(?:\\d+;)*(?:3[1-7]|38;5;\\d+|38;2;\\d+;\\d+;\\d+)(?:;\\d+)*m").Match(b)
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -207,7 +208,7 @@ func TestScanRootStartsAll(t *testing.T) {
 		"apps/web/package.json": `{"name":"web","scripts":{"dev":"next dev"},"dependencies":{"next":"14"}}`,
 		"apps/api/package.json": `{"name":"api","scripts":{"dev":"tsx watch src/index.ts"},"dependencies":{"fastify":"4","pg":"8"}}`,
 	}))
-	if len(pl.Parts) != 1 || pl.Parts[0].Run != "npm run dev" || !contains(pl.Parts[0].Needs, "postgres") {
+	if len(pl.Parts) != 1 || pl.Parts[0].Run != "npm run dev" || !checks.Contains(pl.Parts[0].Needs, "postgres") {
 		t.Errorf("want only the root part, needing what its parts need:\n%s", pl.RunMD())
 	}
 }

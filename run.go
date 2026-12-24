@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -46,7 +47,7 @@ func endBatchQuestion(pid int, done <-chan struct{}) {
 		case <-time.After(200 * time.Millisecond):
 		}
 		if onlyBatchLeft(pid) {
-			stopTree(pid)
+			checks.StopTree(pid)
 			term.Say(term.Dim("\n(the program had stopped, so I ended the batch file that was asking about it: nothing to answer)"))
 			return
 		}
@@ -55,9 +56,9 @@ func endBatchQuestion(pid int, done <-chan struct{}) {
 
 // onlyBatchLeft says whether every process left in pid's tree is a cmd.exe or a conhost.
 func onlyBatchLeft(pid int) bool {
-	tree, names := procTreeNames(pid)
+	tree, names := checks.ProcTreeNames(pid)
 	for p := range tree {
-		if n := toolName(names[p]); n != "" && !batchHosts[n] {
+		if n := checks.ToolName(names[p]); n != "" && !batchHosts[n] {
 			return false
 		}
 	}
@@ -83,7 +84,7 @@ func run(t *Target) *Result {
 	// These tools print errors on stdout, so we need a copy of it. Everything else
 	// keeps the real terminal for stdout: prompts and progress bars work normally.
 	tee := false
-	switch toolName(t.Cmd[0]) {
+	switch checks.ToolName(t.Cmd[0]) {
 	case "npm", "npx", "yarn", "pnpm", "bun", "mvn", "mvnw", "gradle", "gradlew", "make":
 		tee = true
 	}
@@ -93,7 +94,7 @@ func run(t *Target) *Result {
 func execProgram(t *Target, cmd []string, tee bool) *Result {
 	c := exec.Command(cmd[0], cmd[1:]...)
 	c.Env = append(os.Environ(), t.Env...)
-	var buf tail
+	var buf checks.Tail
 	c.Stdin = os.Stdin
 	if term.AskParent {
 		c.Stdin = nil // run by unbotch up: stdin carries its answers, not the program's input
@@ -133,12 +134,12 @@ func execProgram(t *Target, cmd []string, tee bool) *Result {
 		go func() {
 			io.Copy(io.Discard, parentPipe)
 			stopped.Store(true)
-			stopTree(c.Process.Pid)
+			checks.StopTree(c.Process.Pid)
 		}()
 	}
 	done := make(chan struct{})
 	watched := make(chan struct{})
-	var live *Diagnosis
+	var live *checks.Diagnosis
 	var restart bool
 	go func() {
 		live, restart = watch(t, c.Process.Pid, &buf, done, os.Stderr, t.auto && term.IsTTY(os.Stderr), 15*time.Second)
@@ -150,7 +151,7 @@ func execProgram(t *Target, cmd []string, tee bool) *Result {
 			case s := <-sig:
 				stopped.Store(true)
 				if s != os.Interrupt { // Ctrl+C already reaches the child from the terminal
-					stopTree(c.Process.Pid)
+					checks.StopTree(c.Process.Pid)
 				} else if runtime.GOOS == "windows" {
 					go endBatchQuestion(c.Process.Pid, done)
 				}

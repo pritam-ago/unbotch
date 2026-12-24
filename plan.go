@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -148,7 +149,7 @@ func parseRunMD(text string) (*Plan, []error) {
 				pl.Rules = append(pl.Rules, PlanRule{Match: match, Run: m[3]})
 			default:
 				msg := fmt.Sprintf("a rule can say or run, not %q", m[2])
-				if c := closest(m[2], []string{"say", "run"}); c != "" {
+				if c := checks.Closest(m[2], []string{"say", "run"}); c != "" {
 					msg += ". Did you mean " + c + "?"
 				}
 				bad("%s", msg)
@@ -320,7 +321,7 @@ func closestKey(k string) string { return closestWithin(k, planKeys, 2) }
 func closestWithin(want string, have []string, max int) string {
 	best, bd := "", max+1
 	for _, h := range have {
-		if d := distance(want, h); d < bd && h != want {
+		if d := checks.Distance(want, h); d < bd && h != want {
 			best, bd = h, d
 		}
 	}

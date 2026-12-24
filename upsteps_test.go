@@ -4,12 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // A setup step that fails only warns: the part still runs, as it does when the step is skipped.
 func TestFailedSetupStepDoesntStopThePart(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())

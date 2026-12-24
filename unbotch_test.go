@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -92,7 +93,7 @@ func TestCases(t *testing.T) {
 			if runtime.GOOS == "darwin" && linuxOnly[c.name] {
 				t.Skip("this compiler behaves differently on macOS")
 			}
-			if c.needs != "" && !has(c.needs) {
+			if c.needs != "" && !checks.Has(c.needs) {
 				t.Skip(c.needs + " not installed")
 			}
 			dir := testkit.Setup(t, c.files)
@@ -154,7 +155,7 @@ func TestPortBusy(t *testing.T) {
 
 // MinGW on Windows has no sanitizers, so the crash finder falls back to gdb.
 func TestGdbFallback(t *testing.T) {
-	if !has("gdb") || runtime.GOOS != "linux" {
+	if !checks.Has("gdb") || runtime.GOOS != "linux" {
 		t.Skip("needs gdb")
 	}
 	dir := testkit.Setup(t, map[string]string{"a.c": "int get(int *p) {\n  return *p;\n}\nint main() { return get(0); }\n"})
@@ -185,8 +186,8 @@ func TestCtrlC(t *testing.T) {
 // The hook is loaded as sitecustomize. Most Pythons, and every venv, have no sitecustomize
 // of their own, and the hook used to break there.
 func TestPythonHookInVenv(t *testing.T) {
-	py := python()
-	if !has(py) {
+	py := checks.Python()
+	if !checks.Has(py) {
 		t.Skip("python not installed")
 	}
 	dir := testkit.Setup(t, map[string]string{
@@ -216,7 +217,7 @@ func TestPythonHookInVenv(t *testing.T) {
 // On macOS the temp folder /var/... is a link to /private/var/..., and programs report the
 // real path. The user's file must still be found through the link.
 func TestSymlinkedFolder(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	real := testkit.Setup(t, map[string]string{"a.js": "const user = {};\nfunction show(u) {\n  return u.profile.name;\n}\nshow(user);\n"})
@@ -232,7 +233,7 @@ func TestSymlinkedFolder(t *testing.T) {
 
 // Another copy of the same program holds the port.
 func TestAnotherCopy(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	dir := testkit.Setup(t, map[string]string{"go.mod": "module x\n\ngo 1.22\n",
@@ -257,7 +258,7 @@ func TestAnotherCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { first.Process.Kill(); first.Wait() })
-	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+	for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	out, code, _ := testkit.RunIn(t, dir, "go", "run", "./srv", p)
@@ -268,7 +269,7 @@ func TestAnotherCopy(t *testing.T) {
 
 // A program that keeps running with a setting missing: one hint, only if .env has a value.
 func TestEnvHintWhileRunning(t *testing.T) {
-	if !has(python()) {
+	if !checks.Has(checks.Python()) {
 		t.Skip("python not installed")
 	}
 	app := "import sys, time\nfor i in range(2):\n    print('GOOGLE_CLIENT_ID is unset and DEV_LOGIN is off, so nobody can sign in', file=sys.stderr, flush=True)\n    time.sleep(1.5)\nprint('still serving')\n"

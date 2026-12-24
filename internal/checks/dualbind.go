@@ -1,4 +1,4 @@
-package main
+package checks
 
 import (
 	"fmt"
@@ -75,14 +75,14 @@ func loopbackOnly(addrs []string) bool {
 	return true
 }
 
-// doubleHeld is heldTwice for this machine. Only Windows lets two programs share a port this way.
-func doubleHeld(port int) string {
+// DoubleHeld is heldTwice for this machine. Only Windows lets two programs share a port this way.
+func DoubleHeld(port int) string {
 	if runtime.GOOS != "windows" {
 		return ""
 	}
-	out, _ := quiet(5*time.Second, nil, "netstat", "-ano")
+	out, _ := Quiet(5*time.Second, nil, "netstat", "-ano")
 	return heldTwice(port, parseHolders(out, port), func(pid int) string {
-		out, _ := quiet(5*time.Second, nil, "tasklist", "/svc", "/fo", "csv", "/nh", "/fi", fmt.Sprintf("PID eq %d", pid))
+		out, _ := Quiet(5*time.Second, nil, "tasklist", "/svc", "/fo", "csv", "/nh", "/fi", fmt.Sprintf("PID eq %d", pid))
 		n, _ := parseTasklist(out)
 		return n
 	})

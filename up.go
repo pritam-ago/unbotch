@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -70,14 +71,14 @@ func upOrder(parts []*upPart) ([]*upPart, error) {
 }
 
 // upCommand: unbotch up [part], with -n to only print the steps.
-func upCommand(args []string, o options) int {
+func upCommand(args []string, o checks.Options) int {
 	var only []string
 	for _, a := range args {
 		switch a {
 		case "-n", "--dry-run":
-			o.dry = true
+			o.Dry = true
 		case "-y", "--yes":
-			o.yes = true
+			o.Yes = true
 		default:
 			only = append(only, a)
 		}
@@ -95,7 +96,7 @@ func upCommand(args []string, o options) int {
 	var names []string
 	for _, p := range pl.Parts {
 		names = append(names, p.Name)
-		if len(only) > 0 && !contains(only, p.Name) {
+		if len(only) > 0 && !checks.Contains(only, p.Name) {
 			continue
 		}
 		if k := partKind(p); k != "" {
@@ -105,7 +106,7 @@ func upCommand(args []string, o options) int {
 		}
 	}
 	for _, n := range only {
-		if !contains(names, n) {
+		if !checks.Contains(names, n) {
 			msg := fmt.Sprintf("no part called %q", n)
 			if c := closestWithin(n, names, 2); c != "" { // part names are short: "wbe" is two slips from web
 				msg += ". Did you mean " + c + "?"
@@ -123,7 +124,7 @@ func upCommand(args []string, o options) int {
 		term.Say(term.Red("unbotch up: ") + err.Error())
 		return 2
 	}
-	if o.dry {
+	if o.Dry {
 		printSteps(parts, source)
 		return 0
 	}

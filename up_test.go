@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -88,7 +89,7 @@ func TestUpChecks(t *testing.T) {
 }
 
 func TestUpPrepare(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
@@ -153,7 +154,7 @@ func TestUpBusyPortFixes(t *testing.T) {
 			p := testkit.FreePort(t)
 			ps := strconv.Itoa(p)
 			testkit.StartPy(t, testkit.ListenPy, ps)
-			for i := 0; i < 100 && !listening("127.0.0.1:"+ps); i++ {
+			for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+ps); i++ {
 				time.Sleep(100 * time.Millisecond)
 			}
 			files := map[string]string{
@@ -195,11 +196,11 @@ func TestUpBusyPortFixes(t *testing.T) {
 				t.Errorf("the move was never offered, so no warning:\n%s", out)
 			}
 			moved := api.Port != p
-			if moved != c.moved || (moved && !contains(api.Env, "PORT="+strconv.Itoa(api.Port))) {
+			if moved != c.moved || (moved && !checks.Contains(api.Env, "PORT="+strconv.Itoa(api.Port))) {
 				t.Errorf("moved: port %d, env %q; want moved %v", api.Port, api.Env, c.moved)
 			}
 			time.Sleep(300 * time.Millisecond)
-			if stopped := !listening("127.0.0.1:" + ps); stopped != c.stopped {
+			if stopped := !checks.Listening("127.0.0.1:" + ps); stopped != c.stopped {
 				t.Errorf("owner stopped: %v, want %v", stopped, c.stopped)
 			}
 			if starts := why == ""; starts != (c.moved || c.stopped) {

@@ -1,4 +1,4 @@
-package main
+package checks
 
 import (
 	"net"
@@ -35,7 +35,7 @@ func TestTestPortsAreFreeOnEveryAddress(t *testing.T) {
 	} else {
 		t.Skipf("this system refuses 127.0.0.1 too: %v", err)
 	}
-	if bindErr(held.Addr().(*net.TCPAddr).Port) == nil {
+	if BindErr(held.Addr().(*net.TCPAddr).Port) == nil {
 		t.Errorf("unbotch's check should see port %s busy", p)
 	}
 	if l, err := net.Listen("tcp", testkit.TestPortAddr+p); err == nil {

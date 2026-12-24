@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // goodRun is what a project looked like the last time its program ran fine. It's kept in the
@@ -30,8 +32,8 @@ func toolVersions(lang string) func() map[string]string {
 	return func() map[string]string {
 		m := map[string]string{}
 		get := func(name string, args ...string) {
-			if has(name) {
-				if out, err := quiet(10*time.Second, nil, name, args...); err == nil {
+			if checks.Has(name) {
+				if out, err := checks.Quiet(10*time.Second, nil, name, args...); err == nil {
 					m[name] = strings.TrimSpace(strings.TrimPrefix(firstLineOf(out), "go version "))
 				}
 			}
@@ -43,7 +45,7 @@ func toolVersions(lang string) func() map[string]string {
 		case "go":
 			get("go", "version")
 		case "python":
-			get(python(), "--version")
+			get(checks.Python(), "--version")
 		}
 		return m
 	}
@@ -67,15 +69,15 @@ func snapshotNow(t *Target, tools func() map[string]string) goodRun {
 			g.Packages[name] = v
 		}
 	}
-	for _, m := range regexp.MustCompile(`(?m)^\s*(?:require\s+)?([\w.\-/]+\.[\w.\-/]+)\s+(v[\w.\-+]+)`).FindAllStringSubmatch(strings.Join(readLines("go.mod"), "\n"), -1) {
+	for _, m := range regexp.MustCompile(`(?m)^\s*(?:require\s+)?([\w.\-/]+\.[\w.\-/]+)\s+(v[\w.\-+]+)`).FindAllStringSubmatch(strings.Join(checks.ReadLines("go.mod"), "\n"), -1) {
 		g.Packages[m[1]] = m[2]
 	}
-	for k := range parseEnvFile(".env") {
+	for k := range checks.ParseEnvFile(".env") {
 		g.EnvNames = append(g.EnvNames, k)
 	}
 	sort.Strings(g.EnvNames)
-	if has("git") {
-		if out, err := quiet(5*time.Second, nil, "git", "rev-parse", "HEAD"); err == nil {
+	if checks.Has("git") {
+		if out, err := checks.Quiet(5*time.Second, nil, "git", "rev-parse", "HEAD"); err == nil {
 			g.Commit = strings.TrimSpace(out)
 		}
 	}
@@ -110,14 +112,14 @@ func lastGood(t *Target) *goodRun {
 func changesSince(then, now goodRun) []string {
 	var out []string
 	var pk []string
-	for _, n := range sortedKeys(then.Packages) {
+	for _, n := range checks.SortedKeys(then.Packages) {
 		if v, ok := now.Packages[n]; !ok {
 			pk = append(pk, "removed "+n)
 		} else if v != then.Packages[n] {
 			pk = append(pk, fmt.Sprintf("%s %s → %s", n, then.Packages[n], v))
 		}
 	}
-	for _, n := range sortedKeys(now.Packages) {
+	for _, n := range checks.SortedKeys(now.Packages) {
 		if _, ok := then.Packages[n]; !ok {
 			pk = append(pk, fmt.Sprintf("added %s %s", n, now.Packages[n]))
 		}
@@ -125,19 +127,19 @@ func changesSince(then, now goodRun) []string {
 	if len(pk) > 0 {
 		out = append(out, "packages: "+strings.Join(pk, ", "))
 	}
-	for _, n := range sortedKeys(then.Tools) {
+	for _, n := range checks.SortedKeys(then.Tools) {
 		if v := now.Tools[n]; v != "" && v != then.Tools[n] {
 			out = append(out, fmt.Sprintf("%s %s → %s", n, then.Tools[n], v))
 		}
 	}
 	var env []string
 	for _, n := range now.EnvNames {
-		if !contains(then.EnvNames, n) {
+		if !checks.Contains(then.EnvNames, n) {
 			env = append(env, "added "+n)
 		}
 	}
 	for _, n := range then.EnvNames {
-		if !contains(now.EnvNames, n) {
+		if !checks.Contains(now.EnvNames, n) {
 			env = append(env, "removed "+n)
 		}
 	}
@@ -145,7 +147,7 @@ func changesSince(then, now goodRun) []string {
 		out = append(out, ".env: "+strings.Join(env, "; ")+" (names only)")
 	}
 	if then.Commit != "" && now.Commit != "" && then.Commit != now.Commit {
-		if log, err := quiet(5*time.Second, nil, "git", "log", "--format=%s", then.Commit+".."+now.Commit); err == nil {
+		if log, err := checks.Quiet(5*time.Second, nil, "git", "log", "--format=%s", then.Commit+".."+now.Commit); err == nil {
 			subjects := strings.Split(strings.TrimSpace(log), "\n")
 			n := len(subjects)
 			word := "commits"
@@ -175,23 +177,23 @@ var errorFirst = regexp.MustCompile(`(?m)^\s*(?:[\w.$]*(?:Error|Exception)\b|err
 
 // diagnoseWithChanges is diagnose, plus, when no rule matches, the first error line and what
 // changed since the last run that worked: facts, not a guess at the cause.
-func diagnoseWithChanges(t *Target, r *Result, tools func() map[string]string) *Diagnosis {
+func diagnoseWithChanges(t *Target, r *Result, tools func() map[string]string) *checks.Diagnosis {
 	d := diagnose(t, r)
-	if !d.echo && !strings.HasPrefix(d.Cause, "I don't recognise") {
+	if !d.Echo && !strings.HasPrefix(d.Cause, "I don't recognise") {
 		return d
 	}
 	if m := errorFirst.FindString(r.out); m != "" {
-		d.check("first error line: %s", firstLineOf(m))
+		d.Check("first error line: %s", firstLineOf(m))
 	}
 	if then := lastGood(t); then != nil {
 		if ch := changesSince(*then, snapshotNow(t, tools)); len(ch) > 0 {
-			d.check("since the last run that worked (%s), these changed. They're facts, not necessarily the cause:", then.When.Format("Jan 2 15:04"))
+			d.Check("since the last run that worked (%s), these changed. They're facts, not necessarily the cause:", then.When.Format("Jan 2 15:04"))
 			for _, c := range ch {
-				d.check("  %s", c)
+				d.Check("  %s", c)
 			}
 		}
 	}
-	d.advise("unbotch report writes all this to a file you can share, with secrets taken out")
+	d.Advise("unbotch report writes all this to a file you can share, with secrets taken out")
 	return d
 }
 

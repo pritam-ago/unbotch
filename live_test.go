@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -60,7 +61,7 @@ func TestLiveDiagnosis(t *testing.T) {
 
 // A running program with a problem: said once, and the program keeps running.
 func TestLiveOnce(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	p := strconv.Itoa(testkit.FreePort(t)) // nothing listens here
@@ -74,12 +75,12 @@ func TestLiveOnce(t *testing.T) {
 
 // With -y, a safe fix found while it runs stops our own program, applies the fix and starts it again.
 func TestLiveRestart(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	p := strconv.Itoa(testkit.FreePort(t))
 	testkit.StartPy(t, testkit.ListenPy, p) // the "database" is up by the time unbotch checks
-	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+	for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	// First run: reports a refused connection and keeps running. Second run: works and exits.
@@ -94,12 +95,12 @@ func TestLiveRestart(t *testing.T) {
 
 // A fix already applied isn't a reason to stop the program again.
 func TestLiveRestartsOnce(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	p := strconv.Itoa(testkit.FreePort(t))
 	testkit.StartPy(t, testkit.ListenPy, p)
-	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+	for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	app := "console.error('Error: connect ECONNREFUSED 127.0.0.1:" + p + "');\nsetTimeout(() => console.log('done waiting'), 3000);\n"
@@ -111,7 +112,7 @@ func TestLiveRestartsOnce(t *testing.T) {
 
 // Healthy logs full of the word "error", from a program that keeps running: unbotch says nothing.
 func TestLiveHealthyIsQuiet(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	app := "const lines = " + strconv.Quote(strings.Join(liveHealthy, "")) + ".split('\\n');\n" +
@@ -126,7 +127,7 @@ func TestLiveHealthyIsQuiet(t *testing.T) {
 // Two refused connections to different addresses, a few lines apart: each gets its own
 // explanation while the program runs.
 func TestLiveSecondRefusedAddress(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	a, b := testkit.FreePort(t), testkit.FreePort(t)

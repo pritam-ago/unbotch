@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -56,7 +57,7 @@ func regexpAll(re, s string) []string { return regexp.MustCompile(re).FindAllStr
 
 // goProject copies the Go project with fresh ports. extra fills its {{API_ENV}} and {{WORKER_ENV}} slots.
 func goProject(t *testing.T, extra map[string]string) (dir string, api, web int) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	api, web = testkit.FreePorts(t)
@@ -112,7 +113,7 @@ func TestProveCrashDuringStart(t *testing.T) {
 	dir, api, web := goProject(t, map[string]string{"WORKER_ENV": "- env: CRASH=1\n"})
 	up, out := startUpUntil(t, dir, testkit.NewGroup(), "worker     stopped")
 	text := waitOut(t, out, "web        ready", "the queue name is missing")
-	if !strings.Contains(text, "The other parts keep running") || !listening("127.0.0.1:"+strconv.Itoa(api)) {
+	if !strings.Contains(text, "The other parts keep running") || !checks.Listening("127.0.0.1:"+strconv.Itoa(api)) {
 		t.Errorf("api and web should keep running:\n%s", text)
 	}
 	if left := stopUp(t, up, up.Process.Pid, api, web); left != nil {
@@ -124,7 +125,7 @@ func TestProveSlowDependency(t *testing.T) {
 	t.Run("ready in time", func(t *testing.T) {
 		dir, api, web := goProject(t, map[string]string{"API_ENV": "- env: DELAY=4s\n"})
 		up, out := startUpUntil(t, dir, testkit.NewGroup(), "web        ready")
-		text, _ := out.snapshot()
+		text, _ := out.Snapshot()
 		if s := string(text); strings.Index(s, "api        ready") > strings.Index(s, "web        run") {
 			t.Errorf("web didn't wait for api:\n%s", s)
 		}
@@ -147,7 +148,7 @@ func TestProveSlowDependency(t *testing.T) {
 }
 
 func TestProveTwoPartsOnePort(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	p := testkit.FreePort(t)
@@ -165,7 +166,7 @@ func TestProveTwoPartsOnePort(t *testing.T) {
 // The Express + Vite project installs packages from npm, so it runs only when asked:
 // UNBOTCH_TEST_NODE=1.
 func expressVite(t *testing.T) (dir string, server, client int) {
-	if os.Getenv("UNBOTCH_TEST_NODE") == "" || !has("npm") {
+	if os.Getenv("UNBOTCH_TEST_NODE") == "" || !checks.Has("npm") {
 		t.Skip("set UNBOTCH_TEST_NODE=1 to run: it installs express and vite from npm")
 	}
 	server, client = testkit.FreePorts(t)
@@ -184,7 +185,7 @@ func TestProveExpressVite(t *testing.T) {
 	if !strings.Contains(string(b), "from express") {
 		t.Errorf("the client's proxy should reach the server, got %q", b)
 	}
-	text, _ := out.snapshot()
+	text, _ := out.Snapshot()
 	if s := string(text); strings.Index(s, "server     ready") > strings.Index(s, "client     run") {
 		t.Errorf("client started before server was ready:\n%s", s)
 	}
@@ -203,14 +204,14 @@ func TestProveSoak(t *testing.T) {
 	soak := func(t *testing.T, dir, last string, ports ...int) {
 		clean := 0
 		for i := 1; i <= n; i++ {
-			var out tail
+			var out checks.Tail
 			c := newUpCmd(dir, &out)
 			if err := c.Start(); err != nil {
 				t.Fatal(err)
 			}
 			ready := false
 			for j := 0; j < 3000 && !ready; j++ {
-				b, _ := out.snapshot()
+				b, _ := out.Snapshot()
 				ready = strings.Contains(string(b), last)
 				time.Sleep(100 * time.Millisecond)
 			}
@@ -218,9 +219,9 @@ func TestProveSoak(t *testing.T) {
 			if ready && left == nil {
 				clean++
 			} else {
-				b, _ := out.snapshot()
+				b, _ := out.Snapshot()
 				t.Errorf("run %d: ready %v, left behind %v\n%s", i, ready, left, b)
-				stopTree(c.Process.Pid)
+				checks.StopTree(c.Process.Pid)
 			}
 		}
 		t.Logf("%d of %d starts and stops were clean: every part ready, then no process and no port left", clean, n)

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -28,36 +29,36 @@ func goServer(t *testing.T, p int) string {
 
 // If unbotch up is killed, everything it started stops too.
 func TestUpKilled(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	p := testkit.FreePort(t)
 	up, out := startUp(t, goServer(t, p), nil)
-	tree := procTree(up.Process.Pid)
+	tree := checks.ProcTree(up.Process.Pid)
 	if len(tree) < 3 {
 		t.Fatalf("want unbotch up, its child and the program, got %v", tree)
 	}
 	up.Process.Kill()
 	up.Wait()
 	if left := leftovers(tree, p); left != nil {
-		b, _ := out.snapshot()
+		b, _ := out.Snapshot()
 		t.Errorf("left behind: %v\n%s", left, b)
 	}
 }
 
 // Ctrl+C (Ctrl+Break on Windows) stops the part and everything it started, and says so.
 func TestUpInterrupted(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	p := testkit.FreePort(t)
 	up, out := startUp(t, goServer(t, p), testkit.NewGroup())
-	tree := procTree(up.Process.Pid)
+	tree := checks.ProcTree(up.Process.Pid)
 	if err := testkit.Interrupt(up.Process.Pid); err != nil {
 		t.Skip("can't send Ctrl+C here: ", err)
 	}
 	up.Wait()
-	b, _ := out.snapshot()
+	b, _ := out.Snapshot()
 	if left := leftovers(tree, p); left != nil || !strings.Contains(string(b), "stopped") {
 		t.Errorf("left behind: %v\n%s", left, b)
 	}

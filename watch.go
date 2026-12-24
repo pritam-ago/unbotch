@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -20,8 +21,8 @@ import (
 // setting the program says is missing when .env has a value for it; and problems the
 // program reports while it keeps running, once per cause. It returns the last of those
 // that has a fix; with -y and a safe fix it stops the program for it, and says restart.
-func watch(t *Target, pid int, buf *tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) (live *Diagnosis, restart bool) {
-	env := parseEnvFile(".env")
+func watch(t *Target, pid int, buf *checks.Tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) (live *checks.Diagnosis, restart bool) {
+	env := checks.ParseEnvFile(".env")
 	start := time.Now()
 	var seen int64
 	hinted, running, quietSaid := false, false, false
@@ -34,8 +35,8 @@ func watch(t *Target, pid int, buf *tail, done <-chan struct{}, w io.Writer, sta
 			return
 		case <-tick.C:
 		}
-		if buf.size() != seen {
-			b, n := buf.snapshot()
+		if buf.Size() != seen {
+			b, n := buf.Snapshot()
 			from := len(b) - int(min(n-seen, int64(len(b)))) // only what's new since last time,
 			from = bytes.LastIndexByte(b[:from], '\n') + 1   // from the start of its first line
 			seen = n
@@ -49,13 +50,13 @@ func watch(t *Target, pid int, buf *tail, done <-chan struct{}, w io.Writer, sta
 			for _, win := range triggerWindows(b, from) {
 				if d := liveDiagnosis(t, win); d != nil && !said[d.Cause] {
 					said[d.Cause] = true
-					d.live = true
-					d.print(0)
+					d.Live = true
+					d.Print(0)
 					if len(d.Fixes) > 0 && !t.tried[d.Fixes[0].Desc] {
 						live = d
 						if f := d.Fixes[0]; t.yes && f.Safe {
 							term.Say(term.Bold("\nStopping it to fix: ") + f.Desc)
-							stopTree(pid)
+							checks.StopTree(pid)
 							return d, true
 						}
 						term.Say(term.Dim("  fix: " + d.Fixes[0].Desc + ". Stop the program (Ctrl+C) and I'll ask before doing it"))
@@ -123,7 +124,7 @@ func envHint(t *Target, out string, env map[string]string) string {
 			continue
 		}
 		for _, w := range envName.FindAllString(l, -1) {
-			if env[w] != "" && !t.hasEnv(w) && !contains(names, w) {
+			if env[w] != "" && !t.hasEnv(w) && !checks.Contains(names, w) {
 				names = append(names, w)
 			}
 		}
@@ -136,11 +137,11 @@ func envHint(t *Target, out string, env map[string]string) string {
 
 // ownPorts lists the TCP ports that root, or any process it started, is listening on.
 func ownPorts(root int) []int {
-	pids := procTree(root)
+	pids := checks.ProcTree(root)
 	var ports []int
 	switch runtime.GOOS {
 	case "windows":
-		out, _ := quiet(5*time.Second, nil, "netstat", "-ano")
+		out, _ := checks.Quiet(5*time.Second, nil, "netstat", "-ano")
 		ports = netstatPorts(out, pids)
 	case "linux":
 		ports = linuxPorts(pids)
@@ -149,7 +150,7 @@ func ownPorts(root int) []int {
 		for p := range pids {
 			list = append(list, strconv.Itoa(p))
 		}
-		out, _ := quiet(5*time.Second, nil, "lsof", "-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", strings.Join(list, ","), "-Fn")
+		out, _ := checks.Quiet(5*time.Second, nil, "lsof", "-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-p", strings.Join(list, ","), "-Fn")
 		for _, l := range strings.Split(out, "\n") {
 			if strings.HasPrefix(l, "n") {
 				if p, err := strconv.Atoi(l[strings.LastIndexByte(l, ':')+1:]); err == nil {
@@ -181,7 +182,7 @@ func netstatPorts(out string, pids map[int]bool) []int {
 func linuxPorts(pids map[int]bool) []int {
 	port := map[string]int{} // socket inode -> port, for listening sockets (state 0A)
 	for _, f := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
-		for _, l := range readLines(f) {
+		for _, l := range checks.ReadLines(f) {
 			c := strings.Fields(l)
 			if len(c) > 9 && c[3] == "0A" {
 				p, _ := strconv.ParseInt(c[1][strings.LastIndexByte(c[1], ':')+1:], 16, 32)

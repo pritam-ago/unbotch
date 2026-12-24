@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // Target is what we are running, in a form fixes can change.
@@ -34,8 +36,8 @@ type Result struct {
 	interrupted bool
 	startErr    error
 	py          *pyCrash
-	live        *Diagnosis // a problem with a fix, found while it ran
-	restart     bool       // we stopped it to apply live's fix
+	live        *checks.Diagnosis // a problem with a fix, found while it ran
+	restart     bool              // we stopped it to apply live's fix
 }
 
 type pyCrash struct {
@@ -88,13 +90,13 @@ func (t *Target) compile(extra []string) (string, *Result) {
 	}
 	args := append([]string{"-g", "-o", bin}, extra...)
 	args = append(append(args, t.Src...), t.Flags...)
-	var buf tail
+	var buf checks.Tail
 	c := exec.Command(t.Cmd[0], args...)
 	c.Stdout, c.Stderr = &buf, &buf
 	err := c.Run()
 	if err != nil {
 		if len(extra) == 0 {
-			b, _ := buf.snapshot()
+			b, _ := buf.Snapshot()
 			os.Stderr.Write(b)
 		}
 		return "", finish(c, err, &buf, true)
@@ -102,9 +104,9 @@ func (t *Target) compile(extra []string) (string, *Result) {
 	return bin, nil
 }
 
-func finish(c *exec.Cmd, err error, buf *tail, building bool) *Result {
-	b, _ := buf.snapshot()
-	r := &Result{out: strings.ReplaceAll(ansi.ReplaceAllString(string(b), ""), "\r\n", "\n"), building: building}
+func finish(c *exec.Cmd, err error, buf *checks.Tail, building bool) *Result {
+	b, _ := buf.Snapshot()
+	r := &Result{out: strings.ReplaceAll(checks.Ansi.ReplaceAllString(string(b), ""), "\r\n", "\n"), building: building}
 	if c.ProcessState != nil {
 		r.exit = c.ProcessState.ExitCode()
 		r.state = c.ProcessState.String()
@@ -130,7 +132,7 @@ func (t *Target) progNames() []string {
 	if len(t.Cmd) == 0 || len(t.Src) > 0 { // we compile those ourselves, to a file called app
 		return nil
 	}
-	n := toolName(t.Cmd[0])
+	n := checks.ToolName(t.Cmd[0])
 	if n == "go" { // go run builds a program named after the package
 		if len(t.Cmd) < 3 || t.Cmd[1] != "run" {
 			return nil
@@ -148,7 +150,7 @@ func (t *Target) progNames() []string {
 		dir, _ := filepath.Abs(pkg)
 		names := []string{filepath.Base(dir)}
 		// At a module's root it's named after the module path instead: example.com/app/v2 gives app.
-		if m := find(`(?m)^module\s+"?([^\s"]+)`, strings.Join(readLines(filepath.Join(dir, "go.mod")), "\n")); m != nil {
+		if m := checks.Find(`(?m)^module\s+"?([^\s"]+)`, strings.Join(checks.ReadLines(filepath.Join(dir, "go.mod")), "\n")); m != nil {
 			p := strings.Split(m[1], "/")
 			last := p[len(p)-1]
 			if len(p) > 1 && regexp.MustCompile(`^v\d+$`).MatchString(last) {

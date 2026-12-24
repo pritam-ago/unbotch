@@ -4,13 +4,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // unbotch up: npm refuses a pinned Node, it's explained, and npm's own way out is asked, with
 // what it risks. Yes installs and the part runs; no stops it, with the reason said.
 func TestUpInstallWayOut(t *testing.T) {
-	if !has("npm") {
+	if !checks.Has("npm") {
 		t.Skip("npm not installed")
 	}
 	for _, c := range []struct {

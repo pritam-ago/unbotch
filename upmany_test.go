@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -34,7 +35,7 @@ func serve(port int) string {
 }
 
 func TestUpSeveralParts(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	a, w := testkit.FreePorts(t)
@@ -45,22 +46,22 @@ func TestUpSeveralParts(t *testing.T) {
 	if strings.Index(text, "api        ready") > strings.Index(text, "web        run") {
 		t.Errorf("web started before api was ready:\n%s", text)
 	}
-	if !strings.Contains(text, "The other parts keep running") || !listening(fmt.Sprintf("127.0.0.1:%d", a)) || !listening(fmt.Sprintf("127.0.0.1:%d", w)) {
+	if !strings.Contains(text, "The other parts keep running") || !checks.Listening(fmt.Sprintf("127.0.0.1:%d", a)) || !checks.Listening(fmt.Sprintf("127.0.0.1:%d", w)) {
 		t.Errorf("bad failing should leave api and web running:\n%s", text)
 	}
-	tree := procTree(up.Process.Pid)
+	tree := checks.ProcTree(up.Process.Pid)
 	if err := testkit.Interrupt(up.Process.Pid); err != nil {
 		t.Skip("can't send Ctrl+C here: ", err)
 	}
 	up.Wait()
-	b, _ := out.snapshot()
-	if left := leftovers(tree, a); left != nil || listening(fmt.Sprintf("127.0.0.1:%d", w)) || !strings.Contains(string(b), "everything stopped") {
+	b, _ := out.Snapshot()
+	if left := leftovers(tree, a); left != nil || checks.Listening(fmt.Sprintf("127.0.0.1:%d", w)) || !strings.Contains(string(b), "everything stopped") {
 		t.Errorf("left behind: %v\n%s", left, b)
 	}
 }
 
 func TestUpSamePortAndFailedDependency(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	p := testkit.FreePort(t)
@@ -72,7 +73,7 @@ func TestUpSamePortAndFailedDependency(t *testing.T) {
 	if strings.Contains(text, "two        run") || strings.Contains(text, "app        run") {
 		t.Errorf("two and app must not run:\n%s", text)
 	}
-	tree := procTree(up.Process.Pid)
+	tree := checks.ProcTree(up.Process.Pid)
 	testkit.Interrupt(up.Process.Pid)
 	up.Wait()
 	if left := leftovers(tree, p); left != nil {
@@ -97,20 +98,20 @@ func (nopCloser) Close() error { return nil }
 
 // A part's env lines from RUN.md reach its program.
 func TestUpPassesEnv(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	runmd := "# x\n\n## hello\n- folder: hello\n- run: go run .\n- env: GREETING=hello from RUN.md\n"
 	dir := goParts(t, runmd, map[string]string{"hello": "\tprintln(os.Getenv(\"GREETING\"))"})
 	_, out := startUpUntil(t, dir, nil, "hello      stopped")
-	if b, _ := out.snapshot(); !strings.Contains(string(b), "hello | hello from RUN.md") {
+	if b, _ := out.Snapshot(); !strings.Contains(string(b), "hello | hello from RUN.md") {
 		t.Errorf("env not passed:\n%s", b)
 	}
 }
 
 // A part's check that warned doesn't say ok: it says how many warnings.
 func TestUpCheckWarnings(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	runmd := "# two\n\n## api\n- folder: api\n- run: go run .\n\n## web\n- folder: web\n- run: go run .\n"
@@ -127,7 +128,7 @@ func TestUpCheckWarnings(t *testing.T) {
 
 // "The other parts keep running" only when another part is running or will still start.
 func TestUpOthersKeepRunningOnlyIfTrue(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	t.Setenv("UNBOTCH_WAIT_LIMIT", "20s")
@@ -169,7 +170,7 @@ func stand(t *testing.T, name string, d time.Duration, code int) string {
 // spent compiling it (go run) doesn't count: a program that crashes at once after a slow build
 // isn't ready, so parts that wait for it don't start.
 func TestPortlessReadyNotWhileBuilding(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	old := noPortReady
@@ -210,7 +211,7 @@ func TestPortlessReadyNotWhileBuilding(t *testing.T) {
 // "npm run build && node worker.js". The way round it is a build line in RUN.md: a failed build
 // stops the part before it runs, so the parts waiting for it don't start.
 func TestUpBuildLineStopsWaitingParts(t *testing.T) {
-	if !has("npm") {
+	if !checks.Has("npm") {
 		t.Skip("npm not installed")
 	}
 	runmd := "# x\n\n## worker\n- folder: worker\n- build: npm run build\n- run: node worker.js\n\n## b\n- folder: b\n- run: node b.js\n- after: worker\n"

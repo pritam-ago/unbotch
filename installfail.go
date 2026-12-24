@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // installFailure is why npm, yarn or pnpm couldn't install, and the manager's own way out, if
@@ -203,27 +205,27 @@ var installCommand = regexp.MustCompile(`^(?:npm (?:install|i|ci|add)|yarn(?: in
 
 // installRule: plain unbotch running an install that fails. It comes after the rules that
 // already explain npm's peer conflicts and engines, for what they don't cover.
-func installRule(t *Target, r *Result) *Diagnosis {
-	if len(t.Cmd) < 1 || !contains([]string{"npm", "yarn", "pnpm"}, toolName(t.Cmd[0])) {
+func installRule(t *Target, r *Result) *checks.Diagnosis {
+	if len(t.Cmd) < 1 || !checks.Contains([]string{"npm", "yarn", "pnpm"}, checks.ToolName(t.Cmd[0])) {
 		return nil
 	}
-	if !installCommand.MatchString(toolName(t.Cmd[0]) + " " + strings.Join(t.Cmd[1:], " ")) {
+	if !installCommand.MatchString(checks.ToolName(t.Cmd[0]) + " " + strings.Join(t.Cmd[1:], " ")) {
 		return nil
 	}
 	f := installWhy(r.out, strings.Join(t.Cmd, " "))
 	if f == nil {
 		return nil
 	}
-	d := &Diagnosis{Cause: f.cause}
+	d := &checks.Diagnosis{Cause: f.cause}
 	for _, c := range f.checks {
-		d.check("%s", c)
+		d.Check("%s", c)
 	}
 	if f.way != "" {
 		way := strings.Fields(f.way)
-		d.Fixes = []Fix{{Desc: "install again with " + f.way + " (it risks this: " + f.risk + ")", Apply: func() error { t.Cmd = way; return nil }}}
+		d.Fixes = []checks.Fix{{Desc: "install again with " + f.way + " (it risks this: " + f.risk + ")", Apply: func() error { t.Cmd = way; return nil }}}
 	}
 	for _, a := range f.advice {
-		d.advise("%s", a)
+		d.Advise("%s", a)
 	}
 	return d
 }

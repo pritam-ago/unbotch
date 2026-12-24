@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -28,15 +29,15 @@ func report(t *Target, version string) int {
 	}
 	term.Say(term.Dim("> " + t.String()))
 	r := run(t)
-	var d *Diagnosis
+	var d *checks.Diagnosis
 	if !r.ok() {
 		d = diagnose(t, r)
-		d.print(0)
+		d.Print(0)
 	}
 	env := map[string]string{}
 	files, _ := filepath.Glob(".env*")
 	for _, f := range files {
-		for k, v := range parseEnvFile(f) {
+		for k, v := range checks.ParseEnvFile(f) {
 			env[k] = v
 		}
 	}
@@ -57,9 +58,9 @@ var langTools = map[string][]string{"node": {"node", "npm"}, "python": {"python"
 
 func toolVersion(tool string) string {
 	if tool == "python" {
-		tool = python()
+		tool = checks.Python()
 	}
-	if !has(tool) {
+	if !checks.Has(tool) {
 		return ""
 	}
 	arg := "--version"
@@ -68,7 +69,7 @@ func toolVersion(tool string) string {
 	} else if tool == "java" {
 		arg = "-version"
 	}
-	out, _ := quiet(10*time.Second, nil, tool, arg)
+	out, _ := checks.Quiet(10*time.Second, nil, tool, arg)
 	for _, l := range strings.Split(out, "\n") {
 		if l = strings.TrimSpace(l); l != "" {
 			return l
@@ -77,7 +78,7 @@ func toolVersion(tool string) string {
 	return ""
 }
 
-func reportText(t *Target, r *Result, d *Diagnosis, version string) string {
+func reportText(t *Target, r *Result, d *checks.Diagnosis, version string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\nMade by unbotch %s on %s. Secrets and personal details were taken out (counted at the end).\n"+
 		"unbotch never sends this anywhere: share it yourself if you want help.\n\n## System\n\n- %s %s\n",
@@ -105,7 +106,7 @@ func reportText(t *Target, r *Result, d *Diagnosis, version string) string {
 		fmt.Fprintf(&b, "\n## Diagnosis\n\n%s\n", d.Cause)
 		if d.File != "" {
 			name := d.File
-			if rel := relPath(d.File); rel != "" {
+			if rel := checks.RelPath(d.File); rel != "" {
 				name = rel
 			}
 			fmt.Fprintf(&b, "\nAt %s:%d: `%s`\n", filepath.ToSlash(name), d.Line, srcLine(d.File, d.Line))

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -14,7 +15,7 @@ import (
 // job (Y/N)?". unbotch must still end, with no question waiting, and no process or port left.
 func TestConsoleCtrlCBatchFiles(t *testing.T) {
 	for _, tool := range []string{"npm", "pnpm"} {
-		if !has(tool) {
+		if !checks.Has(tool) {
 			if os.Getenv("CI") != "" {
 				t.Fatalf("%s must be installed in CI", tool)
 			}
@@ -41,11 +42,11 @@ func TestConsoleCtrlCBatchFiles(t *testing.T) {
 			}
 			con := startConsole(t, dir, []string{"UNBOTCH_CONFIG_DIR=" + cfg}, args...)
 			con.waitFor("serving")
-			for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+			for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+p); i++ {
 				time.Sleep(100 * time.Millisecond)
 			}
 			time.Sleep(time.Second)
-			tree := procTree(con.pid)
+			tree := checks.ProcTree(con.pid)
 			con.typeKeys("\x03")
 			if !con.endsWithin(15 * time.Second) {
 				t.Fatalf("still running 15s after Ctrl+C:\n%s", con.screen())
@@ -71,7 +72,7 @@ func mustAtoi(s string) int {
 // A server unbotch found and started says where it runs, a line only shown in a terminal; it
 // runs through npm, so Ctrl+C must also end it cleanly.
 func TestConsoleRunningLine(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	p := strconv.Itoa(testkit.FreePort(t))

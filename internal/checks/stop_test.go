@@ -1,4 +1,4 @@
-package main
+package checks
 
 import (
 	"os"
@@ -27,15 +27,15 @@ func TestCantStop(t *testing.T) {
 func holder(t *testing.T, p, q int) *os.Process {
 	c := testkit.StartPy(t, "import subprocess,sys\nsubprocess.Popen([sys.executable,'-c',sys.argv[1],sys.argv[3]])\nexec(sys.argv[1].replace('int(sys.argv[1])',sys.argv[2]))\n",
 		testkit.ListenPy, strconv.Itoa(p), strconv.Itoa(q))
-	for i := 0; i < 100 && !(listening("127.0.0.1:"+strconv.Itoa(p)) && listening("127.0.0.1:"+strconv.Itoa(q))); i++ {
+	for i := 0; i < 100 && !(Listening("127.0.0.1:"+strconv.Itoa(p)) && Listening("127.0.0.1:"+strconv.Itoa(q))); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	return c.Process
 }
 
 func stopFixOf(t *testing.T, d *Diagnosis, mine *os.Process) Fix {
-	o := portOwner(atoi(find(`port (\d+)`, d.Cause)[1]))
-	if o == nil || !procTree(mine.Pid)[o.pid] {
+	o := portOwner(Atoi(Find(`port (\d+)`, d.Cause)[1]))
+	if o == nil || !ProcTree(mine.Pid)[o.pid] {
 		t.Fatalf("the port isn't held by a process this test started: %+v", o)
 	}
 	for _, f := range d.Fixes {
@@ -53,7 +53,7 @@ func stopFixOf(t *testing.T, d *Diagnosis, mine *os.Process) Fix {
 func TestStopPortOwner(t *testing.T) {
 	p, q := testkit.FreePorts(t)
 	mine := holder(t, p, q)
-	d := explainPort(p, nil)
+	d := ExplainPort(p, nil)
 	f := stopFixOf(t, d, mine)
 	if !strings.Contains(f.Desc, "(PID ") || !strings.Contains(f.Desc, "and the programs it started") {
 		t.Errorf("desc: %s", f.Desc)
@@ -61,7 +61,7 @@ func TestStopPortOwner(t *testing.T) {
 	if err := f.Apply(); err != nil {
 		t.Fatal(err)
 	}
-	if listening("127.0.0.1:"+strconv.Itoa(p)) || listening("127.0.0.1:"+strconv.Itoa(q)) {
+	if Listening("127.0.0.1:"+strconv.Itoa(p)) || Listening("127.0.0.1:"+strconv.Itoa(q)) {
 		t.Error("the program or its child still listens")
 	}
 }
@@ -70,20 +70,20 @@ func TestStopPortOwner(t *testing.T) {
 func TestStopChecksOwnerAgain(t *testing.T) {
 	p, q := testkit.FreePorts(t)
 	first := holder(t, p, q)
-	f := stopFixOf(t, explainPort(p, nil), first)
+	f := stopFixOf(t, ExplainPort(p, nil), first)
 	first.Kill()
 	first.Wait()
-	for i := 0; i < 50 && listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+	for i := 0; i < 50 && Listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	testkit.StartPy(t, testkit.ListenPy, strconv.Itoa(p))
-	for i := 0; i < 100 && !listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+	for i := 0; i < 100 && !Listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	if err := f.Apply(); err == nil || !strings.Contains(err.Error(), "changed") {
 		t.Errorf("got %v", err)
 	}
-	if !listening("127.0.0.1:" + strconv.Itoa(p)) {
+	if !Listening("127.0.0.1:" + strconv.Itoa(p)) {
 		t.Error("the new owner was stopped")
 	}
 }
@@ -106,12 +106,12 @@ func TestDockerHoldsPort(t *testing.T) {
 
 // Moving to another port is safe and comes first, unless other files still point at the old one.
 func TestPortMove(t *testing.T) {
-	if !has("node") {
+	if !Has("node") {
 		t.Skip("node not installed")
 	}
 	p := strconv.Itoa(testkit.FreePort(t))
 	testkit.StartPy(t, testkit.ListenPy, p)
-	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+	for i := 0; i < 100 && !Listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	js := "const s=require('http').createServer().listen(process.env.PORT||" + p + ",'127.0.0.1',()=>{console.log('up on',s.address().port);s.close()})"
@@ -131,11 +131,11 @@ func TestPortMove(t *testing.T) {
 func TestPortCommandOffersStop(t *testing.T) {
 	p := strconv.Itoa(testkit.FreePort(t))
 	c := testkit.StartPy(t, testkit.ListenPy, p)
-	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
+	for i := 0; i < 100 && !Listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	out, code, _ := testkit.RunIn(t, t.TempDir(), "-y", "port", p)
-	if code != 1 || !strings.Contains(out, "Fix: stop ") || !strings.Contains(out, "this one always asks first") || !listening("127.0.0.1:"+p) {
+	if code != 1 || !strings.Contains(out, "Fix: stop ") || !strings.Contains(out, "this one always asks first") || !Listening("127.0.0.1:"+p) {
 		t.Errorf("exit %d\n%s", code, out)
 	}
 	out, _, _ = testkit.RunIn(t, t.TempDir(), "-n", "port", p)

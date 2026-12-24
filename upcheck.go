@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -32,7 +33,7 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 			continue
 		}
 		seen[f[0]] = true
-		if !has(f[0]) {
+		if !checks.Has(f[0]) {
 			if f[0] == "pnpm" || f[0] == "yarn" {
 				root := p.root
 				if root == "" {
@@ -51,7 +52,7 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 			return f[0] + " isn't installed, or isn't on your PATH"
 		}
 	}
-	if p.kind == "node" && !has("node") {
+	if p.kind == "node" && !checks.Has("node") {
 		return "node isn't installed, or isn't on your PATH"
 	}
 
@@ -63,8 +64,8 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		if other := taken[port]; other != "" {
 			return fmt.Sprintf("%s wants port %d too. Give one of them another port in RUN.md", other, port)
 		}
-		if bindErr(port) != nil {
-			d := explainPort(port, nil)
+		if checks.BindErr(port) != nil {
+			d := checks.ExplainPort(port, nil)
 			why := fmt.Sprintf("port %d is busy: %s", port, strings.Join(append([]string{d.Cause}, d.Checks...), "; "))
 			upSay(p, "check", term.Yellow(why))
 			if !fixBusyPort(p, all, port, i == 0, d, taken) {
@@ -82,7 +83,7 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 	for _, s := range envSamplesNear(p.dir) {
 		env, example := s.target, s.sample
 		tgt, smp := relSlash(p.dir, env), relSlash(p.dir, example)
-		if !exists(env) {
+		if !checks.Exists(env) {
 			if term.Questions.Confirm(fmt.Sprintf("%s: there's no %s, only %s. Create %s from it?", p.Name, tgt, smp, tgt)) == term.Yes {
 				if err := copyNew(example, env); err != nil {
 					p.warn(term.Yellow("couldn't create "+tgt+": ") + err.Error())
@@ -125,11 +126,11 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 	for _, n := range ns {
 		port := strconv.Itoa(n.Port)
 		if !n.Remote {
-			if msg := doubleHeld(n.Port); msg != "" {
+			if msg := checks.DoubleHeld(n.Port); msg != "" {
 				p.warn(term.Yellow(serviceLabel(n.Service)+": ") + msg)
 			}
 		}
-		if n.Remote || listening("127.0.0.1:"+port) || listening("[::1]:"+port) {
+		if n.Remote || checks.Listening("127.0.0.1:"+port) || checks.Listening("[::1]:"+port) {
 			continue
 		}
 		p.warn(term.Yellow(notAnswering(n)+". ") + howToStart(p.dir, n))
@@ -140,10 +141,10 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 // emptyInBoth lists the names .env leaves empty that .env.example leaves empty too: values
 // the user is meant to fill in. Only names: values are never shown.
 func emptyInBoth(env, example string) []string {
-	if !exists(env) || !exists(example) {
+	if !checks.Exists(env) || !checks.Exists(example) {
 		return nil
 	}
-	have, want := parseEnvFile(env), parseEnvFile(example)
+	have, want := checks.ParseEnvFile(env), checks.ParseEnvFile(example)
 	var names []string
 	for k, v := range have {
 		if w, ok := want[k]; ok && v == "" && w == "" {
@@ -159,9 +160,9 @@ func emptyInBoth(env, example string) []string {
 // checks. Another port comes first, unless another part points at the busy one: then stopping
 // the owner comes first, and the move is asked second, with that warning. It always asks, even
 // with -y. It returns true once the part can start.
-func fixBusyPort(p *upPart, all []*upPart, port int, main bool, d *Diagnosis, taken map[int]string) bool {
+func fixBusyPort(p *upPart, all []*upPart, port int, main bool, d *checks.Diagnosis, taken map[int]string) bool {
 	type offer struct {
-		Fix
+		checks.Fix
 		warnings []string // shown just before it's asked
 	}
 	var offers []offer
@@ -175,7 +176,7 @@ func fixBusyPort(p *upPart, all []*upPart, port int, main bool, d *Diagnosis, ta
 				for _, m := range pointsAt(p, all, port) {
 					warnings = append(warnings, fmt.Sprintf("%s points at port %d: it would still use the old port", m, port))
 				}
-				move := offer{Fix: Fix{Desc: fmt.Sprintf("run on port %d instead (your code reads PORT: %s:%d)", free, f, n),
+				move := offer{Fix: checks.Fix{Desc: fmt.Sprintf("run on port %d instead (your code reads PORT: %s:%d)", free, f, n),
 					Apply: func() error {
 						p.Port, p.Env = free, setVar(p.Env, "PORT", strconv.Itoa(free))
 						p.warnings += len(warnings) // they still point at the old port
@@ -218,13 +219,13 @@ func freeFor(port int, all []*upPart, taken map[int]string) int {
 			return true
 		}
 		for _, q := range all {
-			if q.Port == n || containsInt(q.MorePorts, n) {
+			if q.Port == n || checks.ContainsInt(q.MorePorts, n) {
 				return true
 			}
 		}
 		return false
 	}
-	for f := freePort(port); f > 0; f = freePort(f) {
+	for f := checks.FreePort(port); f > 0; f = checks.FreePort(f) {
 		if !used(f) {
 			return f
 		}
@@ -243,12 +244,12 @@ func pointsAt(p *upPart, all []*upPart, port int) []string {
 		if q == p || filepath.Clean(q.dir) == filepath.Clean(p.dir) {
 			continue
 		}
-		for _, f := range portMentionsIn(q.dir, port, func(f string) bool { return inside(f, p.dir) }) {
+		for _, f := range checks.PortMentionsIn(q.dir, port, func(f string) bool { return inside(f, p.dir) }) {
 			rel, _ := filepath.Rel(q.dir, f)
 			found = append(found, fmt.Sprintf("%s (%s)", q.Name, filepath.ToSlash(filepath.Join(q.Folder, rel))))
 		}
 		for _, e := range q.Env {
-			if pointsAtPort(port).MatchString(e) {
+			if checks.PointsAtPort(port).MatchString(e) {
 				k, _, _ := strings.Cut(e, "=")
 				found = append(found, fmt.Sprintf("%s (its env %s)", q.Name, k))
 			}

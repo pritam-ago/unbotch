@@ -1,4 +1,4 @@
-package main
+package checks
 
 import (
 	"os/exec"
@@ -13,8 +13,8 @@ import (
 // Two programs of our own on one port, one on 127.0.0.1 and one on 0.0.0.0, as a local mongod
 // and Docker can be on Windows: the check names both.
 func TestHeldTwiceForReal(t *testing.T) {
-	py := python()
-	if !has(py) {
+	py := Python()
+	if !Has(py) {
 		t.Skip("python not installed")
 	}
 	p := testkit.FreePort(t)
@@ -39,7 +39,7 @@ func TestHeldTwiceForReal(t *testing.T) {
 		return c
 	}
 	local, wide := listen("127.0.0.1"), listen("0.0.0.0")
-	msg := doubleHeld(p)
+	msg := DoubleHeld(p)
 	for _, w := range []string{"(PID " + strconv.Itoa(local.Process.Pid) + ") on 127.0.0.1", "(PID " + strconv.Itoa(wide.Process.Pid) + ") on 0.0.0.0"} {
 		if !strings.Contains(msg, w) {
 			t.Errorf("missing %q in %q", w, msg)
@@ -48,7 +48,7 @@ func TestHeldTwiceForReal(t *testing.T) {
 	wide.Process.Kill()
 	wide.Wait()
 	time.Sleep(300 * time.Millisecond)
-	if msg := doubleHeld(p); msg != "" {
+	if msg := DoubleHeld(p); msg != "" {
 		t.Errorf("one left: quiet: %q", msg)
 	}
 }

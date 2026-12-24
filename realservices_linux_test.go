@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -91,7 +92,7 @@ func TestRealServices(t *testing.T) {
 			start := time.Now()
 			var started []startedSvc
 			out := testkit.CaptureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
-			if !strings.Contains(out, container+" is ready") || !listening("127.0.0.1:"+strconv.Itoa(port)) {
+			if !strings.Contains(out, container+" is ready") || !checks.Listening("127.0.0.1:"+strconv.Itoa(port)) {
 				t.Fatalf("first start (%s):\n%s", time.Since(start), out)
 			}
 			t.Logf("%s ready after %s", db.service, time.Since(start).Round(time.Second))
@@ -137,7 +138,7 @@ func TestRealServices(t *testing.T) {
 // Ctrl+C during unbotch up stops the container this run started, and removes nothing.
 func TestRealServicesCtrlC(t *testing.T) {
 	realDocker(t)
-	if !has("script") || !has("node") {
+	if !checks.Has("script") || !checks.Has("node") {
 		t.Skip("needs script and node")
 	}
 	db := realDBs[3] // redis: the quickest to start
@@ -157,7 +158,7 @@ func TestRealServicesCtrlC(t *testing.T) {
 	c.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+cfg)
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdin, _ := c.StdinPipe()
-	var out tail
+	var out checks.Tail
 	c.Stdout, c.Stderr = &out, &out
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
@@ -167,7 +168,7 @@ func TestRealServicesCtrlC(t *testing.T) {
 	stdin.Write([]byte("y\n"))
 	waitOut(t, &out, "api up")
 	if !strings.HasPrefix(inspectState(container), "running") {
-		t.Fatalf("the container runs:\n%s", func() string { b, _ := out.snapshot(); return string(b) }())
+		t.Fatalf("the container runs:\n%s", func() string { b, _ := out.Snapshot(); return string(b) }())
 	}
 	stdin.Write([]byte{3}) // Ctrl+C, typed at the terminal
 	done := make(chan error, 1)
@@ -177,7 +178,7 @@ func TestRealServicesCtrlC(t *testing.T) {
 	case <-time.After(60 * time.Second):
 		t.Fatal("unbotch up didn't end after Ctrl+C")
 	}
-	b, _ := out.snapshot()
+	b, _ := out.Snapshot()
 	t.Logf("the terminal showed:\n%s", b) // evidence: this test is quick when the image is cached
 	if st := inspectState(container); !strings.HasPrefix(st, "exited") {
 		t.Errorf("stopped after Ctrl+C, not removed (%q):\n%s", st, b)
@@ -193,7 +194,7 @@ func TestRealServicesCtrlC(t *testing.T) {
 // unbotch up, answered yes in a real terminal, must end with every part answering.
 func TestRealGumbo(t *testing.T) {
 	realDocker(t)
-	if !has("script") || !has("node") {
+	if !checks.Has("script") || !checks.Has("node") {
 		t.Skip("needs script and node")
 	}
 	mongo, minio, server, client := testkit.FreePort(t), testkit.FreePort(t), testkit.FreePort(t), testkit.FreePort(t)
@@ -264,7 +265,7 @@ Promise.all([reach(port(env.MONGODB_URI)), reach(port(env.S3_ENDPOINT))]).then((
 	c.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+cfg)
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdin, _ := c.StdinPipe()
-	var out tail
+	var out checks.Tail
 	c.Stdout, c.Stderr = &out, &out
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
@@ -283,7 +284,7 @@ Promise.all([reach(port(env.MONGODB_URI)), reach(port(env.S3_ENDPOINT))]).then((
 			t.Errorf("missing %q:\n%s", w, text)
 		}
 	}
-	if !listening("127.0.0.1:"+sv) || !listening("127.0.0.1:"+cl) {
+	if !checks.Listening("127.0.0.1:"+sv) || !checks.Listening("127.0.0.1:"+cl) {
 		t.Errorf("every part answers:\n%s", text)
 	}
 	stdin.Write([]byte{3}) // Ctrl+C
@@ -294,7 +295,7 @@ Promise.all([reach(port(env.MONGODB_URI)), reach(port(env.S3_ENDPOINT))]).then((
 	case <-time.After(90 * time.Second):
 		t.Fatal("unbotch up didn't end after Ctrl+C")
 	}
-	b, _ := out.snapshot()
+	b, _ := out.Snapshot()
 	t.Logf("the terminal showed:\n%s", b)
 	ps, _ := exec.Command("docker", "compose", "-f", compose, "ps", "-a", "--format", "{{.Service}} {{.State}}").CombinedOutput()
 	if strings.Contains(string(ps), "running") || !strings.Contains(string(ps), "mongo") {
@@ -369,7 +370,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 		t.Errorf("same port: one question naming both: %q", q.asked)
 	}
 	kept("same port")
-	if state(cache) != "running" || state(helper) != "running" || !listening("127.0.0.1:"+strconv.Itoa(have)) {
+	if state(cache) != "running" || state(helper) != "running" || !checks.Listening("127.0.0.1:"+strconv.Itoa(have)) {
 		t.Errorf("same port: both run: cache %s, helperdb %s", state(cache), state(helper))
 	}
 	stopServices(started)
@@ -393,7 +394,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 // what this run started is stopped.
 func TestRealCtrlCWhileStartingServices(t *testing.T) {
 	realDocker(t)
-	if !has("script") || !has("node") {
+	if !checks.Has("script") || !checks.Has("node") {
 		t.Skip("needs script and node")
 	}
 	never := "    healthcheck:\n      test: [\"CMD\", \"false\"]\n      interval: 1s\n      retries: 1000\n"
@@ -421,7 +422,7 @@ func TestRealCtrlCWhileStartingServices(t *testing.T) {
 			cmd.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+cfg)
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			stdin, _ := cmd.StdinPipe()
-			var out tail
+			var out checks.Tail
 			cmd.Stdout, cmd.Stderr = &out, &out
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
@@ -448,7 +449,7 @@ func TestRealCtrlCWhileStartingServices(t *testing.T) {
 			case <-time.After(90 * time.Second):
 				t.Fatal("unbotch up didn't end after Ctrl+C")
 			}
-			b, _ := out.snapshot()
+			b, _ := out.Snapshot()
 			t.Logf("the terminal showed:\n%s", b)
 			if ps := dc("ps", "-a", "--format", "{{.Service}} {{.State}}"); strings.Contains(ps, "running") {
 				t.Errorf("started by this run, still running after Ctrl+C:\n%s", ps)

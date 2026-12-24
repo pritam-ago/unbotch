@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // envSampleName is a file that shows which settings a .env needs, without the real values:
@@ -32,7 +34,7 @@ func envSamplesNear(dir string) []envSample {
 	look(dir)
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
-		if e.IsDir() && !notTheApp[e.Name()] && !strings.HasPrefix(e.Name(), ".") {
+		if e.IsDir() && !checks.NotTheApp[e.Name()] && !strings.HasPrefix(e.Name(), ".") {
 			look(filepath.Join(dir, e.Name()))
 		}
 	}
@@ -63,8 +65,8 @@ func relSlash(dir, p string) string {
 
 // createEnvFix offers to create a .env from its sample. It never overwrites one, and never
 // shows a value: they're the sample's, to be filled in.
-func createEnvFix(dir string, s envSample) Fix {
-	return Fix{Desc: fmt.Sprintf("create %s from %s (then fill in the real values)", relSlash(dir, s.target), relSlash(dir, s.sample)),
+func createEnvFix(dir string, s envSample) checks.Fix {
+	return checks.Fix{Desc: fmt.Sprintf("create %s from %s (then fill in the real values)", relSlash(dir, s.target), relSlash(dir, s.sample)),
 		Apply: func() error { return copyNew(s.sample, s.target) }}
 }
 
@@ -80,7 +82,7 @@ func envNamesRead(dir string) []string {
 			return filepath.SkipDir
 		}
 		if e.IsDir() {
-			if p != dir && (notTheApp[e.Name()] || strings.HasPrefix(e.Name(), ".")) {
+			if p != dir && (checks.NotTheApp[e.Name()] || strings.HasPrefix(e.Name(), ".")) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -111,28 +113,28 @@ func envNamesRead(dir string) []string {
 
 // envFileRule: node --env-file=.env, and there's no .env. A sample beside it is offered; without
 // one, the names of the settings the code reads.
-func envFileRule(t *Target, r *Result) *Diagnosis {
-	m := find(`(?m)^node: (\S+): not found`, r.out)
+func envFileRule(t *Target, r *Result) *checks.Diagnosis {
+	m := checks.Find(`(?m)^node: (\S+): not found`, r.out)
 	if m == nil {
 		return nil
 	}
 	file := m[1]
-	d := &Diagnosis{Cause: fmt.Sprintf("node was started with --env-file=%s, and there's no %s", file, file)}
+	d := &checks.Diagnosis{Cause: fmt.Sprintf("node was started with --env-file=%s, and there's no %s", file, file)}
 	want, _ := filepath.Abs(file)
 	for _, s := range envSamplesNear(".") {
 		if got, _ := filepath.Abs(s.target); got == want {
-			d.check("%s shows the settings it needs", relSlash(".", s.sample))
-			d.Fixes = []Fix{createEnvFix(".", s)}
-			d.advise("then fill in the real values in %s", file)
+			d.Check("%s shows the settings it needs", relSlash(".", s.sample))
+			d.Fixes = []checks.Fix{createEnvFix(".", s)}
+			d.Advise("then fill in the real values in %s", file)
 			return d
 		}
 	}
 	if names := envNamesRead("."); len(names) > 0 {
-		d.check("there's no sample of it, but the code reads these settings: %s", strings.Join(names, ", "))
-		d.advise("create %s with the ones the app needs (NAME=value, one a line), and fill in their values", file)
+		d.Check("there's no sample of it, but the code reads these settings: %s", strings.Join(names, ", "))
+		d.Advise("create %s with the ones the app needs (NAME=value, one a line), and fill in their values", file)
 		return d
 	}
-	d.advise("create %s with the settings the app needs (NAME=value, one a line)", file)
+	d.Advise("create %s with the settings the app needs (NAME=value, one a line)", file)
 	return d
 }
 

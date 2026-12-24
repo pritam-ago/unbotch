@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -37,7 +38,7 @@ func TestDockerCost(t *testing.T) {
 // After a crash, plain unbotch: neither its own advice nor the program's suggestion, passed on,
 // may replace an existing container silently.
 func TestRunAdviceKeepsExistingContainer(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	state := testkit.FakeDocker(t)

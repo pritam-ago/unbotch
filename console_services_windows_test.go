@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -14,7 +15,7 @@ import (
 // this run started is stopped, whether unbotch was waiting for a service to be ready or docker
 // compose was still working with only some of them up.
 func TestConsoleCtrlCWhileStartingServices(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	for _, c := range []struct{ name, waitFor string }{

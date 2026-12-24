@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // npmScriptLine is how npm shows the script it runs: "> name@1.0.0 dev" then "> the command".
@@ -22,7 +24,7 @@ var toolPackage = map[string]string{"tsc": "typescript", "ts-node-dev": "ts-node
 
 // npmScriptRule explains a shell error inside an npm script: a command that isn't installed, or
 // a quote left open in the script.
-func npmScriptRule(t *Target, r *Result) *Diagnosis {
+func npmScriptRule(t *Target, r *Result) *checks.Diagnosis {
 	script := ""
 	if m := npmScriptLine.FindStringSubmatch(r.out); m != nil {
 		script = m[1]
@@ -31,44 +33,44 @@ func npmScriptRule(t *Target, r *Result) *Diagnosis {
 		return toolMissing(m[1], script)
 	}
 	if shOpenQuote.MatchString(r.out) && script != "" {
-		d := &Diagnosis{Cause: fmt.Sprintf("the %s script in package.json has a quote that isn't closed", script)}
-		lines := readLines("package.json")
+		d := &checks.Diagnosis{Cause: fmt.Sprintf("the %s script in package.json has a quote that isn't closed", script)}
+		lines := checks.ReadLines("package.json")
 		for i, l := range lines {
 			if strings.Contains(l, `"`+script+`"`) && strings.Contains(l, ":") {
 				d.File, d.Line = "package.json", i+1
 				break
 			}
 		}
-		d.advise("close the quote in the %s script (inside package.json, a quote in a script is written \\\")", script)
+		d.Advise("close the quote in the %s script (inside package.json, a quote in a script is written \\\")", script)
 		return d
 	}
 	return nil
 }
 
 // toolMissing: an npm script runs a command that isn't installed.
-func toolMissing(tool, script string) *Diagnosis {
+func toolMissing(tool, script string) *checks.Diagnosis {
 	pkg := readJSONPkg("package.json")
 	name := tool
 	if p, ok := toolPackage[tool]; ok {
 		name = p
 	}
-	d := &Diagnosis{Cause: tool + " isn't installed"}
+	d := &checks.Diagnosis{Cause: tool + " isn't installed"}
 	if script != "" {
 		d.Cause += fmt.Sprintf(": the %s script runs it", script)
 	}
-	pm := npmTool()
+	pm := checks.NpmTool()
 	listed := pkg != nil && (pkg.Dependencies[name] != "" || pkg.DevDependencies[name] != "")
 	switch {
 	case listed:
-		d.check("package.json lists it, but it isn't installed yet")
-		d.advise("install the project's packages: %s install", pm)
+		d.Check("package.json lists it, but it isn't installed yet")
+		d.Advise("install the project's packages: %s install", pm)
 	case pkg != nil:
-		d.check("package.json doesn't list it, so installing the project's packages won't bring it")
+		d.Check("package.json doesn't list it, so installing the project's packages won't bring it")
 		add := map[string]string{"npm": "npm install --save-dev ", "yarn": "yarn add --dev ", "pnpm": "pnpm add --save-dev "}[pm] + name
-		d.advise("add it to the project: %s", add)
-		d.advise("or, if the project expects it installed for everyone: npm install -g %s", name)
+		d.Advise("add it to the project: %s", add)
+		d.Advise("or, if the project expects it installed for everyone: npm install -g %s", name)
 	default:
-		d.advise("install it: npm install --save-dev %s", name)
+		d.Advise("install it: npm install --save-dev %s", name)
 	}
 	return d
 }

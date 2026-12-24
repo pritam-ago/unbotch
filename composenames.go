@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // A compose service's name (mongo, redis) is an address only inside Docker's network. In .env
@@ -47,7 +49,7 @@ func envKeyNaming(root, dir, host string) string {
 	re := regexp.MustCompile(`(?i)(?:^|//|@|,)` + regexp.QuoteMeta(host) + `(?::\d+|/|$|,|\?)`)
 	for _, name := range envFilesOf {
 		f := filepath.Join(root, dir, name)
-		for i, l := range readLines(f) {
+		for i, l := range checks.ReadLines(f) {
 			k, v, ok := strings.Cut(strings.TrimSpace(l), "=")
 			if ok && !strings.HasPrefix(k, "#") && re.MatchString(strings.Trim(strings.TrimSpace(v), `"'`)) {
 				return fmt.Sprintf("%s:%d %s", filepath.ToSlash(filepath.Join(dir, name)), i+1, strings.TrimSpace(k))
@@ -68,7 +70,7 @@ func envLineWith(root, from, host, newHost string, port int) string {
 		return ""
 	}
 	n, _ := strconv.Atoi(m[2])
-	lines := readLines(filepath.Join(root, filepath.FromSlash(m[1])))
+	lines := checks.ReadLines(filepath.Join(root, filepath.FromSlash(m[1])))
 	if n < 1 || n > len(lines) {
 		return ""
 	}
@@ -136,7 +138,7 @@ func composeNameNote(root, dir, file string, c composeSvc, host string, port int
 // envValue is the value on line n of file (relative to root).
 func envValue(root, file, n string) string {
 	i, _ := strconv.Atoi(n)
-	lines := readLines(filepath.Join(root, filepath.FromSlash(file)))
+	lines := checks.ReadLines(filepath.Join(root, filepath.FromSlash(file)))
 	if i < 1 || i > len(lines) {
 		return ""
 	}
@@ -154,14 +156,14 @@ func envSettingsFor(path string) []string {
 	}
 	var out []string
 	for _, name := range envFilesOf {
-		for _, l := range readLines(name) {
+		for _, l := range checks.ReadLines(name) {
 			k, v, ok := strings.Cut(strings.TrimSpace(l), "=")
 			v = clean(strings.Trim(strings.TrimSpace(v), `"'`))
 			if !ok || strings.HasPrefix(k, "#") || len(v) < 2 {
 				continue
 			}
 			if v == path || strings.HasPrefix(v, path+"/") || strings.HasPrefix(path, v+"/") {
-				if s := strings.TrimSpace(k) + " in " + name; !contains(out, s) && len(out) < 3 {
+				if s := strings.TrimSpace(k) + " in " + name; !checks.Contains(out, s) && len(out) < 3 {
 					out = append(out, s)
 				}
 			}
@@ -171,9 +173,9 @@ func envSettingsFor(path string) []string {
 }
 
 // tracePathToEnv adds to d the .env settings a path comes from, and what to do about them.
-func tracePathToEnv(d *Diagnosis, path string) {
+func tracePathToEnv(d *checks.Diagnosis, path string) {
 	if s := envSettingsFor(path); len(s) > 0 {
-		d.check("that path comes from %s", strings.Join(s, ", "))
-		d.advise("set it to a folder this user can create and write to, like one inside the project")
+		d.Check("that path comes from %s", strings.Join(s, ", "))
+		d.Advise("set it to a folder this user can create and write to, like one inside the project")
 	}
 }

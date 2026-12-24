@@ -1,4 +1,6 @@
-package main
+// Package checks looks at the machine before unbotch says anything: ports, processes, files and tools,
+// and "couldn't check" when it can't tell. A Diagnosis, with its Fixes, is how the answer is given.
+package checks
 
 import (
 	"fmt"
@@ -8,7 +10,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
-type options struct{ yes, dry bool }
+type Options struct{ Yes, Dry bool }
 
 // Fix is one change unbotch can make. Safe ones may run under -y.
 type Fix struct {
@@ -25,22 +27,22 @@ type Diagnosis struct {
 	Checks []string // facts verified on this machine
 	Advice []string // things only the programmer can do
 	Fixes  []Fix
-	ok     bool
-	live   bool // found while the program still runs
-	echo   bool // no rule knew it: the cause only repeats the program's own error
+	Ok     bool
+	Live   bool // found while the program still runs
+	Echo   bool // no rule knew it: the cause only repeats the program's own error
 }
 
-func (d *Diagnosis) check(f string, a ...any) { d.Checks = append(d.Checks, fmt.Sprintf(f, a...)) }
+func (d *Diagnosis) Check(f string, a ...any) { d.Checks = append(d.Checks, fmt.Sprintf(f, a...)) }
 
-func (d *Diagnosis) advise(f string, a ...any) {
+func (d *Diagnosis) Advise(f string, a ...any) {
 	d.Advice = append(d.Advice, fmt.Sprintf(f, a...))
 }
 
-func (d *Diagnosis) print(took time.Duration) {
+func (d *Diagnosis) Print(took time.Duration) {
 	head := term.Red("\nWhy it failed: ")
-	if d.ok {
+	if d.Ok {
 		head = term.Green("\nOK: ")
-	} else if d.live {
+	} else if d.Live {
 		head = term.Yellow("\nWhile it runs: ")
 	}
 	term.Say(head + d.Cause)
@@ -54,7 +56,7 @@ func (d *Diagnosis) print(took time.Duration) {
 	for _, a := range d.Advice {
 		term.Say("  " + term.Bold(term.Accent("try")) + "      " + term.Accent(a))
 	}
-	if !d.ok && len(d.Fixes) == 0 && !d.echo && !strings.HasPrefix(d.Cause, "I don't recognise") {
+	if !d.Ok && len(d.Fixes) == 0 && !d.Echo && !strings.HasPrefix(d.Cause, "I don't recognise") {
 		term.Say(term.Dim("  I can only explain this one: the change is yours to make"))
 	}
 	if took > 0 {
@@ -68,12 +70,12 @@ func (d *Diagnosis) print(took time.Duration) {
 
 func snippet(file string, line int) string {
 	name := file
-	if r := relPath(file); r != "" {
+	if r := RelPath(file); r != "" {
 		name = r
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "  %s:%d", name, line)
-	lines := readLines(file)
+	lines := ReadLines(file)
 	for i := line - 2; i <= line+1; i++ {
 		if i < 1 || i > len(lines) {
 			continue
@@ -106,16 +108,16 @@ func askFix(f Fix) term.Answer {
 	return a
 }
 
-// chooseFix picks the fix to apply: the first safe one under -y, or the first the user
+// ChooseFix picks the fix to apply: the first safe one under -y, or the first the user
 // accepts. A refused fix isn't offered again. It returns nil when every fix was refused,
 // or nobody is there to answer.
-func chooseFix(d *Diagnosis, tried map[string]bool, o options) *Fix {
+func ChooseFix(d *Diagnosis, tried map[string]bool, o Options) *Fix {
 	for i := range d.Fixes {
 		f := &d.Fixes[i]
 		if tried[f.Desc] {
 			continue
 		}
-		if o.yes && f.Safe {
+		if o.Yes && f.Safe {
 			return f
 		}
 		switch askFix(*f) {

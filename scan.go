@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // scanProject works out a plan for the folder root by reading its files. It never runs
@@ -111,7 +113,7 @@ func grepIn(root, dir string, depth int, exts []string, re *regexp.Regexp) (stri
 			}
 			return nil
 		}
-		if !contains(exts, filepath.Ext(p)) || testFile.MatchString(e.Name()) {
+		if !checks.Contains(exts, filepath.Ext(p)) || testFile.MatchString(e.Name()) {
 			return nil // tests start their own servers, on their own ports
 		}
 		if st, _ := e.Info(); st == nil || st.Size() > 1<<20 {
@@ -160,7 +162,7 @@ var servicePort = map[string]string{"postgres": "5432", "mysql": "3306", "redis"
 
 // needFrom adds a service the part needs, with why.
 func (p *Part) needFrom(service, why string) {
-	if service == "" || contains(p.Needs, service) {
+	if service == "" || checks.Contains(p.Needs, service) {
 		return
 	}
 	p.Needs = append(p.Needs, service)
@@ -176,7 +178,7 @@ var localURL = regexp.MustCompile(`(?i)^(mongodb(?:\+srv)?|postgres(?:ql)?|mysql
 // envNeeds reads local service addresses from the folder's .env, or .env.example in a fresh clone.
 func envNeeds(root, dir string, p *Part) {
 	for _, f := range []string{".env", ".env.example", ".env.sample", ".env.local"} {
-		env := parseEnvFile(filepath.Join(root, dir, f))
+		env := checks.ParseEnvFile(filepath.Join(root, dir, f))
 		var keys []string
 		for k := range env {
 			keys = append(keys, k)
@@ -190,7 +192,7 @@ func envNeeds(root, dir string, p *Part) {
 			scheme := map[string]string{"mongodb": "mongodb", "mongodb+srv": "mongodb", "postgres": "postgres", "postgresql": "postgres",
 				"mysql": "mysql", "redis": "redis", "amqp": "rabbitmq", "kafka": "kafka"}[strings.ToLower(m[1])]
 			if scheme == "" {
-				for _, s := range sortedKeys(servicePort) {
+				for _, s := range checks.SortedKeys(servicePort) {
 					if servicePort[s] == m[3] {
 						scheme = s
 					}
@@ -207,7 +209,7 @@ func envNeeds(root, dir string, p *Part) {
 // envPort reads PORT from the folder's .env files.
 func envPort(root, dir string) (int, string) {
 	for _, f := range []string{".env", ".env.example", ".env.sample", ".env.local"} {
-		env := parseEnvFile(filepath.Join(root, dir, f))
+		env := checks.ParseEnvFile(filepath.Join(root, dir, f))
 		for _, k := range []string{"PORT", "HTTP_PORT", "SERVER_PORT", "APP_PORT", "API_PORT", "WEB_PORT"} { // the program's own, not a database's
 			if n, err := strconv.Atoi(env[k]); err == nil && n > 0 {
 				return n, filepath.ToSlash(filepath.Join(dir, f)) + " " + k
@@ -359,7 +361,7 @@ func scanNode(root, dir string) ([]*Part, bool) {
 		p.Test = run("test")
 		p.guess("test", `package.json script "test"`)
 	}
-	for _, dep := range sortedKeys(nodeServices) {
+	for _, dep := range checks.SortedKeys(nodeServices) {
 		if pkg.has(dep) {
 			p.needFrom(nodeServices[dep], "package "+dep)
 		}
@@ -369,7 +371,7 @@ func scanNode(root, dir string) ([]*Part, bool) {
 		schema = pkg.Prisma.Schema
 	}
 	if s := readIn(root, dir, schema); s != "" {
-		if m := find(`provider\s*=\s*"(postgresql|mysql|mongodb)"`, s); m != nil {
+		if m := checks.Find(`provider\s*=\s*"(postgresql|mysql|mongodb)"`, s); m != nil {
 			p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql", "mongodb": "mongodb"}[m[1]], filepath.ToSlash(schema))
 		}
 	}
@@ -390,15 +392,15 @@ func scanNode(root, dir string) ([]*Part, bool) {
 	}
 
 	// The port: the dev script, .env, the server's code, then the dev server's default.
-	if m := find(`(?:--port[= ]|-p )(\d{2,5})\b`, pkg.Scripts[p.script]); m != nil {
-		p.Port = atoi(m[1])
+	if m := checks.Find(`(?:--port[= ]|-p )(\d{2,5})\b`, pkg.Scripts[p.script]); m != nil {
+		p.Port = checks.Atoi(m[1])
 		p.guess("port", "the run script")
 	} else if n, why := envPort(root, dir); n > 0 {
 		p.Port = n
 		p.guess("port", why)
 	} else if f, l, m := grepIn(root, dir, 2, []string{".js", ".ts", ".mjs", ".cjs"},
 		regexp.MustCompile(`(?:\.listen\(\s*(?:process\.env\.PORT\s*(?:\|\||\?\?)\s*)?|\bPORT\b[^\n;]*?(?:\|\||\?\?|=)\s*)['"]?(\d{4,5})\b`)); f != "" {
-		p.Port = atoi(m[1])
+		p.Port = checks.Atoi(m[1])
 		p.guess("port", fmt.Sprintf("%s:%d", f, l))
 	} else {
 		for _, d := range nodeDevPorts {
@@ -411,15 +413,15 @@ func scanNode(root, dir string) ([]*Part, bool) {
 	}
 	if p.role == "frontend" { // where it sends API calls
 		if m := nodeTalksTo.FindStringSubmatch(pkg.Proxy); m != nil {
-			p.talksTo, p.talksFrom = atoi(m[1]), "package.json proxy"
+			p.talksTo, p.talksFrom = checks.Atoi(m[1]), "package.json proxy"
 		} else if f, _, m := grepIn(root, dir, 1, []string{".js", ".ts", ".mjs"}, regexp.MustCompile(`(?:target|proxy)\W.*(?:localhost|127\.0\.0\.1):(\d{2,5})`)); f != "" {
-			p.talksTo, p.talksFrom = atoi(m[1]), f
+			p.talksTo, p.talksFrom = checks.Atoi(m[1]), f
 		} else {
 			for _, f := range []string{".env", ".env.example", ".env.local", ".env.development"} {
-				env := parseEnvFile(filepath.Join(root, dir, f))
-				for _, k := range sortedKeys(env) {
+				env := checks.ParseEnvFile(filepath.Join(root, dir, f))
+				for _, k := range checks.SortedKeys(env) {
 					if m := nodeTalksTo.FindStringSubmatch(env[k]); m != nil {
-						p.talksTo, p.talksFrom = atoi(m[1]), filepath.ToSlash(filepath.Join(dir, f))
+						p.talksTo, p.talksFrom = checks.Atoi(m[1]), filepath.ToSlash(filepath.Join(dir, f))
 					}
 				}
 			}
@@ -529,7 +531,7 @@ func mainImports(root, dir, modPath, main string) string {
 
 // goImportBlock gives the import lines of a Go file.
 func goImportBlock(src string) string {
-	if m := find(`(?s)\nimport \((.*?)\)`, "\n"+src); m != nil {
+	if m := checks.Find(`(?s)\nimport \((.*?)\)`, "\n"+src); m != nil {
 		return m[1]
 	}
 	var b strings.Builder
@@ -582,7 +584,7 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		}
 	}
 	modName, modPath := "", ""
-	if m := find(`(?m)^module\s+(\S+)`, mod); m != nil {
+	if m := checks.Find(`(?m)^module\s+(\S+)`, mod); m != nil {
 		modPath = m[1]
 		parts := strings.Split(m[1], "/")
 		modName = parts[len(parts)-1]
@@ -601,7 +603,7 @@ func scanGo(root, dir string) ([]*Part, bool) {
 			existsIn(base, rel, "go.mod") || strings.Count(filepath.ToSlash(rel), "/") >= 3) {
 			return filepath.SkipDir // another module has its own go.mod and is scanned on its own
 		}
-		if hasMain(p) {
+		if checks.HasMain(p) {
 			mains = append(mains, filepath.ToSlash(rel))
 		}
 		return nil
@@ -625,7 +627,7 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		if anyService(goImports(root, dir)) {                                           // the code shows its drivers: follow this program's own imports
 			direct = mainImports(root, dir, modPath, m)
 		}
-		for _, path := range sortedKeys(goServices) {
+		for _, path := range checks.SortedKeys(goServices) {
 			if strings.Contains(direct, path) {
 				p.needFrom(goServices[path], "go.mod requires "+path)
 			}
@@ -633,19 +635,19 @@ func scanGo(root, dir string) ([]*Part, bool) {
 		envNeeds(root, dir, p)
 		mainDir := filepath.ToSlash(filepath.Join(dir, m))
 		if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goListen); f != "" {
-			p.Port = atoi(sub[1])
+			p.Port = checks.Atoi(sub[1])
 			p.guess("port", fmt.Sprintf("%s:%d", f, l))
 		} else if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goFlagPort); f != "" {
-			p.Port = atoi(sub[1])
+			p.Port = checks.Atoi(sub[1])
 			p.guess("port", fmt.Sprintf("%s:%d, a flag's default", f, l))
 		} else if f, l, sub := grepIn(root, mainDir, 1, []string{".go"}, goPortLit); f != "" {
-			p.Port = atoi(sub[1])
+			p.Port = checks.Atoi(sub[1])
 			p.guess("port", fmt.Sprintf("%s:%d", f, l))
 		} else if f, l, _ := grepIn(root, mainDir, 1, []string{".go"}, regexp.MustCompile(`\.Run\(\s*\)`)); f != "" && strings.Contains(mod+readIn(root, mainDir, filepath.Base(f)), "gin-gonic/gin") {
 			p.Port = 8080
 			p.guess("port", fmt.Sprintf("gin's default, from %s:%d", f, l))
 		} else if f, l, sub := grepIn(root, mainDir, 1, configExts, configPort); f != "" {
-			p.Port = atoi(sub[1])
+			p.Port = checks.Atoi(sub[1])
 			p.guess("port", fmt.Sprintf("%s:%d", f, l))
 		} else if n, why := envPort(root, dir); n > 0 {
 			p.Port = n
@@ -657,7 +659,7 @@ func scanGo(root, dir string) ([]*Part, bool) {
 					exts = configExts
 				}
 				if f, l, sub := grepIn(root, dir, 3, exts, re); f != "" {
-					p.Port = atoi(sub[1])
+					p.Port = checks.Atoi(sub[1])
 					p.guess("port", fmt.Sprintf("%s:%d", f, l))
 					break
 				}
@@ -783,8 +785,8 @@ func scanPython(root, dir string) ([]*Part, bool) {
 		p.guess("port", "Flask's default")
 		if strings.Contains(src, "__main__") && strings.Contains(src, ".run(") {
 			p.Run = "python " + filepath.ToSlash(rel)
-			if m := find(`\.run\([^)]*port\s*=\s*(\d{2,5})`, src); m != nil {
-				p.Port = atoi(m[1])
+			if m := checks.Find(`\.run\([^)]*port\s*=\s*(\d{2,5})`, src); m != nil {
+				p.Port = checks.Atoi(m[1])
 				p.guess("port", f)
 			}
 		} else {
@@ -797,7 +799,7 @@ func scanPython(root, dir string) ([]*Part, bool) {
 		}
 		p.guess("run", "Flask app in "+f)
 		for _, e := range []string{".flaskenv", ".env"} { // flask run reads FLASK_APP from these itself
-			if app := parseEnvFile(filepath.Join(root, dir, e))["FLASK_APP"]; app != "" {
+			if app := checks.ParseEnvFile(filepath.Join(root, dir, e))["FLASK_APP"]; app != "" {
 				p.Run = "flask run"
 				p.guess("run", e+" FLASK_APP="+app)
 				break
@@ -871,15 +873,15 @@ func scanJava(root, dir string) ([]*Part, bool) {
 		p.guess("run", "Spring Boot in "+file)
 		p.guess("port", "Spring Boot's default")
 		res := filepath.Join("src", "main", "resources")
-		if m := find(`(?m)^server\.port\s*=\s*(\d+)`, readIn(root, dir, filepath.Join(res, "application.properties"))); m != nil {
-			p.Port = atoi(m[1])
+		if m := checks.Find(`(?m)^server\.port\s*=\s*(\d+)`, readIn(root, dir, filepath.Join(res, "application.properties"))); m != nil {
+			p.Port = checks.Atoi(m[1])
 			p.guess("port", "application.properties")
-		} else if m := find(`(?m)^server:\s*\n(?:\s+.*\n)*?\s+port:\s*(\d+)`, readIn(root, dir, filepath.Join(res, "application.yml"))); m != nil {
-			p.Port = atoi(m[1])
+		} else if m := checks.Find(`(?m)^server:\s*\n(?:\s+.*\n)*?\s+port:\s*(\d+)`, readIn(root, dir, filepath.Join(res, "application.yml"))); m != nil {
+			p.Port = checks.Atoi(m[1])
 			p.guess("port", "application.yml")
 		}
 		for _, f := range []string{"application.properties", "application.yml"} {
-			if m := find(`jdbc:(postgresql|mysql)://(?:localhost|127\.0\.0\.1)`, readIn(root, dir, filepath.Join(res, f))); m != nil {
+			if m := checks.Find(`jdbc:(postgresql|mysql)://(?:localhost|127\.0\.0\.1)`, readIn(root, dir, filepath.Join(res, f))); m != nil {
 				p.needFrom(map[string]string{"postgresql": "postgres", "mysql": "mysql"}[m[1]], f)
 			}
 		}
@@ -889,7 +891,7 @@ func scanJava(root, dir string) ([]*Part, bool) {
 	case pom != "" && mainFile != "" && regexp.MustCompile(`<mainClass>|Main-Class`).MatchString(pom):
 		src := readIn(root, ".", mainFile)
 		class := strings.TrimSuffix(filepath.Base(mainFile), filepath.Ext(mainFile))
-		if m := find(`(?m)^package\s+([\w.]+)`, src); m != nil {
+		if m := checks.Find(`(?m)^package\s+([\w.]+)`, src); m != nil {
 			class = m[1] + "." + class
 		}
 		p.Run = tool + " compile exec:java -Dexec.mainClass=" + class
@@ -924,7 +926,7 @@ func scanRust(root, dir string) ([]*Part, bool) {
 		p.guess(k, "Cargo.toml with a binary")
 	}
 	if f, l, m := grepIn(root, dir, 3, []string{".rs"}, regexp.MustCompile(`"(?:[\d.]+|localhost|\[::\])?:(\d{4,5})"`)); f != "" {
-		p.Port, p.role = atoi(m[1]), "backend"
+		p.Port, p.role = checks.Atoi(m[1]), "backend"
 		p.guess("port", fmt.Sprintf("%s:%d", f, l))
 	}
 	for _, s := range []struct{ dep, svc string }{{"postgres", "postgres"}, {"mysql", "mysql"}, {"mongodb", "mongodb"}, {"redis", "redis"}} {
@@ -938,7 +940,7 @@ func scanRust(root, dir string) ([]*Part, bool) {
 func scanC(root, dir string) ([]*Part, bool) {
 	p := &Part{Name: partName(dir, filepath.Base(root)), Folder: dir}
 	if cm := readIn(root, dir, "CMakeLists.txt"); cm != "" {
-		m := find(`add_executable\(\s*([\w.-]+)`, cm)
+		m := checks.Find(`add_executable\(\s*([\w.-]+)`, cm)
 		if m == nil {
 			return nil, strings.Contains(cm, "add_library")
 		}
@@ -1018,7 +1020,7 @@ func readmeSetup(root string, pl *Plan) {
 				cmd := strings.TrimSpace(strings.TrimPrefix(t, "$"))
 				if !(inCode || strings.HasPrefix(t, "$ ")) || !setupWord.MatchString(cmd) || !commandLike.MatchString(cmd) ||
 					strings.ContainsAny(cmd, "#<>") || notSetup.MatchString(cmd) || placeholder.MatchString(cmd) ||
-					!scriptExists(root, p.Folder, cmd) || contains(p.Setup, cmd) {
+					!scriptExists(root, p.Folder, cmd) || checks.Contains(p.Setup, cmd) {
 					continue
 				}
 				p.Setup = append(p.Setup, cmd)
@@ -1053,7 +1055,7 @@ func rootStartsAll(root string, pl *Plan) {
 		}
 		folded = append(folded, p.Folder)
 		for _, n := range append([]int{p.Port}, p.MorePorts...) { // the root script starts it, so its ports are the root's too
-			if n > 0 && n != top.Port && !containsInt(top.MorePorts, n) {
+			if n > 0 && n != top.Port && !checks.ContainsInt(top.MorePorts, n) {
 				top.MorePorts = append(top.MorePorts, n)
 				top.guess("port", top.Why["port"]+fmt.Sprintf("; %d from %s (%s)", n, p.Folder, p.Why["port"]))
 			}
@@ -1084,7 +1086,7 @@ func hasTestFiles(dir string) bool {
 			return filepath.SkipDir
 		}
 		if e.IsDir() {
-			if p != dir && (notTheApp[e.Name()] || strings.HasPrefix(e.Name(), ".")) {
+			if p != dir && (checks.NotTheApp[e.Name()] || strings.HasPrefix(e.Name(), ".")) {
 				return filepath.SkipDir
 			}
 			return nil

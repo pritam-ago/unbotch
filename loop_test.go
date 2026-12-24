@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -41,7 +42,7 @@ func TestAskStopPortOwner(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			p := testkit.FreePort(t)
 			testkit.StartPy(t, testkit.ListenPy, strconv.Itoa(p))
-			for i := 0; i < 100 && !listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+			for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
 				time.Sleep(100 * time.Millisecond)
 			}
 			testkit.InDir(t, testkit.Setup(t, map[string]string{"s.js": "require('http').createServer().listen(process.env.PORT || " + strconv.Itoa(p) + ")\n"}))
@@ -49,14 +50,14 @@ func TestAskStopPortOwner(t *testing.T) {
 			busy := &Result{exit: 1, out: "Error: listen EADDRINUSE: address already in use 127.0.0.1:" + strconv.Itoa(p) + "\n"}
 			run, _ := results(busy)
 			tg := &Target{Lang: "node", Cmd: []string{"node", "s.js"}, runner: run}
-			if code := loop(tg, options{}); code != c.exit {
+			if code := loop(tg, checks.Options{}); code != c.exit {
 				t.Errorf("exit %d, want %d", code, c.exit)
 			}
 			if len(s.asked) != c.asked {
 				t.Errorf("asked %d questions, want %d: %q", len(s.asked), c.asked, s.asked)
 			}
 			time.Sleep(300 * time.Millisecond)
-			if stopped := !listening("127.0.0.1:" + strconv.Itoa(p)); stopped != c.stopped {
+			if stopped := !checks.Listening("127.0.0.1:" + strconv.Itoa(p)); stopped != c.stopped {
 				t.Errorf("holder stopped: %v, want %v", stopped, c.stopped)
 			}
 		})
@@ -79,10 +80,10 @@ func TestAskLiveFixAfterCtrlC(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			withInput(t, c.input)
 			applied := false
-			live := &Diagnosis{Cause: "it couldn't connect to 127.0.0.1:5432", live: true,
-				Fixes: []Fix{{Desc: "run it again now that 127.0.0.1:5432 is up", Safe: true, Apply: func() error { applied = true; return nil }}}}
+			live := &checks.Diagnosis{Cause: "it couldn't connect to 127.0.0.1:5432", Live: true,
+				Fixes: []checks.Fix{{Desc: "run it again now that 127.0.0.1:5432 is up", Safe: true, Apply: func() error { applied = true; return nil }}}}
 			run, n := results(&Result{exit: 130, interrupted: true, live: live})
-			if code := loop(&Target{runner: run}, options{}); code != c.exit || applied != c.applied {
+			if code := loop(&Target{runner: run}, checks.Options{}); code != c.exit || applied != c.applied {
 				t.Errorf("exit %d, applied %v; want %d, %v", code, applied, c.exit, c.applied)
 			}
 			if c.applied && *n != 2 {
@@ -94,7 +95,7 @@ func TestAskLiveFixAfterCtrlC(t *testing.T) {
 
 // Installing declared packages: npm install of a local package, so nothing is downloaded.
 func TestAskInstall(t *testing.T) {
-	if !has("npm") {
+	if !checks.Has("npm") {
 		t.Skip("npm not installed")
 	}
 	for _, c := range []struct {
@@ -113,7 +114,7 @@ func TestAskInstall(t *testing.T) {
 			testkit.InDir(t, dir)
 			s := withInput(t, c.input)
 			run, _ := results(&Result{exit: 1, out: "Error: Cannot find module 'unbotch-test-dep'\nRequire stack:\n- " + filepath.Join(dir, "i.js") + "\n"})
-			loop(&Target{Lang: "node", Cmd: []string{"npm", "start"}, runner: run}, options{})
+			loop(&Target{Lang: "node", Cmd: []string{"npm", "start"}, runner: run}, checks.Options{})
 			if len(s.asked) != 1 || !strings.Contains(s.asked[0], "Apply it") {
 				t.Errorf("questions: %q", s.asked)
 			}

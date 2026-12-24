@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -236,7 +237,7 @@ func runBreak(t *testing.T, c breakCase) breakResult {
 	// Each question is answered on its own: yes, but never to stopping a process.
 	stdin, _ := cmd.StdinPipe()
 	stderr, _ := cmd.StderrPipe()
-	var out tail // both streams write to it at once: tail takes a lock
+	var out checks.Tail // both streams write to it at once: tail takes a lock
 	cmd.Stdout = &out
 	cmd.WaitDelay = 5 * time.Second
 	done := make(chan error, 1)
@@ -261,11 +262,11 @@ func runBreak(t *testing.T, c breakCase) breakResult {
 	select {
 	case <-done:
 	case <-time.After(120 * time.Second):
-		stopTree(cmd.Process.Pid)
+		checks.StopTree(cmd.Process.Pid)
 		<-done
 	}
-	raw, _ := out.snapshot()
-	text := ansi.ReplaceAllString(string(raw), "")
+	raw, _ := out.Snapshot()
+	text := checks.Ansi.ReplaceAllString(string(raw), "")
 	why := regexp.MustCompile(`(?s)Why it failed: .*`).FindString(text)
 	if i := strings.Index(why, "\n> "); i > 0 {
 		why = why[:i] // the first diagnosis only

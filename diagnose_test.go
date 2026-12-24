@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -55,19 +56,19 @@ func TestProgNames(t *testing.T) {
 		{[]string{"./server", "-p", "80"}, "server"},
 	} {
 		got := (&Target{Cmd: c.cmd}).progNames()
-		if (c.want == "") != (got == nil) || (c.want != "" && !contains(got, c.want)) {
+		if (c.want == "") != (got == nil) || (c.want != "" && !checks.Contains(got, c.want)) {
 			t.Errorf("%v: got %q, want %q", c.cmd, got, c.want)
 		}
 	}
-	if !sameProg("server.exe", []string{"server"}) || !sameProg("unbotch-test", []string{"unbotch-test-server-app"}) || sameProg("node", []string{"server"}) {
+	if !checks.SameProg("server.exe", []string{"server"}) || !checks.SameProg("unbotch-test", []string{"unbotch-test-server-app"}) || checks.SameProg("node", []string{"server"}) {
 		t.Error("sameProg")
 	}
 }
 
 // Uses a port this test has just found free, so a real server on this machine can't answer.
 func TestServiceNotRunning(t *testing.T) {
-	py := python()
-	if !has(py) {
+	py := checks.Python()
+	if !checks.Has(py) {
 		t.Skip("python not installed")
 	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")

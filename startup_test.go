@@ -9,27 +9,28 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // startUp starts unbotch up in dir and waits until out says ready.
-func startUp(t *testing.T, dir string, attr *syscall.SysProcAttr, args ...string) (*exec.Cmd, *tail) {
+func startUp(t *testing.T, dir string, attr *syscall.SysProcAttr, args ...string) (*exec.Cmd, *checks.Tail) {
 	return startUpUntil(t, dir, attr, " ready ", args...)
 }
 
 // startUpUntil starts unbotch up in dir and waits until out has until.
-func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until string, args ...string) (*exec.Cmd, *tail) {
-	var out tail
+func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until string, args ...string) (*exec.Cmd, *checks.Tail) {
+	var out checks.Tail
 	c := exec.Command(testkit.Bin(), append([]string{"up"}, args...)...)
 	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, &out, &out, attr
 	c.WaitDelay = 5 * time.Second // a leftover holding the output open mustn't hang the test
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { stopTree(c.Process.Pid) })
+	t.Cleanup(func() { checks.StopTree(c.Process.Pid) })
 	for i := 0; i < 900; i++ {
-		if b, _ := out.snapshot(); strings.Contains(string(b), until) {
-			tree := procTree(c.Process.Pid) // whatever happens next, these are this test's to stop
+		if b, _ := out.Snapshot(); strings.Contains(string(b), until) {
+			tree := checks.ProcTree(c.Process.Pid) // whatever happens next, these are this test's to stop
 			t.Cleanup(func() {
 				for pid := range tree {
 					if p, err := os.FindProcess(pid); err == nil && testkit.Alive(pid) {
@@ -41,13 +42,13 @@ func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until str
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	b, _ := out.snapshot()
+	b, _ := out.Snapshot()
 	t.Fatalf("no %q after 90s:\n%s", until, b)
 	return nil, nil
 }
 
 // newUpCmd makes an unbotch up in dir, in its own process group, writing to out.
-func newUpCmd(dir string, out *tail) *exec.Cmd {
+func newUpCmd(dir string, out *checks.Tail) *exec.Cmd {
 	c := exec.Command(testkit.Bin(), "up")
 	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, out, out, testkit.NewGroup()
 	c.WaitDelay = 5 * time.Second
@@ -64,7 +65,7 @@ func leftovers(tree map[int]bool, port int) []string {
 				left = append(left, "PID "+strconv.Itoa(pid))
 			}
 		}
-		if listening("127.0.0.1:" + strconv.Itoa(port)) {
+		if checks.Listening("127.0.0.1:" + strconv.Itoa(port)) {
 			left = append(left, "port "+strconv.Itoa(port))
 		}
 		if len(left) == 0 {
@@ -86,7 +87,7 @@ func noneLeft(tree map[int]bool, ports ...int) []string {
 			}
 		}
 		for _, p := range ports {
-			if listening("127.0.0.1:" + strconv.Itoa(p)) {
+			if checks.Listening("127.0.0.1:" + strconv.Itoa(p)) {
 				left = append(left, "port "+strconv.Itoa(p))
 			}
 		}
@@ -103,7 +104,7 @@ func stopUp(t *testing.T, up interface {
 	Wait() error
 }, pid int, ports ...int) []string {
 	time.Sleep(time.Second) // let late children start, so they're in the snapshot
-	tree := procTree(pid)
+	tree := checks.ProcTree(pid)
 	if err := testkit.Interrupt(pid); err != nil {
 		t.Skip("can't send Ctrl+C here: ", err)
 	}
@@ -112,29 +113,29 @@ func stopUp(t *testing.T, up interface {
 }
 
 // startUpLong is startUpUntil with time for npm install: 5 minutes.
-func startUpLong(t *testing.T, dir, until string) (*exec.Cmd, *tail) {
-	var out tail
+func startUpLong(t *testing.T, dir, until string) (*exec.Cmd, *checks.Tail) {
+	var out checks.Tail
 	c := newUpCmd(dir, &out)
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { stopTree(c.Process.Pid) })
+	t.Cleanup(func() { checks.StopTree(c.Process.Pid) })
 	for i := 0; i < 3000; i++ {
-		if b, _ := out.snapshot(); strings.Contains(string(b), until) {
+		if b, _ := out.Snapshot(); strings.Contains(string(b), until) {
 			return c, &out
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	b, _ := out.snapshot()
+	b, _ := out.Snapshot()
 	t.Fatalf("no %q after 5 minutes:\n%s", until, b)
 	return nil, nil
 }
 
 // waitOut waits until out has every one of want, up to 90s.
-func waitOut(t *testing.T, out *tail, want ...string) string {
+func waitOut(t *testing.T, out *checks.Tail, want ...string) string {
 	t.Helper()
 	for i := 0; i < 900; i++ {
-		b, _ := out.snapshot()
+		b, _ := out.Snapshot()
 		ok := true
 		for _, w := range want {
 			ok = ok && strings.Contains(string(b), w)
@@ -144,7 +145,7 @@ func waitOut(t *testing.T, out *tail, want ...string) string {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	b, _ := out.snapshot()
+	b, _ := out.Snapshot()
 	t.Fatalf("waited 90s for %q:\n%s", want, b)
 	return ""
 }

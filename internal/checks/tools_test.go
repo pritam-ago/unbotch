@@ -1,4 +1,4 @@
-package main
+package checks
 
 import (
 	"os"
@@ -19,7 +19,7 @@ func TestVenvPythonInBin(t *testing.T) {
 	wd, _ := os.Getwd()
 	os.Chdir(dir)
 	defer os.Chdir(wd)
-	if got := venvPython(); got == "" || filepath.Base(filepath.Dir(got)) != "bin" {
+	if got := VenvPython(); got == "" || filepath.Base(filepath.Dir(got)) != "bin" {
 		t.Errorf("got %q", got)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -18,7 +19,7 @@ func upSay(p *upPart, step, msg string) {
 
 // stepMark is a check mark or a cross, and a space, for the steps that end well or badly.
 func stepMark(step, msg string) string {
-	plain := ansi.ReplaceAllString(msg, "")
+	plain := checks.Ansi.ReplaceAllString(msg, "")
 	switch {
 	case step == "ready" && !strings.Contains(plain, "isn't connected"), step == "check" && plain == "ok",
 		strings.HasPrefix(plain, "passed"):

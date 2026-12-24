@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -23,7 +24,7 @@ func mapRace() map[string]string {
 // for -race, which took 54s here with two at once): unbotch says so, with the command, instead
 // of dropping the line without a word.
 func TestRaceRerunTooSlow(t *testing.T) {
-	if !has("go") {
+	if !checks.Has("go") {
 		t.Skip("go not installed")
 	}
 	dir := testkit.Setup(t, mapRace())

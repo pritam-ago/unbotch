@@ -3,19 +3,20 @@ package main
 import (
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // loop is run -> diagnose -> fix -> run again, until it works or we are stuck.
-func loop(t *Target, o options) int {
+func loop(t *Target, o checks.Options) int {
 	tried := map[string]bool{}
-	var applied []Fix
+	var applied []checks.Fix
 	last := ""
-	t.yes, t.tried = o.yes && !o.dry, tried
+	t.yes, t.tried = o.Yes && !o.Dry, tried
 	for round := 0; ; round++ {
 		term.Say(term.Dim("> " + t.String()))
 		r := runOnce(t)
-		var d *Diagnosis
+		var d *checks.Diagnosis
 		if r.live != nil && (r.restart || r.interrupted) {
 			d = r.live // found while it ran, and already shown. It has stopped now: offer the fix
 		} else if r.ok() || r.interrupted {
@@ -40,12 +41,12 @@ func loop(t *Target, o options) int {
 				term.Say(term.Yellow("\nThat fix didn't solve it."))
 			}
 			last = d.Cause
-			d.print(time.Since(start))
+			d.Print(time.Since(start))
 		}
-		if o.dry || round >= 8 {
+		if o.Dry || round >= 8 {
 			return r.exit
 		}
-		fix := chooseFix(d, tried, o)
+		fix := checks.ChooseFix(d, tried, o)
 		if fix == nil {
 			return r.exit
 		}

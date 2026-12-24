@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -77,7 +78,7 @@ func TestRedact(t *testing.T) {
 }
 
 func TestReportCommand(t *testing.T) {
-	if !has(python()) {
+	if !checks.Has(checks.Python()) {
 		t.Skip("python not installed")
 	}
 	app := "import os, sys\nprint('connecting to postgres://shop:hunter2@db/shop from', os.getcwd(), file=sys.stderr)\n" +

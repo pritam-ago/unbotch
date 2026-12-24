@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -135,14 +136,14 @@ func docker(env []string, args ...string) (string, error) {
 // stderr (Compose warns there about an obsolete version: line, for every command), so they're
 // never read as an answer, like a container id. On a failure the error carries them: failText.
 func dockerCtx(parent context.Context, env []string, args ...string) (string, error) {
-	return dockerWithin(parent, 5*time.Minute, env, args...)
+	return checks.DockerWithin(parent, 5*time.Minute, env, args...)
 }
 
 // failText is what a failed docker command printed, for the user.
 func failText(out string, err error) string {
-	var d *dockerErr
+	var d *checks.DockerErr
 	if errors.As(err, &d) {
-		return d.text
+		return d.Text
 	}
 	return out
 }
@@ -157,7 +158,7 @@ func dockerLogs(id string) string {
 
 // dockerDown says why Docker isn't answering, plainly, or "" when it is.
 func dockerDown() string {
-	if !has("docker") {
+	if !checks.Has("docker") {
 		return "Docker isn't installed, or isn't on your PATH"
 	}
 	out, err := docker(nil, "info", "--format", "{{.ServerVersion}}")
@@ -222,7 +223,7 @@ func (r *svcRun) startServices(root, project string, parts []*upPart) {
 		dirs = append(dirs, p.Folder)
 		for _, n := range needsOf(p, parts) {
 			key := n.Service + ":" + strconv.Itoa(n.Port)
-			if n.Remote || seen[key] || listening("127.0.0.1:"+strconv.Itoa(n.Port)) || listening("[::1]:"+strconv.Itoa(n.Port)) {
+			if n.Remote || seen[key] || checks.Listening("127.0.0.1:"+strconv.Itoa(n.Port)) || checks.Listening("[::1]:"+strconv.Itoa(n.Port)) {
 				continue
 			}
 			seen[key] = true
@@ -272,7 +273,7 @@ func (r *svcRun) startServices(root, project string, parts []*upPart) {
 // answering says whether every service s covers accepts connections.
 func (s svcStart) answering() bool {
 	for _, n := range s.needs {
-		if !listening("127.0.0.1:" + strconv.Itoa(n.Port)) {
+		if !checks.Listening("127.0.0.1:" + strconv.Itoa(n.Port)) {
 			return false
 		}
 	}
@@ -301,7 +302,7 @@ func (s *svcStart) keepExisting(root string) bool {
 			continue
 		}
 		ports, known := hostPortsKnown(id, p.Target)
-		if known && containsInt(ports, n.Port) {
+		if known && checks.ContainsInt(ports, n.Port) {
 			continue
 		}
 		if known {
@@ -399,7 +400,7 @@ func hostPortsKnown(id string, target int) (ports []int, known bool) {
 			continue
 		}
 		for _, b := range strings.Fields(v) {
-			if p, err := strconv.Atoi(b[strings.LastIndex(b, ":")+1:]); err == nil && !containsInt(ports, p) {
+			if p, err := strconv.Atoi(b[strings.LastIndex(b, ":")+1:]); err == nil && !checks.ContainsInt(ports, p) {
 				ports = append(ports, p)
 			}
 		}
@@ -507,7 +508,7 @@ func (s svcStart) startContainer(root string) {
 			term.Say(term.Yellow("services: ") + fmt.Sprintf("I couldn't check which port %s publishes (docker inspect failed): it's left as it is. The app expects port %d.", s.container, s.port))
 			return
 		}
-		if !containsInt(ports, s.port) {
+		if !checks.ContainsInt(ports, s.port) {
 			back := "make it publish a port again: docker rm " + s.container + ", then unbotch up"
 			has := "publishes no port"
 			if len(ports) > 0 {
@@ -660,7 +661,7 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 			return
 		case state == "running" && port < 0:
 		case state == "running":
-			ok = port == 0 || listening("127.0.0.1:"+strconv.Itoa(port))
+			ok = port == 0 || checks.Listening("127.0.0.1:"+strconv.Itoa(port))
 		}
 		if ok {
 			break
@@ -757,7 +758,7 @@ func lastLines(s string, n int) string {
 // existingContainer looks for the container Compose has for service name in file, and the host
 // ports it publishes for target. known is false when Docker can't be asked; it never waits long.
 func existingContainer(file, name string, target int) (id string, ports []int, known bool) {
-	out, err := dockerWithin(context.Background(), 10*time.Second, nil, "compose", "-f", file, "ps", "-a", "-q", name)
+	out, err := checks.DockerWithin(context.Background(), 10*time.Second, nil, "compose", "-f", file, "ps", "-a", "-q", name)
 	if err != nil {
 		return "", nil, false
 	}

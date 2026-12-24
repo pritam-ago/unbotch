@@ -3,6 +3,8 @@ package main
 import (
 	"regexp"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // Tools whose commands a program may tell you to run. Nothing else is repeated: not rm, not sudo.
@@ -23,7 +25,7 @@ func programSuggests(out string) []string {
 	for _, m := range suggested.FindAllStringSubmatch(out, -1) {
 		c := strings.TrimSpace(m[1] + m[2])
 		c = strings.TrimPrefix(c, "$ ")
-		if f := strings.Fields(c); len(f) > 1 && adviceTools[f[0]] && !contains(cmds, c) {
+		if f := strings.Fields(c); len(f) > 1 && adviceTools[f[0]] && !checks.Contains(cmds, c) {
 			cmds = append(cmds, c)
 		}
 	}
@@ -36,7 +38,7 @@ func dockerCost(cmd string) string {
 	f := strings.Fields(strings.Replace(cmd, "docker-compose", "docker compose", 1))
 	has := func(w ...string) bool {
 		for _, x := range w {
-			if contains(f, x) {
+			if checks.Contains(f, x) {
 				return true
 			}
 		}

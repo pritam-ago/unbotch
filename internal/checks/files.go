@@ -1,4 +1,4 @@
-package main
+package checks
 
 import (
 	"fmt"
@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-func readLines(file string) []string {
+func ReadLines(file string) []string {
 	b, err := os.ReadFile(file)
 	if err != nil {
 		return nil
@@ -17,13 +17,13 @@ func readLines(file string) []string {
 	return strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 }
 
-func exists(p string) bool { _, err := os.Stat(p); return err == nil }
+func Exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
-func userFile(f string) bool {
-	if f == "" || !exists(f) {
+func UserFile(f string) bool {
+	if f == "" || !Exists(f) {
 		return false
 	}
-	rel := relPath(f)
+	rel := RelPath(f)
 	if rel == "" {
 		return false
 	}
@@ -35,9 +35,9 @@ func userFile(f string) bool {
 	return true
 }
 
-// relPath gives f relative to the current folder, or "" if it's outside. Links are resolved
+// RelPath gives f relative to the current folder, or "" if it's outside. Links are resolved
 // on both sides first: on macOS the temp folder /var/... is a link to /private/var/....
-func relPath(f string) string {
+func RelPath(f string) string {
 	a, _ := filepath.Abs(f)
 	wd, _ := os.Getwd()
 	if rw, err := filepath.EvalSymlinks(wd); err == nil {
@@ -52,13 +52,13 @@ func relPath(f string) string {
 	return rel
 }
 
-func find(re, s string) []string { return regexp.MustCompile(re).FindStringSubmatch(s) }
+func Find(re, s string) []string { return regexp.MustCompile(re).FindStringSubmatch(s) }
 
 var skipDirs = map[string]bool{"node_modules": true, ".git": true, ".venv": true, "venv": true, "env": true,
 	"target": true, "build": true, "dist": true, "__pycache__": true, "vendor": true, ".next": true}
 
-// walk visits project files, with a cap so huge folders stay fast.
-func walk(fn func(path string) bool) { walkFrom(".", fn) }
+// Walk visits project files, with a cap so huge folders stay fast.
+func Walk(fn func(path string) bool) { walkFrom(".", fn) }
 
 // walkFrom is walk in the folder root.
 func walkFrom(root string, fn func(path string) bool) {
@@ -80,9 +80,9 @@ func walkFrom(root string, fn func(path string) bool) {
 	})
 }
 
-func findFile(base string) string {
+func FindFile(base string) string {
 	found := ""
-	walk(func(p string) bool {
+	Walk(func(p string) bool {
 		if filepath.Base(p) == base {
 			found = p
 		}
@@ -94,21 +94,21 @@ func findFile(base string) string {
 var srcExt = map[string]bool{".py": true, ".js": true, ".mjs": true, ".cjs": true, ".ts": true, ".jsx": true,
 	".tsx": true, ".go": true, ".java": true, ".c": true, ".cpp": true, ".cc": true, ".h": true, ".rs": true}
 
-// grep returns the first file:line in the project's source matching re.
-func grep(re *regexp.Regexp) (string, int, []string) { return grepLang(re, "") }
+// Grep returns the first file:line in the project's source matching re.
+func Grep(re *regexp.Regexp) (string, int, []string) { return GrepLang(re, "") }
 
-func grepLang(re *regexp.Regexp, lang string) (string, int, []string) {
+func GrepLang(re *regexp.Regexp, lang string) (string, int, []string) {
 	var file string
 	var line int
 	var sub []string
-	walk(func(p string) bool {
-		if !srcExt[filepath.Ext(p)] || (lang != "" && langOfExt(p) != lang) {
+	Walk(func(p string) bool {
+		if !srcExt[filepath.Ext(p)] || (lang != "" && LangOfExt(p) != lang) {
 			return true
 		}
 		if st, err := os.Stat(p); err != nil || st.Size() > 1<<20 {
 			return true
 		}
-		for i, l := range readLines(p) {
+		for i, l := range ReadLines(p) {
 			if m := re.FindStringSubmatch(l); m != nil {
 				file, line, sub = p, i+1, m
 				return false
@@ -119,7 +119,7 @@ func grepLang(re *regexp.Regexp, lang string) (string, int, []string) {
 	return file, line, sub
 }
 
-func fileNames(dir string) []string {
+func FileNames(dir string) []string {
 	es, _ := os.ReadDir(dir)
 	var out []string
 	for _, e := range es {
@@ -128,9 +128,9 @@ func fileNames(dir string) []string {
 	return out
 }
 
-func parseEnvFile(p string) map[string]string {
+func ParseEnvFile(p string) map[string]string {
 	m := map[string]string{}
-	for _, l := range readLines(p) {
+	for _, l := range ReadLines(p) {
 		l = strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(l, "\ufeff")), "export ")
 		k, v, ok := strings.Cut(l, "=")
 		k = strings.TrimSpace(k)
@@ -148,7 +148,7 @@ func parseEnvFile(p string) map[string]string {
 	return m
 }
 
-func distance(a, b string) int {
+func Distance(a, b string) int {
 	x, y := []rune(strings.ToLower(a)), []rune(strings.ToLower(b))
 	prev := make([]int, len(y)+1)
 	for j := range prev {
@@ -169,15 +169,15 @@ func distance(a, b string) int {
 	return prev[len(y)]
 }
 
-func closest(want string, have []string) string {
+func Closest(want string, have []string) string {
 	best, bd := "", max(1, len(want)/3)+1
 	for _, h := range have {
 		if h == want {
 			continue
 		}
-		d := distance(want, h)
+		d := Distance(want, h)
 		if filepath.Ext(want) == "" { // './utls' should find utils.js
-			d = min(d, distance(want, strings.TrimSuffix(h, filepath.Ext(h))))
+			d = min(d, Distance(want, strings.TrimSuffix(h, filepath.Ext(h))))
 		}
 		if d < bd {
 			best, bd = h, d
@@ -188,11 +188,11 @@ func closest(want string, have []string) string {
 
 var ident = regexp.MustCompile(`[A-Za-z_$][\w$]*`)
 
-// closestIdent looks for a likely spelling among the names used in a file.
-func closestIdent(want, file string) string {
+// ClosestIdent looks for a likely spelling among the names used in a file.
+func ClosestIdent(want, file string) string {
 	seen := map[string]bool{}
 	var names []string
-	for _, l := range readLines(file) {
+	for _, l := range ReadLines(file) {
 		for _, w := range ident.FindAllString(l, -1) {
 			if !seen[w] {
 				seen[w] = true
@@ -200,14 +200,14 @@ func closestIdent(want, file string) string {
 			}
 		}
 	}
-	return closest(want, names)
+	return Closest(want, names)
 }
 
-// notTheApp are folders that hold someone else's code, or what a build made.
-var notTheApp = map[string]bool{"node_modules": true, ".git": true, "dist": true, "build": true, ".next": true,
+// NotTheApp are folders that hold someone else's code, or what a build made.
+var NotTheApp = map[string]bool{"node_modules": true, ".git": true, "dist": true, "build": true, ".next": true,
 	"vendor": true, "venv": true, ".venv": true, "coverage": true, "out": true}
 
-func contains(s []string, x string) bool {
+func Contains(s []string, x string) bool {
 	for _, v := range s {
 		if filepath.Clean(v) == filepath.Clean(x) {
 			return true
@@ -216,9 +216,9 @@ func contains(s []string, x string) bool {
 	return false
 }
 
-func atoi(s string) int { n := 0; fmt.Sscan(s, &n); return n }
+func Atoi(s string) int { n := 0; fmt.Sscan(s, &n); return n }
 
-func containsInt(s []int, n int) bool {
+func ContainsInt(s []int, n int) bool {
 	for _, x := range s {
 		if x == n {
 			return true
@@ -227,8 +227,8 @@ func containsInt(s []int, n int) bool {
 	return false
 }
 
-// sortedKeys gives a map's keys in order: Go's map order changes between runs, and a plan must not.
-func sortedKeys(m map[string]string) []string {
+// SortedKeys gives a map's keys in order: Go's map order changes between runs, and a plan must not.
+func SortedKeys(m map[string]string) []string {
 	var ks []string
 	for k := range m {
 		ks = append(ks, k)

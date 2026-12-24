@@ -1,6 +1,6 @@
 //go:build !windows
 
-package main
+package checks
 
 import (
 	"os"
@@ -11,14 +11,14 @@ import (
 	"time"
 )
 
-// procTree gives root and the processes it started, and theirs.
-func procTree(root int) map[int]bool {
-	tree, _ := procTreeNames(root)
+// ProcTree gives root and the processes it started, and theirs.
+func ProcTree(root int) map[int]bool {
+	tree, _ := ProcTreeNames(root)
 	return tree
 }
 
-// procTreeNames is procTree, with every process's program name.
-func procTreeNames(root int) (map[int]bool, map[int]string) {
+// ProcTreeNames is ProcTree, with every process's program name.
+func ProcTreeNames(root int) (map[int]bool, map[int]string) {
 	parent, names := map[int]int{}, map[int]string{}
 	if runtime.GOOS == "linux" {
 		stats, _ := filepath.Glob("/proc/[0-9]*/stat")
@@ -38,7 +38,7 @@ func procTreeNames(root int) (map[int]bool, map[int]string) {
 			}
 		}
 	} else {
-		out, _ := quiet(5*time.Second, nil, "ps", "-A", "-o", "pid=,ppid=,comm=")
+		out, _ := Quiet(5*time.Second, nil, "ps", "-A", "-o", "pid=,ppid=,comm=")
 		for _, l := range strings.Split(out, "\n") {
 			if f := strings.Fields(l); len(f) >= 2 {
 				pid, _ := strconv.Atoi(f[0])

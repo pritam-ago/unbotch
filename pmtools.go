@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -103,7 +104,7 @@ func (s *stepBuf) String() string {
 
 // lastLine is the latest line with something on it, progress bars included (\r), short.
 func (s *stepBuf) lastLine() string {
-	lines := regexp.MustCompile(`[\r\n]+`).Split(ansi.ReplaceAllString(s.String(), ""), -1)
+	lines := regexp.MustCompile(`[\r\n]+`).Split(checks.Ansi.ReplaceAllString(s.String(), ""), -1)
 	for i := len(lines) - 1; i >= 0; i-- {
 		if l := strings.TrimSpace(lines[i]); l != "" {
 			if len(l) > 100 {
@@ -170,7 +171,7 @@ func stepFailed(p *upPart, label, out string) bool {
 	switch {
 	case f == nil:
 		return false
-	case contains(p.found, f.cause):
+	case checks.Contains(p.found, f.cause):
 		upSay(p, label, term.Red("failed: ")+"the same cause the install found: "+f.cause)
 	default:
 		p.found = append(p.found, f.cause)

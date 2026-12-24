@@ -7,14 +7,16 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 // childUnbotch runs a part's run command as its own unbotch, in the part's folder, so a
 // failure gets diagnosed like any other run.
-func childUnbotch(p *upPart, o options) *exec.Cmd {
+func childUnbotch(p *upPart, o checks.Options) *exec.Cmd {
 	self, _ := os.Executable()
 	var args []string
-	if o.yes {
+	if o.Yes {
 		args = append(args, "-y")
 	}
 	switch {
@@ -41,7 +43,7 @@ func stopChild(c *exec.Cmd, exited <-chan error, now bool) {
 		case <-time.After(5 * time.Second):
 		}
 	}
-	stopTree(c.Process.Pid)
+	checks.StopTree(c.Process.Pid)
 	select {
 	case <-exited:
 	case <-time.After(5 * time.Second):

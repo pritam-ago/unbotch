@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -33,32 +34,32 @@ func dbWhy(line string) string {
 
 // mongooseUndefinedRule: mongoose.connect was given a setting that isn't set. It names the
 // setting the code passes, and the sample that lists it.
-func mongooseUndefinedRule(t *Target, r *Result) *Diagnosis {
+func mongooseUndefinedRule(t *Target, r *Result) *checks.Diagnosis {
 	if !dbFailures[0].re.MatchString(r.out) {
 		return nil
 	}
-	d := &Diagnosis{Cause: "the database address is undefined: mongoose.connect got a setting that isn't set"}
+	d := &checks.Diagnosis{Cause: "the database address is undefined: mongoose.connect got a setting that isn't set"}
 	name := connectSetting(".")
 	if name == "" {
-		d.advise("set your MongoDB's address in the setting the app reads (in .env), and run it again")
+		d.Advise("set your MongoDB's address in the setting the app reads (in .env), and run it again")
 		return d
 	}
-	d.check("the code passes %s to it", name)
+	d.Check("the code passes %s to it", name)
 	for _, s := range envSamplesNear(".") {
-		if _, ok := parseEnvFile(s.sample)[name]; !ok {
+		if _, ok := checks.ParseEnvFile(s.sample)[name]; !ok {
 			continue
 		}
 		smp, tgt := relSlash(".", s.sample), relSlash(".", s.target)
-		if exists(s.target) {
-			d.check("%s lists it, but your %s doesn't have a value", smp, tgt)
+		if checks.Exists(s.target) {
+			d.Check("%s lists it, but your %s doesn't have a value", smp, tgt)
 		} else {
-			d.check("%s lists it, and there's no %s", smp, tgt)
-			d.Fixes = []Fix{createEnvFix(".", s)}
+			d.Check("%s lists it, and there's no %s", smp, tgt)
+			d.Fixes = []checks.Fix{createEnvFix(".", s)}
 		}
-		d.advise("set %s in %s to your MongoDB's address", name, tgt)
+		d.Advise("set %s in %s to your MongoDB's address", name, tgt)
 		return d
 	}
-	d.advise("set %s to your MongoDB's address, in a .env file the app loads", name)
+	d.Advise("set %s to your MongoDB's address, in a .env file the app loads", name)
 	return d
 }
 
@@ -72,7 +73,7 @@ func connectSetting(dir string) string {
 			return filepath.SkipDir
 		}
 		if e.IsDir() {
-			if p != dir && (notTheApp[e.Name()] || strings.HasPrefix(e.Name(), ".")) {
+			if p != dir && (checks.NotTheApp[e.Name()] || strings.HasPrefix(e.Name(), ".")) {
 				return filepath.SkipDir
 			}
 			return nil

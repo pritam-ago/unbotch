@@ -7,13 +7,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // When no rule matches: the first real error line, the user's own file and line, and what
 // changed since the last run that worked, as facts. Never a value from .env.
 func TestNoRuleShowsWhatChanged(t *testing.T) {
-	if !has("git") {
+	if !checks.Has("git") {
 		t.Skip("git not installed")
 	}
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())

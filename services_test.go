@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -26,7 +27,7 @@ func TestPlanStarts(t *testing.T) {
 		t.Fatalf("compose for mongodb and s3; containers for postgres and redis; nothing for kafka: %+v", starts)
 	}
 	c := starts[0]
-	if c.kind != "compose" || strings.Join(c.names, ",") != "minio,createbucket,mongo" || !contains(c.env, "MONGO_PORT=27018") {
+	if c.kind != "compose" || strings.Join(c.names, ",") != "minio,createbucket,mongo" || !checks.Contains(c.env, "MONGO_PORT=27018") {
 		t.Errorf("compose: %+v", c)
 	}
 	if q := c.question(); !strings.Contains(q, "MongoDB") || !strings.Contains(q, "MinIO") || !strings.Contains(q, "MONGO_PORT=27018") {

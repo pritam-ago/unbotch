@@ -5,13 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // A part whose port answers, but whose database failed: unbotch up says so, with why, whether
 // the error comes before the port opens or after.
 func TestUpRunningButDatabaseNotConnected(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	for _, c := range []struct{ name, js string }{

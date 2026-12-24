@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -78,7 +79,7 @@ func (b *broker) ask(part, q string) term.Answer {
 
 // startParts checks and prepares every part, then runs them, each after the parts it waits
 // for. One part failing doesn't stop the others. Ctrl+C stops them all.
-func startParts(parts []*upPart, o options) int {
+func startParts(parts []*upPart, o checks.Options) int {
 	if err := stopWithMe(); err != nil {
 		term.Say(term.Yellow("unbotch up: ") + "if unbotch is killed, its programs may keep running: " + err.Error())
 	}
@@ -186,7 +187,7 @@ func (r *running) fail(code int) {
 }
 
 // start waits for the parts r comes after, then runs it and follows it until it ends.
-func (r *running) start(runs map[string]*running, o options, lab *labels, brk *broker, quit <-chan struct{}) {
+func (r *running) start(runs map[string]*running, o checks.Options, lab *labels, brk *broker, quit <-chan struct{}) {
 	for _, a := range r.After {
 		dep := runs[a]
 		if dep == nil {
@@ -361,7 +362,7 @@ func (r *running) watchReady() {
 			}
 			upSay(r.upPart, "wait", term.Yellow(fmt.Sprintf("port %d hasn't opened after %s of running; ", r.Port, slowPort))+msg)
 		}
-		if listening(fmt.Sprintf("127.0.0.1:%d", r.Port)) || listening(fmt.Sprintf("[::1]:%d", r.Port)) {
+		if checks.Listening(fmt.Sprintf("127.0.0.1:%d", r.Port)) || checks.Listening(fmt.Sprintf("[::1]:%d", r.Port)) {
 			upSay(r.upPart, "ready", term.Green(fmt.Sprintf("http://localhost:%d", r.Port)))
 			close(r.ready)
 			r.tellDB() // the port answering isn't enough
@@ -383,11 +384,11 @@ var notTheProgram = map[string]bool{"unbotch": true, "cmd": true, "conhost": tru
 // programRunning says whether root's tree holds the part's own program yet: a process that
 // isn't unbotch, a shell, or a build tool.
 func programRunning(root int) bool {
-	tree, names := procTreeNames(root)
+	tree, names := checks.ProcTreeNames(root)
 	self, _ := os.Executable()
 	for pid := range tree {
-		n := toolName(names[pid])
-		if n != "" && !notTheProgram[n] && n != toolName(self) {
+		n := checks.ToolName(names[pid])
+		if n != "" && !notTheProgram[n] && n != checks.ToolName(self) {
 			return true
 		}
 	}
