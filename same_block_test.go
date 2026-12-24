@@ -103,3 +103,16 @@ func TestUsualPortSaidAsUsual(t *testing.T) {
 	_ = state
 	_ = filepath.Join
 }
+
+// An ERESOLVE warning, then a different failure: the failure is the cause, not a peer conflict.
+func TestWarningIsNotTheCause(t *testing.T) {
+	out := "npm warn ERESOLVE overriding peer dependency\nnpm warn Could not resolve dependency:\nnpm warn peer jest@\"^27.0.0\" from jest-watch-typeahead@1.1.0\n" +
+		"npm error code 1\nnpm error path /app/node_modules/node-sass\nnpm error gyp ERR! build error\n"
+	f := installWhy(out, "npm install")
+	if f == nil || strings.Contains(f.cause, "peer") || !strings.Contains(f.cause, "node-sass") {
+		t.Errorf("the error's cause, not the warning's: %+v", f)
+	}
+	if c := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{exit: 1, out: out})); strings.Contains(c, "version clash") {
+		t.Errorf("plain unbotch takes the warning as the cause:\n%s", c)
+	}
+}
