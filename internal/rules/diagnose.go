@@ -15,6 +15,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
+// Each rule was written from real error text, which its test repeats: more_rules_test.go has most.
 type rule func(t *Target, r *Result) *checks.Diagnosis
 
 func Diagnose(t *Target, r *Result) *checks.Diagnosis {
