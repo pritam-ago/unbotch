@@ -48,7 +48,8 @@ func patternRules(t *Target, r *Result) *Diagnosis {
 
 	case find(`ERR_REQUIRE_ESM`, out) != nil:
 		d := &Diagnosis{Cause: "a CommonJS file require()s a package that is only an ES module"}
-		if m := find(`node_modules[\\/]((?:@[\w.-]+[\\/])?[\w.-]+)`, out); m != nil {
+		// The package is the one on the error's own line, not any node_modules path in the output.
+		if m := find(`require\(\) of ES Module [^\n]*?node_modules[\\/]((?:@[\w.-]+[\\/])?[\w.-]+)`, out); m != nil {
 			d.Cause += ": " + strings.ReplaceAll(m[1], `\`, "/")
 		}
 		d.advise("load it with import (or await import() in CommonJS), make your file an ES module, or install the package's last version that still supports require()")
