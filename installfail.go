@@ -28,6 +28,52 @@ var (
 	noVersion     = regexp.MustCompile(`No matching version found for ((?:@[\w.-]+/)?[\w.-]+)@(\S+?)\.?\s`)
 )
 
+// npmText is out without npm's "npm ERR! " or "npm error " in front of each line.
+func npmText(out string) string {
+	return regexp.MustCompile(`(?m)^npm (?:ERR!|error) ?`).ReplaceAllString(out, "")
+}
+
+var foundPkg = regexp.MustCompile(`(?m)^Found: (\S+)`)
+
+// conflictingPeer is the peer requirement npm couldn't meet: the one under "Could not resolve
+// dependency:", or under "Conflicting peer dependency:". The peer lines under "Found:" are
+// what's fine with the installed version, so the first peer line can be the wrong pair.
+func conflictingPeer(out string) []string {
+	text := npmText(out)
+	for _, head := range []string{"Could not resolve dependency:", "Conflicting peer dependency:"} {
+		if i := strings.Index(text, head); i >= 0 {
+			if m := peerFrom.FindStringSubmatch(text[i:]); m != nil {
+				return m
+			}
+		}
+	}
+	if strings.Contains(text, "Found:") {
+		return nil // only peers that are fine: naming one would be wrong
+	}
+	return peerFrom.FindStringSubmatch(text)
+}
+
+// nativePkg finds the package whose native build failed, as npm, yarn or pnpm name it.
+func nativePkg(out string) string {
+	for _, re := range []string{
+		`(?m)^(?:npm (?:ERR!|error) path|error) \S*node_modules[\\/]((?:@[\w.-]+[\\/])?[\w.-]+)`,
+		`node_modules[\\/]((?:@[\w.-]+[\\/])?[\w.-]+): Running (?:pre|post)?install script, failed`,
+		`((?:@[\w.-]+/)?[\w.-]+)@\d[\w.-]*:? (?:pre|post)?install`,
+	} {
+		if m := regexp.MustCompile(re).FindStringSubmatch(out); m != nil {
+			return strings.ReplaceAll(m[1], `\`, "/")
+		}
+	}
+	return ""
+}
+
+// nativeInstead: packages known not to build on recent Node, and what to use instead.
+var nativeInstead = map[string]string{
+	"node-sass": "node-sass is deprecated, and doesn't build on recent Node: replace it with sass (npm uninstall node-sass, then npm install sass), which needs no build",
+	"bcrypt":    "or use bcryptjs, the same functions in plain JavaScript, with no build",
+	"fibers":    "fibers doesn't work on Node 16 or newer: the code needs an older Node, or to stop using it",
+}
+
 // withFlag is an install command with a flag added to each npm, yarn or pnpm install in it.
 func withFlag(cmd, flag string) string {
 	return regexp.MustCompile(`\b((?:npm|yarn|pnpm) (?:install|i|ci|add)\b[^&|;]*?)(\s*(?:&&|\|\||;|$))`).ReplaceAllString(cmd, "${1} "+flag+"${2}")
@@ -69,10 +115,10 @@ func installWhy(out, cmd string) *installFailure {
 	case strings.Contains(out, "ERESOLVE"):
 		f := &installFailure{cause: "two packages want versions of another that don't go together (a peer dependency conflict)",
 			way: withFlag(cmd, "--legacy-peer-deps"), risk: "it installs them anyway: the package that wanted another version may not work"}
-		if m := peerFrom.FindStringSubmatch(out); m != nil {
+		if m := conflictingPeer(out); m != nil {
 			f.checks = append(f.checks, fmt.Sprintf("%s wants %s %s", m[3], m[1], m[2]))
 		}
-		if m := conflicting.FindStringSubmatch(out); m != nil {
+		if m := foundPkg.FindStringSubmatch(npmText(out)); m != nil {
 			f.checks = append(f.checks, "the project has "+m[1])
 		}
 		f.advice = append(f.advice, "or update the package that wants the older version, if a newer one supports yours")
@@ -90,8 +136,16 @@ func installWhy(out, cmd string) *installFailure {
 		return &installFailure{cause: "pnpm-lock.yaml doesn't match package.json, and pnpm was told not to change it",
 			way: withFlag(strings.Replace(cmd, " --frozen-lockfile", "", 1), "--no-frozen-lockfile"), risk: "it updates pnpm-lock.yaml to match"}
 	case strings.Contains(out, "gyp ERR!"):
-		return &installFailure{cause: "a package builds native code, and that build failed",
+		pkg := nativePkg(out)
+		f := &installFailure{cause: "a package builds native code, and that build failed",
 			advice: []string{"it needs Python and a C++ compiler (on Windows: Visual Studio Build Tools), or a version of the package that supports this Node"}}
+		if pkg != "" {
+			f.cause = pkg + " builds native code, and that build failed"
+		}
+		if a := nativeInstead[pkg]; a != "" {
+			f.advice = append([]string{a}, f.advice...)
+		}
+		return f
 	case notInRegistry.MatchString(out):
 		name := notInRegistry.FindStringSubmatch(out)[1]
 		return &installFailure{cause: name + " isn't in the npm registry", advice: []string{"check its name in package.json; a private package needs the registry and login it comes from"}}

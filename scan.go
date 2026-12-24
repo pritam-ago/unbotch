@@ -280,6 +280,7 @@ type nodePkg struct {
 	Dependencies    map[string]string `json:"dependencies"`
 	DevDependencies map[string]string `json:"devDependencies"`
 	Workspaces      json.RawMessage   `json:"workspaces"`
+	PackageManager  string            `json:"packageManager"`
 	Prisma          struct {
 		Schema string `json:"schema"`
 	} `json:"prisma"`
