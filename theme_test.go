@@ -39,7 +39,7 @@ func TestThemeDepth(t *testing.T) {
 
 // Each role at each depth: 24-bit, the nearest of 256, a classic colour, or nothing.
 func TestThemeCodes(t *testing.T) {
-	th := themeT{name: "caddy", depth: depthTrue}
+	th := themeT{name: "caddy", depth: depthTrue, bg: "dark"} // the website orange, on a dark background
 	if got := th.code(roleAccent); got != "38;2;255;143;63" {
 		t.Errorf("accent in full colour: %q", got)
 	}
