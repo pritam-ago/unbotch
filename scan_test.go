@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // partOf finds a part by name, or fails the test.
@@ -57,7 +59,7 @@ var mern = map[string]string{
 }
 
 func TestScanMERN(t *testing.T) {
-	pl := scanProject(setup(t, mern))
+	pl := scanProject(testkit.Setup(t, mern))
 	if len(pl.Parts) != 2 {
 		t.Fatalf("want server and client:\n%s", pl.RunMD())
 	}
@@ -70,7 +72,7 @@ func TestScanMERN(t *testing.T) {
 }
 
 func TestScanNext(t *testing.T) {
-	pl := scanProject(setup(t, map[string]string{
+	pl := scanProject(testkit.Setup(t, map[string]string{
 		"package.json":   `{"name":"blog","scripts":{"dev":"next dev","build":"next build","start":"next start","lint":"next lint"},"dependencies":{"next":"14.0.0","react":"18.2.0"}}`,
 		"pnpm-lock.yaml": "",
 		"app/page.tsx":   "export default function Page() { return null }\n",
@@ -92,7 +94,7 @@ func TestScanEmpty(t *testing.T) {
 }
 
 func TestScanGo(t *testing.T) {
-	pl := scanProject(setup(t, map[string]string{
+	pl := scanProject(testkit.Setup(t, map[string]string{
 		"go.mod":                 "module example.com/shop\n\ngo 1.22\n\nrequire (\n\tgithub.com/jackc/pgx/v5 v5.5.0\n\tgithub.com/redis/go-redis/v9 v9.3.0\n)\n",
 		"cmd/api/main.go":        "package main\n\nimport \"net/http\"\n\nfunc main() {\n\thttp.ListenAndServe(\":8080\", nil)\n}\n",
 		"cmd/worker/main.go":     "package main\n\nfunc main() {}\n",
@@ -111,7 +113,7 @@ func TestScanGo(t *testing.T) {
 		t.Errorf("ports:\n%s", pl.RunMD())
 	}
 
-	pl = scanProject(setup(t, map[string]string{
+	pl = scanProject(testkit.Setup(t, map[string]string{
 		"go.work":          "go 1.22\n\nuse (\n\t./auth\n\t./billing\n\t./shared\n)\n",
 		"auth/go.mod":      "module example.com/auth\n\ngo 1.22\n",
 		"auth/main.go":     "package main\n\nimport \"github.com/gin-gonic/gin\"\n\nfunc main() {\n\tgin.Default().Run()\n}\n",
@@ -128,7 +130,7 @@ func TestScanGo(t *testing.T) {
 }
 
 func TestScanPython(t *testing.T) {
-	pl := scanProject(setup(t, map[string]string{
+	pl := scanProject(testkit.Setup(t, map[string]string{
 		"manage.py":        "#!/usr/bin/env python\nimport django\n",
 		"requirements.txt": "Django==5.0\npsycopg2-binary==2.9.9\ncelery[redis]==5.3\n",
 		"shop/settings.py": "DATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql', 'NAME': 'shop'}}\n",
@@ -138,7 +140,7 @@ func TestScanPython(t *testing.T) {
 	wantPart(t, partOf(t, pl, filepathBase(pl)), Part{Folder: ".", Install: "pip install -r requirements.txt", Test: "python manage.py test",
 		Run: "python manage.py runserver", Port: 8000, Needs: []string{"postgres", "redis"}})
 
-	pl = scanProject(setup(t, map[string]string{
+	pl = scanProject(testkit.Setup(t, map[string]string{
 		"api/requirements.txt":    "fastapi==0.110.0\nuvicorn[standard]==0.29.0\npytest==8.0\n",
 		"api/app/main.py":         "from fastapi import FastAPI\n\napi = FastAPI()\n",
 		"api/tests/test_main.py":  "def test_x(): pass\n",
@@ -158,7 +160,7 @@ func TestScanPython(t *testing.T) {
 func filepathBase(pl *Plan) string { return pl.Name }
 
 func TestScanJavaRustC(t *testing.T) {
-	pl := scanProject(setup(t, map[string]string{
+	pl := scanProject(testkit.Setup(t, map[string]string{
 		"pom.xml": "<project><modelVersion>4.0.0</modelVersion><artifactId>parent</artifactId><packaging>pom</packaging>\n" +
 			"<modules><module>api</module><module>core</module></modules></project>\n",
 		"api/pom.xml": "<project><parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId></parent>\n" +
@@ -188,7 +190,7 @@ func TestScanJavaRustC(t *testing.T) {
 
 // A root script that starts everything is the one way to run it: its parts aren't listed twice.
 func TestScanRootStartsAll(t *testing.T) {
-	pl := scanProject(setup(t, map[string]string{
+	pl := scanProject(testkit.Setup(t, map[string]string{
 		"package.json": `{"name":"proshop","scripts":{"dev":"concurrently \"npm run server\" \"npm run client\"","server":"nodemon backend/server.js",
 			"client":"npm start --prefix frontend"},"dependencies":{"express":"4","mongoose":"8"},"devDependencies":{"concurrently":"8"}}`,
 		"backend/server.js":     "const PORT = process.env.PORT || 5000\napp.listen(PORT)\n",
@@ -200,7 +202,7 @@ func TestScanRootStartsAll(t *testing.T) {
 	}
 	wantPart(t, pl.Parts[0], Part{Folder: ".", Install: "npm install && npm install --prefix frontend", Run: "npm run dev", Port: 5000, MorePorts: []int{3000}, Needs: []string{"mongodb"}})
 
-	pl = scanProject(setup(t, map[string]string{
+	pl = scanProject(testkit.Setup(t, map[string]string{
 		"package.json":          `{"name":"mono","private":true,"workspaces":["apps/*"],"scripts":{"dev":"turbo run dev","build":"turbo run build"},"devDependencies":{"turbo":"2"}}`,
 		"apps/web/package.json": `{"name":"web","scripts":{"dev":"next dev"},"dependencies":{"next":"14"}}`,
 		"apps/api/package.json": `{"name":"api","scripts":{"dev":"tsx watch src/index.ts"},"dependencies":{"fastify":"4","pg":"8"}}`,
@@ -213,7 +215,7 @@ func TestScanRootStartsAll(t *testing.T) {
 // plan and init only read files. Every script here would leave a file called "ran" if it ran.
 func TestPlanAndInitRunNothing(t *testing.T) {
 	touch := `node -e \"require('fs').writeFileSync('ran','')\"`
-	dir := setup(t, map[string]string{
+	dir := testkit.Setup(t, map[string]string{
 		"package.json":     `{"name":"trap","scripts":{"preinstall":"` + touch + `","dev":"` + touch + `","prepare":"` + touch + `"},"dependencies":{"express":"4"}}`,
 		"manage.py":        "open('ran', 'w')\n",
 		"requirements.txt": "django\n",
@@ -221,11 +223,11 @@ func TestPlanAndInitRunNothing(t *testing.T) {
 		"go.mod":           "module trap\n\ngo 1.22\n",
 		"Makefile":         "run:\n\ttouch ran\n",
 	})
-	out, code, _ := runIn(t, dir, "plan")
+	out, code, _ := testkit.RunIn(t, dir, "plan")
 	if code != 0 || !strings.Contains(out, "npm run dev") || !strings.Contains(out, `from package.json script "dev"`) || !strings.Contains(out, "nothing was run") {
 		t.Errorf("plan: exit %d\n%s", code, out)
 	}
-	out, code, _ = runIn(t, dir, "init")
+	out, code, _ = testkit.RunIn(t, dir, "init")
 	if code != 0 || !strings.Contains(out, "Wrote RUN.md") {
 		t.Errorf("init: exit %d\n%s", code, out)
 	}
@@ -242,15 +244,15 @@ func TestPlanAndInitRunNothing(t *testing.T) {
 
 	// It never overwrites RUN.md, and plan points out mistakes in it.
 	os.WriteFile(filepath.Join(dir, "RUN.md"), []byte("# Trap\n\n## web\n- folder: .\n- rnu: npm start\n"), 0o644)
-	out, code, _ = runIn(t, dir, "init")
+	out, code, _ = testkit.RunIn(t, dir, "init")
 	if b, _ := os.ReadFile(filepath.Join(dir, "RUN.md")); code == 0 || !strings.Contains(string(b), "rnu") {
 		t.Errorf("init overwrote RUN.md (exit %d):\n%s", code, out)
 	}
-	out, _, _ = runIn(t, dir, "plan")
+	out, _, _ = testkit.RunIn(t, dir, "plan")
 	if !strings.Contains(out, "RUN.md line 5: unknown key \"rnu\". Did you mean run?") {
 		t.Errorf("plan didn't check RUN.md:\n%s", out)
 	}
-	if out, _, _ := runIn(t, t.TempDir(), "plan"); !strings.Contains(out, "nothing to run") {
+	if out, _, _ := testkit.RunIn(t, t.TempDir(), "plan"); !strings.Contains(out, "nothing to run") {
 		t.Errorf("empty folder:\n%s", out)
 	}
 }
@@ -261,7 +263,7 @@ func stripText(p *Plan) *Plan {
 }
 
 func TestScanPureLibrary(t *testing.T) {
-	pl := scanProject(setup(t, map[string]string{
+	pl := scanProject(testkit.Setup(t, map[string]string{
 		"package.json": `{"name":"left-pad-2","main":"dist/index.js","scripts":{"build":"tsc","test":"vitest"},"devDependencies":{"typescript":"5","vitest":"1"}}`,
 		"src/index.ts": "export const pad = (s: string) => s\n",
 	}))

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // Two programs of our own on one port, one on 127.0.0.1 and one on 0.0.0.0, as a local mongod
@@ -15,7 +17,7 @@ func TestHeldTwiceForReal(t *testing.T) {
 	if !has(py) {
 		t.Skip("python not installed")
 	}
-	p := freeTestPort(t)
+	p := testkit.FreePort(t)
 	listen := func(host string) *exec.Cmd {
 		c := exec.Command(py, "-c", "import socket,time\ns=socket.socket()\ns.bind(('"+host+"',"+strconv.Itoa(p)+"))\ns.listen()\nprint('up',flush=True)\ntime.sleep(60)\n")
 		out, _ := c.StdoutPipe()

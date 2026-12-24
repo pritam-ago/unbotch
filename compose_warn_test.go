@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // A compose file with the obsolete "version:" line makes Compose print a warning on stderr for
@@ -12,16 +14,16 @@ import (
 // an answer, like a container's id.
 func TestComposeWarningIsNotAContainer(t *testing.T) {
 	state := fakeDocker(t)
-	have := freeTestPort(t)
+	have := testkit.FreePort(t)
 	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(have)+"\n",
-		map[string]string{"docker-compose.yml": "version: '3'\n" + keepCompose(have)})
+		map[string]string{"docker-compose.yml": "version: '3'\n" + testkit.KeepCompose(have)})
 	typed(t, key("y\n"))
-	out := captureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
 	if strings.Contains(out, "already exists") || !strings.Contains(out, "cache is ready") {
-		t.Errorf("nothing exists, so it starts:\n%s\n%s", out, dockerCalls(t, state))
+		t.Errorf("nothing exists, so it starts:\n%s\n%s", out, testkit.DockerCalls(t, state))
 	}
-	if fakeRead(state, filepath.Base(parts[0].root)+"-cache-1") != "exited 0" {
-		t.Errorf("started, then stopped at the end:\n%s", dockerCalls(t, state))
+	if testkit.FakeRead(state, filepath.Base(parts[0].root)+"-cache-1") != "exited 0" {
+		t.Errorf("started, then stopped at the end:\n%s", testkit.DockerCalls(t, state))
 	}
 }
 
@@ -29,11 +31,11 @@ func TestComposeWarningIsNotAContainer(t *testing.T) {
 // "Either:" with a single choice.
 func TestExistingWithoutPortWording(t *testing.T) {
 	state := fakeDocker(t)
-	have, want := freeTestPort(t), freeTestPort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": keepCompose(have)})
-	fakeExisting(state, filepath.Base(parts[0].root)+"-cache-1", "exited 0", 0, 0, "kept")
+	have, want := testkit.FreePort(t), testkit.FreePort(t)
+	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
+	testkit.FakeExisting(state, filepath.Base(parts[0].root)+"-cache-1", "exited 0", 0, 0, "kept")
 	typed(t, key("y\n"))
-	out := captureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
 	if !strings.Contains(out, "cache already exists, but publishes no port, and the app expects it on port "+strconv.Itoa(want)) {
 		t.Errorf("plain wording:\n%s", out)
 	}

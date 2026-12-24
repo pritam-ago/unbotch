@@ -4,6 +4,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // The colour depth follows the terminal, and the user: NO_COLOR, CI, a pipe or file, and
@@ -79,11 +81,11 @@ func TestPartColourSteady(t *testing.T) {
 
 // Piped, unbotch -v prints what it always has: no Caddy, no colour codes.
 func TestVersionPiped(t *testing.T) {
-	out, err := exec.Command(bin, "-v").Output()
+	out, err := exec.Command(testkit.Bin(), "-v").Output()
 	if err != nil || strings.TrimSpace(string(out)) != "unbotch "+version {
 		t.Errorf("%q %v", out, err)
 	}
-	help, _ := exec.Command(bin, "-h").Output()
+	help, _ := exec.Command(testkit.Bin(), "-h").Output()
 	if string(help) != usage {
 		t.Errorf("piped help changed:\n%s", help)
 	}

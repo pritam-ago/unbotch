@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 	"unsafe"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 var (
@@ -50,7 +52,7 @@ type console struct {
 // environment changed by env: "NAME=value" sets NAME, a bare "NAME" removes it.
 func startConsole(t *testing.T, dir string, env []string, args ...string) *console {
 	t.Helper()
-	return startConsoleExe(t, bin, dir, env, args...)
+	return startConsoleExe(t, testkit.Bin(), dir, env, args...)
 }
 
 // startConsoleExe is startConsole for any program.
@@ -155,7 +157,7 @@ func (c *console) close() {
 		return
 	}
 	for pid := range procTree(c.pid) {
-		if p, err := os.FindProcess(pid); err == nil && alive(pid) {
+		if p, err := os.FindProcess(pid); err == nil && testkit.Alive(pid) {
 			p.Kill()
 		}
 	}

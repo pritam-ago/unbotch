@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // .env names a compose service (mongo:27017, redis:6379): that name only works inside Docker's
@@ -14,12 +16,12 @@ const composeNamesFile = "services:\n" +
 	"  redis:\n    image: redis:7\n"
 
 func TestUpComposeServiceNames(t *testing.T) {
-	root := setup(t, map[string]string{
+	root := testkit.Setup(t, map[string]string{
 		"docker-compose.yml": composeNamesFile,
 		"api/.env":           "MONGO_URI=mongodb://admin:s3cret@mongo:27017/shop?authSource=admin\nREDIS_URL=redis://redis:6379\n",
 	})
 	p := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "node a.js"}, kind: "node", dir: filepath.Join(root, "api"), root: root}
-	out := captureStderr(t, func() { checkPart(p, []*upPart{p}, map[int]string{}) })
+	out := testkit.CaptureStderr(t, func() { checkPart(p, []*upPart{p}, map[int]string{}) })
 	for _, w := range []string{
 		"mongo is a service in docker-compose.yml: that name only works inside Docker's network",
 		"MONGO_URI=mongodb://admin:****@localhost:27018/shop?authSource=admin",
@@ -42,12 +44,12 @@ func TestDiagnoseComposeServiceName(t *testing.T) {
 		"MongooseServerSelectionError: getaddrinfo EAI_AGAIN mongo\n",
 		"MongooseServerSelectionError: getaddrinfo ENOTFOUND mongo\n",
 	} {
-		dir := setup(t, map[string]string{
+		dir := testkit.Setup(t, map[string]string{
 			"docker-compose.yml": composeNamesFile,
 			".env":               "MONGO_URI=mongodb://mongo:27017/shop\n",
 			"server.js":          "require('mongoose').connect(process.env.MONGO_URI)\n",
 		})
-		inDir(t, dir)
+		testkit.InDir(t, dir)
 		s := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: out}))
 		for _, w := range []string{"mongo is a service in docker-compose.yml: that name only works inside Docker's network",
 			"MONGO_URI=mongodb://localhost:27018/shop"} {

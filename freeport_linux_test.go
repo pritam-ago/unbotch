@@ -4,6 +4,8 @@ import (
 	"net"
 	"strconv"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // On Linux, a port held on the machine's network address, as an outbound connection holds its
@@ -29,15 +31,15 @@ func TestTestPortsAreFreeOnEveryAddress(t *testing.T) {
 	defer held.Close()
 	p := strconv.Itoa(held.Addr().(*net.TCPAddr).Port)
 	if l, err := net.Listen("tcp", "127.0.0.1:"+p); err == nil {
-		l.Close() // what freeTestPort used to check: it looks free
+		l.Close() // what FreePort used to check: it looks free
 	} else {
 		t.Skipf("this system refuses 127.0.0.1 too: %v", err)
 	}
 	if bindErr(held.Addr().(*net.TCPAddr).Port) == nil {
 		t.Errorf("unbotch's check should see port %s busy", p)
 	}
-	if l, err := net.Listen("tcp", testPortAddr+p); err == nil {
+	if l, err := net.Listen("tcp", testkit.TestPortAddr+p); err == nil {
 		l.Close()
-		t.Errorf("picking test ports on %q would hand out port %s, which unbotch sees busy", testPortAddr, p)
+		t.Errorf("picking test ports on %q would hand out port %s, which unbotch sees busy", testkit.TestPortAddr, p)
 	}
 }

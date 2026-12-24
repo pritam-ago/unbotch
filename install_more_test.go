@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // npm lists, under "Found:", the packages that are fine with what's installed; the conflict is
@@ -93,7 +95,7 @@ func TestPackageManagerInstall(t *testing.T) {
 
 // In unbotch up, the missing-tool line says how to get it.
 func TestUpMissingPnpmSaysHow(t *testing.T) {
-	root := setup(t, map[string]string{"web/package.json": `{"name":"web","packageManager":"pnpm@9.15.0","scripts":{"dev":"next dev"}}`})
+	root := testkit.Setup(t, map[string]string{"web/package.json": `{"name":"web","packageManager":"pnpm@9.15.0","scripts":{"dev":"next dev"}}`})
 	p := &upPart{Part: &Part{Name: "web", Folder: "web", Install: "pnpm install", Run: "pnpm run dev"}, kind: "node", dir: filepath.Join(root, "web"), root: root}
 	t.Setenv("PATH", t.TempDir())
 	old := nodeVersionNow
@@ -111,12 +113,12 @@ func TestLongInstallShowsProgress(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		cmd = "echo fetching left-pad& ping -n 4 127.0.0.1 >nul& echo done"
 	}
-	root := setup(t, map[string]string{"web/package.json": `{"name":"web"}`})
+	root := testkit.Setup(t, map[string]string{"web/package.json": `{"name":"web"}`})
 	p := &upPart{Part: &Part{Name: "web", Folder: "web", Install: cmd}, kind: "node", dir: filepath.Join(root, "web"), root: root}
 	old := progressEvery
 	progressEvery = time.Second
 	defer func() { progressEvery = old }()
-	out := captureStderr(t, func() { stepOutAs(p, "install", cmd) })
+	out := testkit.CaptureStderr(t, func() { stepOutAs(p, "install", cmd) })
 	if !strings.Contains(out, "still running") || !strings.Contains(out, "fetching left-pad") {
 		t.Errorf("progress with the latest line:\n%s", out)
 	}

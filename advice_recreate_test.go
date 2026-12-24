@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // noSilentRecreate fails for any docker command in out that could replace an existing
@@ -33,11 +35,11 @@ func noSilentRecreate(t *testing.T, out string) {
 // volume. What unbotch up's checks say must never lead to losing it.
 func TestCheckAdviceKeepsExistingContainer(t *testing.T) {
 	state := fakeDocker(t)
-	have, want := freeTestPort(t), freeTestPort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": keepCompose(have)})
-	fakeExisting(state, filepath.Base(parts[0].root)+"-cache-1", "exited 0", have, 6379, "kept")
+	have, want := testkit.FreePort(t), testkit.FreePort(t)
+	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
+	testkit.FakeExisting(state, filepath.Base(parts[0].root)+"-cache-1", "exited 0", have, 6379, "kept")
 	withInput(t, "")
-	out := captureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
+	out := testkit.CaptureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
 	noSilentRecreate(t, out)
 	lines := strings.Split(out, "\n")
 	for i, l := range lines {
@@ -55,10 +57,10 @@ func TestCheckAdviceKeepsExistingContainer(t *testing.T) {
 func TestCheckAdviceWhenDockerCantBeAsked(t *testing.T) {
 	fakeDocker(t)
 	t.Setenv("FAKE_DOCKER", "") // the fake docker then fails every call, here and in CI
-	have, want := freeTestPort(t), freeTestPort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": keepCompose(have)})
+	have, want := testkit.FreePort(t), testkit.FreePort(t)
+	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
 	withInput(t, "")
-	out := captureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
+	out := testkit.CaptureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
 	noSilentRecreate(t, out)
 	for _, l := range strings.Split(out, "\n") {
 		if strings.Contains(l, "CACHE_PORT="+strconv.Itoa(want)) && !strings.Contains(l, "Warning: if cache already exists") {
@@ -74,14 +76,14 @@ func TestRunAdviceKeepsExistingContainer(t *testing.T) {
 		t.Skip("node not installed")
 	}
 	state := fakeDocker(t)
-	have := freeTestPort(t)
-	dir := setup(t, map[string]string{
-		"docker-compose.yml": keepCompose(have),
+	have := testkit.FreePort(t)
+	dir := testkit.Setup(t, map[string]string{
+		"docker-compose.yml": testkit.KeepCompose(have),
 		"app.js": "console.error('Error: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(have) + "')\n" +
 			"console.error('Is Redis running? `docker compose up -d` starts one locally.')\nprocess.exit(1)\n",
 	})
-	fakeExisting(state, filepath.Base(dir)+"-cache-1", "exited 0", have, 6379, "kept")
-	c := exec.Command(bin, "app.js")
+	testkit.FakeExisting(state, filepath.Base(dir)+"-cache-1", "exited 0", have, 6379, "kept")
+	c := exec.Command(testkit.Bin(), "app.js")
 	c.Dir = dir
 	c.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+t.TempDir())
 	b, _ := c.CombinedOutput()

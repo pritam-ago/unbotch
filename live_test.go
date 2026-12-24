@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // Real output from dev servers that keep running after an error.
@@ -61,10 +63,10 @@ func TestLiveOnce(t *testing.T) {
 	if !has("node") {
 		t.Skip("node not installed")
 	}
-	p := strconv.Itoa(freeTestPort(t)) // nothing listens here
+	p := strconv.Itoa(testkit.FreePort(t)) // nothing listens here
 	app := "const line = 'Error: connect ECONNREFUSED 127.0.0.1:" + p + "';\n" +
 		"let n = 0;\nconst iv = setInterval(() => {\n  console.error(line);\n  if (++n === 4) { clearInterval(iv); console.log('still serving'); }\n}, 700);\n"
-	out, code, _ := runIn(t, setup(t, map[string]string{"app.js": app}), "app.js")
+	out, code, _ := testkit.RunIn(t, testkit.Setup(t, map[string]string{"app.js": app}), "app.js")
 	if code != 0 || strings.Count(out, "While it runs:") != 1 || !strings.Contains(out, "couldn't connect to 127.0.0.1:"+p) || !strings.Contains(out, "still serving") {
 		t.Errorf("exit %d\n%s", code, out)
 	}
@@ -75,8 +77,8 @@ func TestLiveRestart(t *testing.T) {
 	if !has("node") {
 		t.Skip("node not installed")
 	}
-	p := strconv.Itoa(freeTestPort(t))
-	startPy(t, listenPy, p) // the "database" is up by the time unbotch checks
+	p := strconv.Itoa(testkit.FreePort(t))
+	testkit.StartPy(t, testkit.ListenPy, p) // the "database" is up by the time unbotch checks
 	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -84,7 +86,7 @@ func TestLiveRestart(t *testing.T) {
 	app := "const fs = require('fs');\nif (fs.existsSync('ran')) { console.log('connected'); process.exit(0); }\n" +
 		"fs.writeFileSync('ran', '1');\nconsole.error('Error: connect ECONNREFUSED 127.0.0.1:" + p + "');\nsetTimeout(() => {}, 30000);\n"
 	s := time.Now()
-	out, code, _ := runIn(t, setup(t, map[string]string{"app.js": app}), "-y", "app.js")
+	out, code, _ := testkit.RunIn(t, testkit.Setup(t, map[string]string{"app.js": app}), "-y", "app.js")
 	if code != 0 || !strings.Contains(out, "connected") || !strings.Contains(out, "Working") || time.Since(s) > 20*time.Second {
 		t.Errorf("exit %d after %s\n%s", code, time.Since(s), out)
 	}
@@ -95,13 +97,13 @@ func TestLiveRestartsOnce(t *testing.T) {
 	if !has("node") {
 		t.Skip("node not installed")
 	}
-	p := strconv.Itoa(freeTestPort(t))
-	startPy(t, listenPy, p)
+	p := strconv.Itoa(testkit.FreePort(t))
+	testkit.StartPy(t, testkit.ListenPy, p)
 	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	app := "console.error('Error: connect ECONNREFUSED 127.0.0.1:" + p + "');\nsetTimeout(() => console.log('done waiting'), 3000);\n"
-	out, code, _ := runIn(t, setup(t, map[string]string{"app.js": app}), "-y", "app.js")
+	out, code, _ := testkit.RunIn(t, testkit.Setup(t, map[string]string{"app.js": app}), "-y", "app.js")
 	if code != 0 || strings.Count(out, "Stopping it to fix") != 1 || !strings.Contains(out, "done waiting") {
 		t.Errorf("exit %d\n%s", code, out)
 	}
@@ -114,7 +116,7 @@ func TestLiveHealthyIsQuiet(t *testing.T) {
 	}
 	app := "const lines = " + strconv.Quote(strings.Join(liveHealthy, "")) + ".split('\\n');\n" +
 		"let i = 0;\nconst iv = setInterval(() => { console.error(lines[i++]); if (i >= lines.length) { clearInterval(iv); console.log('bye'); } }, 150);\n"
-	out, code, _ := runIn(t, setup(t, map[string]string{"app.js": app, ".env": "API_KEY=abc\n"}), "app.js")
+	out, code, _ := testkit.RunIn(t, testkit.Setup(t, map[string]string{"app.js": app, ".env": "API_KEY=abc\n"}), "app.js")
 	rest := strings.TrimSpace(out[strings.Index(out, "\n"):]) // all but the "> node app.js" line
 	if code != 0 || !strings.HasSuffix(rest, "bye") || strings.Contains(out, "While it runs") || strings.Contains(out, "hint") || strings.Contains(out, "Why") {
 		t.Errorf("exit %d\n%s", code, out)

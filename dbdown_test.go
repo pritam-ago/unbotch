@@ -4,6 +4,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 const mongooseUndefined = "MongooseError: The `uri` parameter to `openUri()` must be a string, got \"undefined\". Make sure the first parameter to `mongoose.connect()` or `mongoose.createConnection()` is a string."
@@ -19,15 +21,15 @@ func TestUpRunningButDatabaseNotConnected(t *testing.T) {
 		{"port first", "require('http').createServer((q, s) => s.end('ok')).listen(PORT, '127.0.0.1', () => setTimeout(() => console.error(%q), 1500))\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := freeTestPort(t)
+			p := testkit.FreePort(t)
 			js := strings.Replace(strings.Replace(c.js, "%q", strconv.Quote(mongooseUndefined), 1), "PORT", strconv.Itoa(p), 1) + "setInterval(() => {}, 1000)\n"
 			runmd := "# x\n\n## api\n- folder: .\n- run: node server.js\n- port: " + strconv.Itoa(p) + "\n"
-			dir := setup(t, map[string]string{"RUN.md": runmd, "package.json": `{"name":"x"}`, "server.js": js})
+			dir := testkit.Setup(t, map[string]string{"RUN.md": runmd, "package.json": `{"name":"x"}`, "server.js": js})
 			t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
 			if err := trust(dir, planHash(runmd)); err != nil {
 				t.Fatal(err)
 			}
-			up, out := startUpUntil(t, dir, newGroup(), "api        ready")
+			up, out := startUpUntil(t, dir, testkit.NewGroup(), "api        ready")
 			text := waitOut(t, out, "running, but its database isn't connected")
 			if !strings.Contains(text, "its database address is undefined") {
 				t.Errorf("with why:\n%s", text)
@@ -40,7 +42,7 @@ func TestUpRunningButDatabaseNotConnected(t *testing.T) {
 // The live diagnosis names the setting the code passes to mongoose.connect, and the sample that
 // lists it.
 func TestMongooseUndefinedAddress(t *testing.T) {
-	inDir(t, setup(t, map[string]string{"package.json": `{"name":"x"}`,
+	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`,
 		"index.js":            "const mongoose = require('mongoose')\nmongoose.connect(process.env.MONGO_URL)\n",
 		"backend/.env.sample": "MONGO_URL=\n"}))
 	text := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "index.js"}}, &Result{exit: 1, out: mongooseUndefined + "\n"}))

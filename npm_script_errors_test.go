@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // A command an npm script runs isn't there: say which script, whether package.json lists it, and
@@ -29,7 +31,7 @@ func TestScriptCommandNotFound(t *testing.T) {
 			[]string{"package.json lists it", "isn't installed yet", "npm install"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			inDir(t, setup(t, map[string]string{"package.json": c.pkg}))
+			testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": c.pkg}))
 			text := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, &Result{exit: 127, out: c.out}))
 			for _, w := range c.want {
 				if !strings.Contains(text, w) {
@@ -49,7 +51,7 @@ func TestScriptBrokenQuote(t *testing.T) {
 		"bash":                          "sh: -c: line 1: unexpected EOF while looking for matching `\"'",
 	} {
 		t.Run(name, func(t *testing.T) {
-			inDir(t, setup(t, map[string]string{"package.json": pkg}))
+			testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": pkg}))
 			out := "> MERN e-commerce@1.0.0 dev\n> concurrently \"npm run frontend\" \"npm run backend\n\n" + errLine + "\n"
 			d := diagnose(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, &Result{exit: 2, out: out})
 			text := diagText(d)
@@ -62,7 +64,7 @@ func TestScriptBrokenQuote(t *testing.T) {
 
 // Similar, healthy-looking lines stay quiet: the program's own "not found".
 func TestScriptErrorsQuiet(t *testing.T) {
-	inDir(t, setup(t, map[string]string{"package.json": `{"name":"x","scripts":{"dev":"node a.js"}}`}))
+	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x","scripts":{"dev":"node a.js"}}`}))
 	text := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, &Result{exit: 1, out: "Error: user not found\n"}))
 	if strings.Contains(text, "isn't installed") || strings.Contains(text, "quote") {
 		t.Errorf("not a shell error:\n%s", text)

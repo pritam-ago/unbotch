@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // mapRace is the go map race case's program.
@@ -24,8 +26,8 @@ func TestRaceRerunTooSlow(t *testing.T) {
 	if !has("go") {
 		t.Skip("go not installed")
 	}
-	dir := setup(t, mapRace())
-	c := exec.Command(bin, "go", "run", ".")
+	dir := testkit.Setup(t, mapRace())
+	c := exec.Command(testkit.Bin(), "go", "run", ".")
 	c.Dir = dir
 	c.Env = append(os.Environ(), "UNBOTCH_RACE_LIMIT=1ms", "UNBOTCH_CONFIG_DIR="+t.TempDir())
 	b, _ := c.CombinedOutput()

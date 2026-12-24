@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // When no rule matches: the first real error line, the user's own file and line, and what
@@ -15,12 +17,12 @@ func TestNoRuleShowsWhatChanged(t *testing.T) {
 		t.Skip("git not installed")
 	}
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
-	dir := setup(t, map[string]string{
+	dir := testkit.Setup(t, map[string]string{
 		"package.json": `{"name":"x","dependencies":{"left-pad":"1.0.0","chalk":"4.1.0"}}`,
 		".env":         "API_KEY=first-secret\nOLD_NAME=1\n",
 		"app.js":       "console.log('hi')\n",
 	})
-	inDir(t, dir)
+	testkit.InDir(t, dir)
 	git := func(args ...string) {
 		c := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.invalid"}, args...)...)
 		c.Dir = dir

@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 type realDB struct {
@@ -49,7 +51,7 @@ func realDocker(t *testing.T) {
 
 // realProject writes a project whose api part uses db at a free port.
 func realProject(t *testing.T, db realDB, name string) (parts []*upPart, port int, container string) {
-	port = freeTestPort(t)
+	port = testkit.FreePort(t)
 	root := filepath.Join(t.TempDir(), name)
 	os.MkdirAll(filepath.Join(root, "api"), 0o755)
 	os.WriteFile(filepath.Join(root, "api", "package.json"), []byte(`{"name":"api"}`), 0o644)
@@ -89,7 +91,7 @@ func TestRealServices(t *testing.T) {
 			typed(t, key("y\n"))
 			start := time.Now()
 			var started []startedSvc
-			out := captureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
+			out := testkit.CaptureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
 			if !strings.Contains(out, container+" is ready") || !listening("127.0.0.1:"+strconv.Itoa(port)) {
 				t.Fatalf("first start (%s):\n%s", time.Since(start), out)
 			}
@@ -110,7 +112,7 @@ func TestRealServices(t *testing.T) {
 
 			// Reuse: docker start, and the data is still there.
 			typed(t, key("y\n"))
-			out = captureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
+			out = testkit.CaptureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
 			if !strings.Contains(out, "docker start "+container) || !strings.Contains(out, "is ready") {
 				t.Errorf("reused:\n%s", out)
 			}
@@ -124,7 +126,7 @@ func TestRealServices(t *testing.T) {
 			b, _ := os.ReadFile(env)
 			os.WriteFile(env, []byte(strings.Replace(string(b), "first-pw", "other-pw", 1)), 0o644)
 			typed(t, key("y\n"))
-			out = captureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
+			out = testkit.CaptureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
 			if !strings.Contains(out, "refuses the login details") {
 				t.Errorf("wrong password:\n%s", out)
 			}
@@ -151,7 +153,7 @@ func TestRealServicesCtrlC(t *testing.T) {
 		t.Fatal(err)
 	}
 	// script gives unbotch a real terminal, so it can ask; "y" answers the one question.
-	c := exec.Command("script", "-qec", bin+" up", "/dev/null")
+	c := exec.Command("script", "-qec", testkit.Bin()+" up", "/dev/null")
 	c.Dir = root
 	c.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+cfg)
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -195,7 +197,7 @@ func TestRealGumbo(t *testing.T) {
 	if !has("script") || !has("node") {
 		t.Skip("needs script and node")
 	}
-	mongo, minio, server, client := freeTestPort(t), freeTestPort(t), freeTestPort(t), freeTestPort(t)
+	mongo, minio, server, client := testkit.FreePort(t), testkit.FreePort(t), testkit.FreePort(t), testkit.FreePort(t)
 	ms, mn, sv, cl := strconv.Itoa(mongo), strconv.Itoa(minio), strconv.Itoa(server), strconv.Itoa(client)
 	root := filepath.Join(t.TempDir(), "gumbo")
 	files := map[string]string{
@@ -258,7 +260,7 @@ Promise.all([reach(port(env.MONGODB_URI)), reach(port(env.S3_ENDPOINT))]).then((
 	if err := trust(root, planHash(runmd)); err != nil {
 		t.Fatal(err)
 	}
-	c := exec.Command("script", "-qec", bin+" up", "/dev/null")
+	c := exec.Command("script", "-qec", testkit.Bin()+" up", "/dev/null")
 	c.Dir = root
 	c.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+cfg)
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -307,11 +309,11 @@ Promise.all([reach(port(env.MONGODB_URI)), reach(port(env.S3_ENDPOINT))]).then((
 // way out exactly what it started.
 func TestRealComposeKeepsExisting(t *testing.T) {
 	realDocker(t)
-	have, want := freeTestPort(t), freeTestPort(t)
+	have, want := testkit.FreePort(t), testkit.FreePort(t)
 	root := filepath.Join(t.TempDir(), "keep-"+strconv.Itoa(have))
 	os.MkdirAll(filepath.Join(root, "api"), 0o755)
 	compose := filepath.Join(root, "docker-compose.yml")
-	os.WriteFile(compose, []byte(keepCompose(have)), 0o644)
+	os.WriteFile(compose, []byte(testkit.KeepCompose(have)), 0o644)
 	os.WriteFile(filepath.Join(root, "api", "package.json"), []byte(`{"name":"api"}`), 0o644)
 	env := filepath.Join(root, "api", ".env")
 	expect := func(port int) {
@@ -346,7 +348,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	// The app expects another port: nothing starts, nothing is replaced, and it says what to do.
 	expect(want)
 	typed(t, key("y\n"))
-	out := captureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
 	t.Logf("other port:\n%s", out)
 	kept("other port")
 	if state(cache) != "exited" || state(helper) != "exited" {
@@ -362,7 +364,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	expect(have)
 	q := typed(t, key("y\n"))
 	var started []startedSvc
-	out = captureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
+	out = testkit.CaptureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
 	t.Logf("same port:\n%s", out)
 	if len(q.asked) != 1 || !strings.Contains(q.asked[0], "cache") || !strings.Contains(q.asked[0], "helperdb") {
 		t.Errorf("same port: one question naming both: %q", q.asked)
@@ -379,7 +381,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	// helperdb was already running: it is left running.
 	dc("start", "helperdb")
 	typed(t, key("y\n"))
-	out = captureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
+	out = testkit.CaptureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
 	stopServices(started)
 	kept("helperdb running before")
 	if state(cache) != "exited" || state(helper) != "running" {
@@ -427,7 +429,7 @@ func TestRealCtrlCWhileStartingServices(t *testing.T) {
 			""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			app := freeTestPort(t)
+			app := testkit.FreePort(t)
 			root, _, dc := realCompose(t, "ctrlc", strings.ReplaceAll(c.compose, "APP", strconv.Itoa(app)), app)
 			runmd := "# ctrlc\n\n## api\n- folder: api\n- run: node a.js\n- needs: redis:" + strconv.Itoa(app) + "\n"
 			os.WriteFile(filepath.Join(root, "RUN.md"), []byte(runmd), 0o644)
@@ -437,7 +439,7 @@ func TestRealCtrlCWhileStartingServices(t *testing.T) {
 			if err := trust(root, planHash(runmd)); err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.Command("script", "-qec", bin+" up", "/dev/null")
+			cmd := exec.Command("script", "-qec", testkit.Bin()+" up", "/dev/null")
 			cmd.Dir = root
 			cmd.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+cfg)
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -482,14 +484,14 @@ func TestRealCtrlCWhileStartingServices(t *testing.T) {
 // keep the existing container and what's inside it.
 func TestRealAdviceKeepsExisting(t *testing.T) {
 	realDocker(t)
-	have, want := freeTestPort(t), freeTestPort(t)
-	root, parts, dc := realCompose(t, "advice", keepCompose(have), want)
+	have, want := testkit.FreePort(t), testkit.FreePort(t)
+	root, parts, dc := realCompose(t, "advice", testkit.KeepCompose(have), want)
 	dc("up", "-d")
 	cache := dc("ps", "-a", "-q", "cache")
 	dc("exec", "cache", "sh", "-c", "echo kept > /marker")
 	dc("stop")
 	withInput(t, "")
-	out := captureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
+	out := testkit.CaptureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
 	t.Logf("the checks said:\n%s", out)
 	lines := strings.Split(out, "\n")
 	for i, l := range lines {
@@ -522,12 +524,12 @@ func TestRealAdviceKeepsExisting(t *testing.T) {
 // the app doesn't use holds nothing up.
 func TestRealReadyOnTheContainersOwnPort(t *testing.T) {
 	realDocker(t)
-	app := freeTestPort(t)
+	app := testkit.FreePort(t)
 	_, parts, _ := realCompose(t, "ownport", portCompose(app), app)
 	root := parts[0].root
 	typed(t, key("y\n"))
 	start := time.Now()
-	out := captureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
 	t.Logf("after %s:\n%s", time.Since(start).Round(time.Second), out)
 	if time.Since(start) > 45*time.Second || !strings.Contains(out, "cache is ready") || strings.Contains(out, "isn't ready") {
 		t.Errorf("cache should be ready quickly, asked on 7000, with helperdb not waited on")
@@ -538,11 +540,11 @@ func TestRealReadyOnTheContainersOwnPort(t *testing.T) {
 // containers yet, the service must start.
 func TestRealComposeVersionLine(t *testing.T) {
 	realDocker(t)
-	app := freeTestPort(t)
-	_, parts, dc := realCompose(t, "version", "version: '3'\n"+keepCompose(app), app)
+	app := testkit.FreePort(t)
+	_, parts, dc := realCompose(t, "version", "version: '3'\n"+testkit.KeepCompose(app), app)
 	root := parts[0].root
 	typed(t, key("y\n"))
-	out := captureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
 	t.Logf("%s", out)
 	if strings.Contains(out, "already exists") || !strings.Contains(out, "cache is ready") {
 		t.Errorf("nothing existed, so cache should start")

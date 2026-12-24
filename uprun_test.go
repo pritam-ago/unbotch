@@ -6,17 +6,18 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // goServer is a project with one Go part that serves on port p, trusted as if the user said yes.
 func goServer(t *testing.T, p int) string {
-	dir := setup(t, map[string]string{
+	dir := testkit.Setup(t, map[string]string{
 		"RUN.md":  fmt.Sprintf("# srv\n\n## api\n- folder: .\n- build: go build ./...\n- run: go run .\n- port: %d\n", p),
 		"go.mod":  "module srv\n\ngo 1.22\n",
 		"main.go": fmt.Sprintf("package main\n\nimport \"net/http\"\n\nfunc main() {\n\tprintln(\"serving\")\n\thttp.ListenAndServe(\"127.0.0.1:%d\", nil)\n}\n", p),
@@ -38,7 +39,7 @@ func startUp(t *testing.T, dir string, attr *syscall.SysProcAttr, args ...string
 // startUpUntil starts unbotch up in dir and waits until out has until.
 func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until string, args ...string) (*exec.Cmd, *tail) {
 	var out tail
-	c := exec.Command(bin, append([]string{"up"}, args...)...)
+	c := exec.Command(testkit.Bin(), append([]string{"up"}, args...)...)
 	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, &out, &out, attr
 	c.WaitDelay = 5 * time.Second // a leftover holding the output open mustn't hang the test
 	if err := c.Start(); err != nil {
@@ -50,7 +51,7 @@ func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until str
 			tree := procTree(c.Process.Pid) // whatever happens next, these are this test's to stop
 			t.Cleanup(func() {
 				for pid := range tree {
-					if p, err := os.FindProcess(pid); err == nil && alive(pid) {
+					if p, err := os.FindProcess(pid); err == nil && testkit.Alive(pid) {
 						p.Kill()
 					}
 				}
@@ -64,22 +65,13 @@ func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until str
 	return nil, nil
 }
 
-func alive(pid int) bool {
-	if runtime.GOOS == "windows" {
-		out, _ := exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/NH", "/FO", "CSV").Output()
-		return strings.Contains(string(out), `"`+strconv.Itoa(pid)+`"`)
-	}
-	p, err := os.FindProcess(pid)
-	return err == nil && p.Signal(syscall.Signal(0)) == nil
-}
-
 // leftovers waits up to 10s for the tree's processes and the port to be gone, and says what's left.
 func leftovers(tree map[int]bool, port int) []string {
 	var left []string
 	for i := 0; i < 100; i++ {
 		left = nil
 		for pid := range tree {
-			if alive(pid) {
+			if testkit.Alive(pid) {
 				left = append(left, "PID "+strconv.Itoa(pid))
 			}
 		}
@@ -99,7 +91,7 @@ func TestUpKilled(t *testing.T) {
 	if !has("go") {
 		t.Skip("go not installed")
 	}
-	p := freeTestPort(t)
+	p := testkit.FreePort(t)
 	up, out := startUp(t, goServer(t, p), nil)
 	tree := procTree(up.Process.Pid)
 	if len(tree) < 3 {
@@ -118,10 +110,10 @@ func TestUpInterrupted(t *testing.T) {
 	if !has("go") {
 		t.Skip("go not installed")
 	}
-	p := freeTestPort(t)
-	up, out := startUp(t, goServer(t, p), newGroup())
+	p := testkit.FreePort(t)
+	up, out := startUp(t, goServer(t, p), testkit.NewGroup())
 	tree := procTree(up.Process.Pid)
-	if err := interrupt(up.Process.Pid); err != nil {
+	if err := testkit.Interrupt(up.Process.Pid); err != nil {
 		t.Skip("can't send Ctrl+C here: ", err)
 	}
 	up.Wait()
@@ -133,8 +125,8 @@ func TestUpInterrupted(t *testing.T) {
 
 // newUpCmd makes an unbotch up in dir, in its own process group, writing to out.
 func newUpCmd(dir string, out *tail) *exec.Cmd {
-	c := exec.Command(bin, "up")
-	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, out, out, newGroup()
+	c := exec.Command(testkit.Bin(), "up")
+	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, out, out, testkit.NewGroup()
 	c.WaitDelay = 5 * time.Second
 	return c
 }

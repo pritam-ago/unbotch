@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // A rule case: real error text, what the diagnosis must say, and its fix.
@@ -74,7 +76,7 @@ func TestMoreRules(t *testing.T) {
 func checkRule(t *testing.T, c ruleCase) {
 	if c.files != nil {
 		wd, _ := os.Getwd()
-		os.Chdir(setup(t, c.files))
+		os.Chdir(testkit.Setup(t, c.files))
 		defer os.Chdir(wd)
 	}
 	cmd := map[string][]string{"node": {"npm", "start"}, "python": {"python", "app.py"}, "go": {"go", "run", "."}, "java": {"mvn", "compile"}}[c.lang]
@@ -126,7 +128,7 @@ func TestRuleNeverShowsPassword(t *testing.T) {
 	for _, c := range moreCases {
 		if c.name == "postgres password" {
 			wd, _ := os.Getwd()
-			os.Chdir(setup(t, c.files))
+			os.Chdir(testkit.Setup(t, c.files))
 			d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: c.out})
 			os.Chdir(wd)
 			if s := fmt.Sprintf("%+v", d); strings.Contains(s, "hunter2") || !strings.Contains(s, "DATABASE_URL") {
@@ -138,8 +140,8 @@ func TestRuleNeverShowsPassword(t *testing.T) {
 
 // Node 17+ tries localhost as ::1 first. A server listening only on 127.0.0.1 then looks refused.
 func TestRuleLocalhostIPv6(t *testing.T) {
-	p := strconv.Itoa(freeTestPort(t))
-	startPy(t, listenPy, p)
+	p := strconv.Itoa(testkit.FreePort(t))
+	testkit.StartPy(t, testkit.ListenPy, p)
 	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -155,7 +157,7 @@ func TestRuleLocalhostIPv6(t *testing.T) {
 
 // Docker's own wording for a busy port goes through the same port checks.
 func TestRuleDockerPortAllocated(t *testing.T) {
-	p := strconv.Itoa(freeTestPort(t))
+	p := strconv.Itoa(testkit.FreePort(t))
 	out := "Error response from daemon: driver failed programming external connectivity on endpoint shop-db-1: Bind for 0.0.0.0:" + p + " failed: port is already allocated\n"
 	d := diagnose(&Target{Cmd: []string{"docker", "compose", "up"}}, &Result{exit: 1, out: out})
 	if !strings.Contains(d.Cause, "port "+p+" was busy a moment ago") {
@@ -168,11 +170,11 @@ func TestRuleSaysExplainOnly(t *testing.T) {
 	if !has(python()) {
 		t.Skip("python not installed")
 	}
-	out, _, _ := runIn(t, setup(t, map[string]string{"a.py": "x = None\nprint(x.name)\n"}), "a.py")
+	out, _, _ := testkit.RunIn(t, testkit.Setup(t, map[string]string{"a.py": "x = None\nprint(x.name)\n"}), "a.py")
 	if !strings.Contains(out, "I can only explain this one") {
 		t.Errorf("explain-only:\n%s", out)
 	}
-	out, _, _ = runIn(t, setup(t, map[string]string{"a.py": "import sys\nsys.exit(3)\n"}), "a.py")
+	out, _, _ = testkit.RunIn(t, testkit.Setup(t, map[string]string{"a.py": "import sys\nsys.exit(3)\n"}), "a.py")
 	if strings.Contains(out, "I can only explain") {
 		t.Errorf("an unknown error isn't explained at all:\n%s", out)
 	}
@@ -180,7 +182,7 @@ func TestRuleSaysExplainOnly(t *testing.T) {
 
 // .env has the name but no value: the advice is to fill it in there, not to copy .env.example.
 func TestEnvEmptyInDotEnv(t *testing.T) {
-	inDir(t, setup(t, map[string]string{
+	testkit.InDir(t, testkit.Setup(t, map[string]string{
 		".env": "UNBOTCH_T_TOKEN=\n", ".env.example": "UNBOTCH_T_TOKEN=\n",
 		"app.js": "if (!process.env.UNBOTCH_T_TOKEN) throw new Error('UNBOTCH_T_TOKEN is not set')\n",
 	}))

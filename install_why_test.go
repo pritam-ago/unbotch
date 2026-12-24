@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // Each common install failure, as npm, yarn and pnpm print it: why, and the manager's own way out.
@@ -83,7 +85,7 @@ func TestWithFlag(t *testing.T) {
 // Plain unbotch: only an install command gets an install explanation, and the existing rules
 // for npm's peer conflicts and engines still answer first.
 func TestInstallRuleOnlyForInstalls(t *testing.T) {
-	inDir(t, setup(t, map[string]string{"package.json": `{"name":"x"}`}))
+	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`}))
 	out := "npm error code ENOTFOUND\nnpm error network request to https://registry.npmjs.org/express failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n"
 	if d := installRule(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{exit: 1, out: out}); d != nil {
 		t.Errorf("npm start isn't an install: %+v", d)

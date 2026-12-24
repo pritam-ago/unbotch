@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // A made-up project laid out like a real one: a Next.js client, a tsx server, MongoDB on a port
@@ -27,7 +29,7 @@ func gumbo(t *testing.T, extra map[string]string) string {
 	for k, v := range extra {
 		files[k] = v
 	}
-	return setup(t, files)
+	return testkit.Setup(t, files)
 }
 
 func needOf(t *testing.T, ns []need, service string) need {
@@ -84,11 +86,11 @@ func TestNeedsFromEnvSourceAndPackages(t *testing.T) {
 
 // Packages alone: the usual port, and a healthy project that names nothing stays quiet.
 func TestNeedsUsualPortAndQuiet(t *testing.T) {
-	root := setup(t, map[string]string{"api/package.json": `{"name":"api","dependencies":{"mongoose":"7"}}`, "api/.env": "PORT=4000\n"})
+	root := testkit.Setup(t, map[string]string{"api/package.json": `{"name":"api","dependencies":{"mongoose":"7"}}`, "api/.env": "PORT=4000\n"})
 	if m := needOf(t, findNeeds(root, "api", []string{"mongodb"}, []int{4000}), "mongodb"); m.Port != 27017 || m.From != "package" {
 		t.Errorf("usual port: %+v", m)
 	}
-	if ns := findNeeds(setup(t, map[string]string{"a/.env": "PORT=4000\nAPI=http://localhost:4000\n"}), "a", nil, []int{4000}); len(ns) != 0 {
+	if ns := findNeeds(testkit.Setup(t, map[string]string{"a/.env": "PORT=4000\nAPI=http://localhost:4000\n"}), "a", nil, []int{4000}); len(ns) != 0 {
 		t.Errorf("nothing needed: %+v", ns)
 	}
 }
@@ -108,7 +110,7 @@ func TestComposeFilesUpToRoot(t *testing.T) {
 }
 
 func TestComposePorts(t *testing.T) {
-	dir := setup(t, map[string]string{
+	dir := testkit.Setup(t, map[string]string{
 		"docker-compose.yml": "services:\n" +
 			"  mongo:\n    image: mongo:7\n    ports:\n      - \"${MONGO_PORT:-27017}:27017\"\n" +
 			"  pg:\n    image: postgres:16\n    ports:\n      - 127.0.0.1:5433:5432\n" +
@@ -227,17 +229,17 @@ func TestPlanShowsNeeds(t *testing.T) {
 // unbotch up's check lists what a part needs, says where the app and compose disagree, and
 // which service isn't answering on the port the app really uses.
 func TestUpCheckNeeds(t *testing.T) {
-	mongo, s3 := freeTestPort(t), freeTestPort(t)
+	mongo, s3 := testkit.FreePort(t), testkit.FreePort(t)
 	root := gumbo(t, map[string]string{
 		"server/.env": "PORT=3000\nMONGODB_URI=mongodb://u:p@127.0.0.1:" + itoa(mongo) + "/x\nS3_ENDPOINT=http://127.0.0.1:" + itoa(s3) + "\n",
 	})
 	holder := listenOn(t, s3) // MinIO answers; MongoDB doesn't
 	defer holder.Close()
-	p := &upPart{Part: &Part{Name: "server", Folder: "server", Run: "node server.js", Port: freeTestPort(t), Needs: []string{"mongodb"}},
+	p := &upPart{Part: &Part{Name: "server", Folder: "server", Run: "node server.js", Port: testkit.FreePort(t), Needs: []string{"mongodb"}},
 		kind: "node", dir: filepath.Join(root, "server"), root: root}
 	withInput(t, "")
 	var why string
-	out := captureStderr(t, func() { why = checkPart(p, []*upPart{p}, map[int]string{}) })
+	out := testkit.CaptureStderr(t, func() { why = checkPart(p, []*upPart{p}, map[int]string{}) })
 	for _, w := range []string{"needs", "MongoDB on port " + itoa(mongo), "docker-compose.yml:15", "MONGO_PORT=" + itoa(mongo),
 		"MongoDB isn't answering on port " + itoa(mongo), "server/.env:2 MONGODB_URI"} {
 		if !strings.Contains(out, w) {

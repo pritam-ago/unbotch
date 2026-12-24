@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 func diagText(d *Diagnosis) string {
@@ -28,10 +30,10 @@ func TestUpOffersEnvFromSampleNearby(t *testing.T) {
 		{"server/.env.local.example", "server/.env.local"},
 	} {
 		t.Run(c.sample, func(t *testing.T) {
-			dir := setup(t, map[string]string{c.sample: "JWT_SECRET=supersecretvalue\nPORT=8080\n", "package.json": `{"name":"x"}`})
+			dir := testkit.Setup(t, map[string]string{c.sample: "JWT_SECRET=supersecretvalue\nPORT=8080\n", "package.json": `{"name":"x"}`})
 			p := &upPart{Part: &Part{Name: "app", Folder: ".", Run: "npm start"}, kind: "node", dir: dir, root: dir}
 			q := withInput(t, "y\n")
-			out := captureStderr(t, func() { checkPart(p, []*upPart{p}, map[int]string{}) })
+			out := testkit.CaptureStderr(t, func() { checkPart(p, []*upPart{p}, map[int]string{}) })
 			if len(q.asked) != 1 || !strings.Contains(q.asked[0], "there's no "+c.target+", only "+c.sample+". Create "+c.target+" from it?") {
 				t.Errorf("asked %q:\n%s", q.asked, out)
 			}
@@ -49,7 +51,7 @@ func TestUpOffersEnvFromSampleNearby(t *testing.T) {
 // A variable isn't set and the sample listing it is in another folder: say which file, and offer
 // to create .env from it. Values are never printed.
 func TestEnvRuleNamesTheSampleNearby(t *testing.T) {
-	inDir(t, setup(t, map[string]string{"package.json": `{"name":"x"}`, "app.js": "process.env.JWT_SECRET\n",
+	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`, "app.js": "process.env.JWT_SECRET\n",
 		"backend/.env.sample": "JWT_SECRET=supersecretvalue\n"}))
 	d := diagnose(&Target{Lang: "node", Cmd: []string{"node", "app.js"}}, &Result{exit: 1, out: "Error: JWT_SECRET is not defined\n"})
 	text := diagText(d)
@@ -68,7 +70,7 @@ func TestEnvRuleNamesTheSampleNearby(t *testing.T) {
 func TestNodeEnvFileMissing(t *testing.T) {
 	out := "node: .env: not found\n"
 	t.Run("with a sample", func(t *testing.T) {
-		inDir(t, setup(t, map[string]string{"package.json": `{"name":"x"}`, ".env.example": "MONGO_URL=\n"}))
+		testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`, ".env.example": "MONGO_URL=\n"}))
 		text := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "--env-file=.env", "server"}}, &Result{exit: 9, out: out}))
 		for _, w := range []string{"--env-file", "there's no .env", "create .env from .env.example"} {
 			if !strings.Contains(text, w) {
@@ -77,7 +79,7 @@ func TestNodeEnvFileMissing(t *testing.T) {
 		}
 	})
 	t.Run("without one", func(t *testing.T) {
-		inDir(t, setup(t, map[string]string{"package.json": `{"name":"x"}`,
+		testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`,
 			"server.js":               "const port = process.env.PORT\nrequire('./config/configs')\n",
 			"config/configs.js":       "module.exports = { db: process.env['MONGO_URL'], secret: process.env.SESSION_SECRET }\n",
 			"node_modules/x/index.js": "process.env.NOT_THE_APPS\n"}))

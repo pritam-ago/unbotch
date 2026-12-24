@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // npm prints a warning block, with its own "Could not resolve dependency:", before the error
@@ -86,7 +88,7 @@ func TestRequireESMFromItsOwnLine(t *testing.T) {
 // change what's tested.
 func TestUsualPortSaidAsUsual(t *testing.T) {
 	pub := 27018
-	root := setup(t, map[string]string{
+	root := testkit.Setup(t, map[string]string{
 		"api/.env":           "MONGODB_URI=\n",
 		"api/package.json":   `{"name":"api","dependencies":{"mongodb":"6"}}`,
 		"docker-compose.yml": "services:\n  mongodb:\n    image: mongo:7\n    ports:\n      - \"" + strconv.Itoa(pub) + ":27017\"\n"})

@@ -4,11 +4,13 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // Each pattern: an error it must explain, and a similar healthy case it must leave alone.
 func TestPatterns(t *testing.T) {
-	inDir(t, setup(t, map[string]string{"package.json": `{"name":"x","scripts":{"dev":"NODE_ENV=development node a.js"}}`}))
+	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x","scripts":{"dev":"NODE_ENV=development node a.js"}}`}))
 	for _, c := range []struct{ name, out, want, not string }{
 		{"a CRA port message", "Something is already running on port 3000.\n", "port 3000", ""},
 		{"Prisma can't reach the database", "Error: P1001: Can't reach database server at `localhost:5432`\n", "can't reach its database", ""},
@@ -43,14 +45,14 @@ func TestPatterns(t *testing.T) {
 
 // Any service the app expects on a port is named when that port refuses, wherever the port is.
 func TestRefusedNamesTheExpectedService(t *testing.T) {
-	p := freeTestPort(t)
-	inDir(t, setup(t, map[string]string{".env": "MONGODB_URI=mongodb://127.0.0.1:" + strconv.Itoa(p) + "/shop\nAPI_URL=http://localhost:4000\n"}))
+	p := testkit.FreePort(t)
+	testkit.InDir(t, testkit.Setup(t, map[string]string{".env": "MONGODB_URI=mongodb://127.0.0.1:" + strconv.Itoa(p) + "/shop\nAPI_URL=http://localhost:4000\n"}))
 	d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: "MongooseServerSelectionError: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(p) + "\n"})
 	text := d.Cause + "\n" + strings.Join(append(d.Checks, d.Advice...), "\n")
 	if !strings.Contains(text, "MongoDB") || !strings.Contains(text, ".env:1 MONGODB_URI") {
 		t.Errorf("name the service the app expects there:\n%s", text)
 	}
-	q := freeTestPort(t)
+	q := testkit.FreePort(t)
 	d = diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: "Error: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(q) + "\n"})
 	if strings.Contains(d.Cause, "MongoDB") {
 		t.Errorf("another port: no service named: %s", d.Cause)

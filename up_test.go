@@ -8,12 +8,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // A project whose every command would leave a file called "ran" if it ran.
 func trapProject(t *testing.T) string {
 	touch := `node -e "require('fs').writeFileSync('ran','')"`
-	return setup(t, map[string]string{
+	return testkit.Setup(t, map[string]string{
 		"RUN.md": "# Shop\n\n## web\n- folder: web\n- install: npm install\n- run: npm run dev\n- port: 5173\n- after: api\n\n" +
 			"## api\n- folder: api\n- install: go mod download\n- setup: " + touch + "\n- build: go build ./...\n- test: go test ./...\n- run: go run .\n- port: 8080\n\n" +
 			"## ml\n- folder: ml\n- install: pip install -r requirements.txt\n- run: python serve.py\n",
@@ -27,7 +29,7 @@ func trapProject(t *testing.T) string {
 func TestUpDryRun(t *testing.T) {
 	dir := trapProject(t)
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
-	out, code, _ := runIn(t, dir, "-n", "up")
+	out, code, _ := testkit.RunIn(t, dir, "-n", "up")
 	for _, w := range []string{"Nothing will run", "api", "web", "go mod download", "go build ./...", "go test ./...", "go run .",
 		"ask first", "waits for api", "ml: skipped, unbotch up runs Node and Go parts only"} {
 		if !strings.Contains(out, w) {
@@ -37,11 +39,11 @@ func TestUpDryRun(t *testing.T) {
 	if code != 0 || strings.Index(out, "api") > strings.Index(out, "web") {
 		t.Errorf("exit %d; api must come before web, which waits for it:\n%s", code, out)
 	}
-	out, _, _ = runIn(t, dir, "up", "-n", "web")
+	out, _, _ = testkit.RunIn(t, dir, "up", "-n", "web")
 	if !strings.Contains(out, "npm run dev") || strings.Contains(out, "go run .") {
 		t.Errorf("only web:\n%s", out)
 	}
-	if out, code, _ = runIn(t, dir, "-n", "up", "wbe"); code == 0 || !strings.Contains(out, `no part called "wbe". Did you mean web?`) {
+	if out, code, _ = testkit.RunIn(t, dir, "-n", "up", "wbe"); code == 0 || !strings.Contains(out, `no part called "wbe". Did you mean web?`) {
 		t.Errorf("unknown part (exit %d):\n%s", code, out)
 	}
 	for _, f := range []string{"ran", "web/ran", "api/ran", "ml/ran"} {
@@ -52,10 +54,10 @@ func TestUpDryRun(t *testing.T) {
 }
 
 func TestUpChecks(t *testing.T) {
-	busyPort := busy(t)
-	free := freeTestPort(t)
-	dbPort := freeTestPort(t) // nothing answers here: the "database" is down
-	dir := setup(t, map[string]string{"api/.env.example": "API_KEY=changeme\n", "web/.env.example": "X=1\n", "web/.env": "X=mine\n"})
+	busyPort := testkit.Busy(t)
+	free := testkit.FreePort(t)
+	dbPort := testkit.FreePort(t) // nothing answers here: the "database" is down
+	dir := testkit.Setup(t, map[string]string{"api/.env.example": "API_KEY=changeme\n", "web/.env.example": "X=1\n", "web/.env": "X=mine\n"})
 	part := func(name, run string, port int, needs ...string) *upPart {
 		return &upPart{Part: &Part{Name: name, Folder: name, Run: run, Port: port, Needs: needs}, kind: partKind(&Part{Run: run}), dir: filepath.Join(dir, name)}
 	}
@@ -87,7 +89,7 @@ func TestUpChecks(t *testing.T) {
 
 // What a database that isn't answering gets told: how to start it, nothing started.
 func TestHowToStart(t *testing.T) {
-	dir := setup(t, map[string]string{"docker-compose.yml": "services:\n  db:\n    image: postgres:16\n    ports:\n      - \"5432:5432\"\n"})
+	dir := testkit.Setup(t, map[string]string{"docker-compose.yml": "services:\n  db:\n    image: postgres:16\n    ports:\n      - \"5432:5432\"\n"})
 	if h := howToStart(dir, need{Service: "postgres", Port: 5432}); !strings.Contains(h, "docker compose up -d --no-recreate db") {
 		t.Errorf("with a compose file: %q", h)
 	}
@@ -101,7 +103,7 @@ func TestUpPrepare(t *testing.T) {
 		t.Skip("go not installed")
 	}
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
-	dir := setup(t, map[string]string{"go.mod": "module app\n\ngo 1.22\n", "go.sum": "",
+	dir := testkit.Setup(t, map[string]string{"go.mod": "module app\n\ngo 1.22\n", "go.sum": "",
 		"main.go":      "package main\n\nfunc main() {}\n",
 		"main_test.go": "package main\n\nimport \"testing\"\n\nfunc TestBroken(t *testing.T) { t.Fatal(\"broken\") }\n"})
 	p := &upPart{Part: &Part{Name: "app", Folder: ".", Install: "go mod download", Setup: []string{"go version"},
@@ -135,23 +137,6 @@ func TestUpPrepare(t *testing.T) {
 	}
 }
 
-// captureStderr returns what fn prints with say, and the questions it asks.
-func captureStderr(t *testing.T, fn func()) string {
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	old := os.Stderr
-	os.Stderr = w
-	done := make(chan string)
-	go func() { b, _ := io.ReadAll(r); done <- string(b) }()
-	defer func() { os.Stderr = old }()
-	fn()
-	os.Stderr = old
-	w.Close()
-	return <-done
-}
-
 // A part's port is busy: unbotch up offers what plain unbotch does, and asks every time, even
 // with -y. No to both stops the part. When nothing else uses the port, another port comes first
 // (the code reads PORT). When another part points at the port, stopping the owner comes first,
@@ -176,9 +161,9 @@ func TestUpBusyPortFixes(t *testing.T) {
 		{"pointed at: end of input stops asking", true, "", 1, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := freeTestPort(t)
+			p := testkit.FreePort(t)
 			ps := strconv.Itoa(p)
-			startPy(t, listenPy, ps)
+			testkit.StartPy(t, testkit.ListenPy, ps)
 			for i := 0; i < 100 && !listening("127.0.0.1:"+ps); i++ {
 				time.Sleep(100 * time.Millisecond)
 			}
@@ -189,12 +174,12 @@ func TestUpBusyPortFixes(t *testing.T) {
 			if c.pointed {
 				files["web/vite.config.js"] = "export default { server: { proxy: { '/api': 'http://localhost:" + ps + "' } } }\n"
 			}
-			dir := setup(t, files)
+			dir := testkit.Setup(t, files)
 			api := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "go run .", Port: p}, kind: "go", dir: filepath.Join(dir, "api")}
-			web := &upPart{Part: &Part{Name: "web", Folder: "web", Run: "npm run dev", Port: freeTestPort(t)}, kind: "node", dir: filepath.Join(dir, "web")}
+			web := &upPart{Part: &Part{Name: "web", Folder: "web", Run: "npm run dev", Port: testkit.FreePort(t)}, kind: "node", dir: filepath.Join(dir, "web")}
 			q := withInput(t, c.input)
 			var why string
-			out := captureStderr(t, func() { why = checkPart(api, []*upPart{api, web}, map[int]string{}) })
+			out := testkit.CaptureStderr(t, func() { why = checkPart(api, []*upPart{api, web}, map[int]string{}) })
 			if len(q.asked) != c.asked {
 				t.Errorf("asked %d questions, want %d: %q", len(q.asked), c.asked, q.asked)
 			}
@@ -253,7 +238,7 @@ func (t *typing) Read(b []byte) (int, error) {
 // Empty values in .env that .env.example leaves empty too: list the names, never the values,
 // wait for Enter, and read .env again. Without a terminal, list them and carry on.
 func TestUpEmptyEnvValues(t *testing.T) {
-	dir := setup(t, map[string]string{
+	dir := testkit.Setup(t, map[string]string{
 		"api/.env.example": "API_KEY=\nDEBUG=1\nSECRET=\n",
 		"web/.env.example": "TOKEN=\n", "web/.env": "TOKEN=\nLOCAL_ONLY=\n",
 		"ok/.env.example": "A=\n", "ok/.env": "A=set-already\n",
@@ -271,7 +256,7 @@ func TestUpEmptyEnvValues(t *testing.T) {
 	old := questions
 	questions = q
 	defer func() { questions = old }()
-	out := captureStderr(t, func() { checkPart(part("api"), nil, map[int]string{}) })
+	out := testkit.CaptureStderr(t, func() { checkPart(part("api"), nil, map[int]string{}) })
 	if len(q.waited) != 1 || !strings.Contains(q.waited[0], "API_KEY, SECRET") || !strings.Contains(q.waited[0], "Enter") {
 		t.Errorf("wait for the user to fill in API_KEY and SECRET: %q\n%s", q.waited, out)
 	}
@@ -285,14 +270,14 @@ func TestUpEmptyEnvValues(t *testing.T) {
 	// .env exists: only names empty in both files. Without a terminal: list them, carry on.
 	questions = &counting{term: &terminal{in: strings.NewReader(""), tty: false}}
 	var why string
-	out = captureStderr(t, func() { why = checkPart(part("web"), nil, map[int]string{}) })
+	out = testkit.CaptureStderr(t, func() { why = checkPart(part("web"), nil, map[int]string{}) })
 	if why != "" || !strings.Contains(out, "TOKEN") || strings.Contains(out, "LOCAL_ONLY") {
 		t.Errorf("list TOKEN and carry on (%q):\n%s", why, out)
 	}
 
 	q = &counting{term: &terminal{in: strings.NewReader(""), tty: true}}
 	questions = q
-	captureStderr(t, func() { checkPart(part("ok"), nil, map[int]string{}) })
+	testkit.CaptureStderr(t, func() { checkPart(part("ok"), nil, map[int]string{}) })
 	if len(q.waited) != 0 {
 		t.Errorf("nothing empty, nothing to wait for: %q", q.waited)
 	}

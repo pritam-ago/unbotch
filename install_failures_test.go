@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // unbotch up: npm refuses a pinned Node, it's explained, and npm's own way out is asked, with
@@ -17,11 +19,11 @@ func TestUpInstallWayOut(t *testing.T) {
 	}{{"y\n", true}, {"n\n", false}} {
 		t.Run(strings.TrimSpace(c.answer), func(t *testing.T) {
 			t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
-			dir := setup(t, map[string]string{"package.json": `{"name":"x","version":"1.0.0","engines":{"node":"13.12.0"}}`, ".npmrc": "engine-strict=true\n"})
+			dir := testkit.Setup(t, map[string]string{"package.json": `{"name":"x","version":"1.0.0","engines":{"node":"13.12.0"}}`, ".npmrc": "engine-strict=true\n"})
 			p := &upPart{Part: &Part{Name: "app", Folder: ".", Install: "npm install --offline", Run: "node a.js"}, kind: "node", dir: dir}
 			q := withInput(t, c.answer)
 			var ok bool
-			out := captureStderr(t, func() { ok = preparePart(p) })
+			out := testkit.CaptureStderr(t, func() { ok = preparePart(p) })
 			if len(q.asked) != 1 || !strings.Contains(q.asked[0], "npm install --offline --engine-strict=false") || !strings.Contains(q.asked[0], "risk") {
 				t.Errorf("asked %q:\n%s", q.asked, out)
 			}

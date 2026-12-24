@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // What to start for the missing services: the project's compose file first, one entry per file
@@ -49,7 +51,7 @@ func TestPlanStarts(t *testing.T) {
 
 // A Windows service that's installed but stopped comes before a new container.
 func TestPlanStartsWindowsService(t *testing.T) {
-	root := setup(t, map[string]string{"api/package.json": `{"name":"api","dependencies":{"mongoose":"7"}}`})
+	root := testkit.Setup(t, map[string]string{"api/package.json": `{"name":"api","dependencies":{"mongoose":"7"}}`})
 	starts := planStarts(root, "shop", []string{"api"}, []need{{Service: "mongodb", Port: 27017, From: "package"}},
 		func(svc string) string { return map[string]string{"mongodb": "MongoDB"}[svc] })
 	if len(starts) != 1 || starts[0].kind != "winservice" || starts[0].winName != "MongoDB" {
@@ -62,7 +64,7 @@ func TestPlanStartsWindowsService(t *testing.T) {
 
 // Login details for a new container come from .env, by name: never in its command line.
 func TestContainerLogin(t *testing.T) {
-	root := setup(t, map[string]string{"api/.env": "DATABASE_URL=postgres://shop:s3cret-pw@localhost:5432/shopdb\n"})
+	root := testkit.Setup(t, map[string]string{"api/.env": "DATABASE_URL=postgres://shop:s3cret-pw@localhost:5432/shopdb\n"})
 	ns := findNeeds(root, "api", []string{"postgres"}, nil)
 	starts := planStarts(root, "shop", []string{"api"}, ns, func(string) string { return "" })
 	if len(starts) != 1 {

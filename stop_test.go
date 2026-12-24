@@ -1,13 +1,13 @@
 package main
 
 import (
-	"net"
 	"os"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 func TestCantStop(t *testing.T) {
@@ -17,40 +17,16 @@ func TestCantStop(t *testing.T) {
 			t.Errorf("%+v may be stopped", o)
 		}
 	}
-	c := startPy(t, "import time\ntime.sleep(30)\n")
+	c := testkit.StartPy(t, "import time\ntime.sleep(30)\n")
 	if why := cantStop(&owner{pid: c.Process.Pid, name: "python"}); why != "" {
 		t.Errorf("a program this test started: %s", why)
 	}
 }
 
-func freeTestPorts(t *testing.T) (int, int) {
-	for {
-		if p, q := freeTestPort(t), freeTestPort(t); p != q {
-			return p, q
-		}
-	}
-}
-
-// freeTestPort is a port free on every address unbotch's check opens: on Linux, a port held on
-// the network address passes a 127.0.0.1 check but not unbotch's. On Windows, 127.0.0.1 only:
-// listening on every address there can bring up a firewall prompt.
-func freeTestPort(t *testing.T) int {
-	l, err := net.Listen("tcp", testPortAddr+"0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	return l.Addr().(*net.TCPAddr).Port
-}
-
-var testPortAddr = map[bool]string{true: "127.0.0.1:", false: ":"}[runtime.GOOS == "windows"]
-
-const listenPy = "import socket,sys,time\ns=socket.socket()\ns.bind(('127.0.0.1',int(sys.argv[1])))\ns.listen()\ntime.sleep(60)\n"
-
 // holder starts a program that listens on p, with a child of its own listening on q.
 func holder(t *testing.T, p, q int) *os.Process {
-	c := startPy(t, "import subprocess,sys\nsubprocess.Popen([sys.executable,'-c',sys.argv[1],sys.argv[3]])\nexec(sys.argv[1].replace('int(sys.argv[1])',sys.argv[2]))\n",
-		listenPy, strconv.Itoa(p), strconv.Itoa(q))
+	c := testkit.StartPy(t, "import subprocess,sys\nsubprocess.Popen([sys.executable,'-c',sys.argv[1],sys.argv[3]])\nexec(sys.argv[1].replace('int(sys.argv[1])',sys.argv[2]))\n",
+		testkit.ListenPy, strconv.Itoa(p), strconv.Itoa(q))
 	for i := 0; i < 100 && !(listening("127.0.0.1:"+strconv.Itoa(p)) && listening("127.0.0.1:"+strconv.Itoa(q))); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -75,7 +51,7 @@ func stopFixOf(t *testing.T, d *Diagnosis, mine *os.Process) Fix {
 }
 
 func TestStopPortOwner(t *testing.T) {
-	p, q := freeTestPorts(t)
+	p, q := testkit.FreePorts(t)
 	mine := holder(t, p, q)
 	d := explainPort(p, nil)
 	f := stopFixOf(t, d, mine)
@@ -92,7 +68,7 @@ func TestStopPortOwner(t *testing.T) {
 
 // Between the offer and the answer the port's owner can change: then nothing is stopped.
 func TestStopChecksOwnerAgain(t *testing.T) {
-	p, q := freeTestPorts(t)
+	p, q := testkit.FreePorts(t)
 	first := holder(t, p, q)
 	f := stopFixOf(t, explainPort(p, nil), first)
 	first.Kill()
@@ -100,7 +76,7 @@ func TestStopChecksOwnerAgain(t *testing.T) {
 	for i := 0; i < 50 && listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
-	startPy(t, listenPy, strconv.Itoa(p))
+	testkit.StartPy(t, testkit.ListenPy, strconv.Itoa(p))
 	for i := 0; i < 100 && !listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -114,7 +90,7 @@ func TestStopChecksOwnerAgain(t *testing.T) {
 
 // Docker's own process holds ports for containers: point at the container, never offer to stop Docker.
 func TestDockerHoldsPort(t *testing.T) {
-	p := freeTestPort(t) // no container publishes it, wherever this runs
+	p := testkit.FreePort(t) // no container publishes it, wherever this runs
 	for _, name := range []string{"com.docker.backend.exe", "docker-proxy", "vpnkit"} {
 		d := &Diagnosis{}
 		describeOwner(d, p, &owner{pid: 4242, name: name}, nil)
@@ -133,19 +109,19 @@ func TestPortMove(t *testing.T) {
 	if !has("node") {
 		t.Skip("node not installed")
 	}
-	p := strconv.Itoa(freeTestPort(t))
-	startPy(t, listenPy, p)
+	p := strconv.Itoa(testkit.FreePort(t))
+	testkit.StartPy(t, testkit.ListenPy, p)
 	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	js := "const s=require('http').createServer().listen(process.env.PORT||" + p + ",'127.0.0.1',()=>{console.log('up on',s.address().port);s.close()})"
-	out, code, _ := runIn(t, setup(t, map[string]string{"s.js": js}), "-y", "s.js")
+	out, code, _ := testkit.RunIn(t, testkit.Setup(t, map[string]string{"s.js": js}), "-y", "s.js")
 	if code != 0 || !strings.Contains(out, "Working") || strings.Contains(out, "mention port") {
 		t.Errorf("alone: exit %d\n%s", code, out)
 	}
-	dir := setup(t, map[string]string{"s.js": js, "client/vite.config.js": "export default {\n  server: { proxy: { '/api': 'http://localhost:" + p + "' } },\n}\n",
+	dir := testkit.Setup(t, map[string]string{"s.js": js, "client/vite.config.js": "export default {\n  server: { proxy: { '/api': 'http://localhost:" + p + "' } },\n}\n",
 		".env": "PORT=" + p + "\n"}) // PORT itself in .env is the setting we change, not a mention
-	out, code, _ = runIn(t, dir, "-y", "s.js")
+	out, code, _ = testkit.RunIn(t, dir, "-y", "s.js")
 	if code == 0 || !strings.Contains(out, "other files mention port "+p+" too: client/vite.config.js:2") || strings.Contains(out, ".env:1") || strings.Contains(out, "Fixing") {
 		t.Errorf("mentioned: exit %d\n%s", code, out)
 	}
@@ -153,16 +129,16 @@ func TestPortMove(t *testing.T) {
 
 // "unbotch port N" offers the stop too. Without a terminal it is never applied, and -n never offers it.
 func TestPortCommandOffersStop(t *testing.T) {
-	p := strconv.Itoa(freeTestPort(t))
-	c := startPy(t, listenPy, p)
+	p := strconv.Itoa(testkit.FreePort(t))
+	c := testkit.StartPy(t, testkit.ListenPy, p)
 	for i := 0; i < 100 && !listening("127.0.0.1:"+p); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
-	out, code, _ := runIn(t, t.TempDir(), "-y", "port", p)
+	out, code, _ := testkit.RunIn(t, t.TempDir(), "-y", "port", p)
 	if code != 1 || !strings.Contains(out, "Fix: stop ") || !strings.Contains(out, "this one always asks first") || !listening("127.0.0.1:"+p) {
 		t.Errorf("exit %d\n%s", code, out)
 	}
-	out, _, _ = runIn(t, t.TempDir(), "-n", "port", p)
+	out, _, _ = testkit.RunIn(t, t.TempDir(), "-n", "port", p)
 	if strings.Contains(out, "Fix:") || strings.Contains(out, "Not applied") {
 		t.Errorf("-n offered a fix:\n%s", out)
 	}

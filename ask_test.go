@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 func TestTerminalAnswers(t *testing.T) {
@@ -61,12 +63,6 @@ func results(rs ...*Result) (func(*Target) *Result, *int) {
 	}, &n
 }
 
-func inDir(t *testing.T, dir string) {
-	wd, _ := os.Getwd()
-	os.Chdir(dir)
-	t.Cleanup(func() { os.Chdir(wd) })
-}
-
 // A busy port offers two fixes: move to a free port, or stop its owner. Saying no to one
 // offers the next; the run ends only when both are refused.
 func TestAskStopPortOwner(t *testing.T) {
@@ -83,12 +79,12 @@ func TestAskStopPortOwner(t *testing.T) {
 		{"end of input stops asking", "", 1, false, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := freeTestPort(t)
-			startPy(t, listenPy, strconv.Itoa(p))
+			p := testkit.FreePort(t)
+			testkit.StartPy(t, testkit.ListenPy, strconv.Itoa(p))
 			for i := 0; i < 100 && !listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
 				time.Sleep(100 * time.Millisecond)
 			}
-			inDir(t, setup(t, map[string]string{"s.js": "require('http').createServer().listen(process.env.PORT || " + strconv.Itoa(p) + ")\n"}))
+			testkit.InDir(t, testkit.Setup(t, map[string]string{"s.js": "require('http').createServer().listen(process.env.PORT || " + strconv.Itoa(p) + ")\n"}))
 			s := withInput(t, c.input)
 			busy := &Result{exit: 1, out: "Error: listen EADDRINUSE: address already in use 127.0.0.1:" + strconv.Itoa(p) + "\n"}
 			run, _ := results(busy)
@@ -152,9 +148,9 @@ func TestAskInstall(t *testing.T) {
 		{"end of input", "", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := setup(t, map[string]string{"package.json": `{"scripts":{"start":"node i.js"},"dependencies":{"unbotch-test-dep":"file:./dep"}}`,
+			dir := testkit.Setup(t, map[string]string{"package.json": `{"scripts":{"start":"node i.js"},"dependencies":{"unbotch-test-dep":"file:./dep"}}`,
 				"i.js": "require('unbotch-test-dep')\n", "dep/package.json": `{"name":"unbotch-test-dep","version":"1.0.0"}`, "dep/index.js": ""})
-			inDir(t, dir)
+			testkit.InDir(t, dir)
 			s := withInput(t, c.input)
 			run, _ := results(&Result{exit: 1, out: "Error: Cannot find module 'unbotch-test-dep'\nRequire stack:\n- " + filepath.Join(dir, "i.js") + "\n"})
 			loop(&Target{Lang: "node", Cmd: []string{"npm", "start"}, runner: run}, options{})

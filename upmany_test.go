@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // goParts writes a project of Go parts, from name -> port (0 for none) and RUN.md, and trusts it.
@@ -18,7 +20,7 @@ func goParts(t *testing.T, runmd string, parts map[string]string) string {
 		files[name+"/go.mod"] = "module " + name + "\n\ngo 1.22\n"
 		files[name+"/main.go"] = "package main\n\nimport (\n\t\"net/http\"\n\t\"os\"\n)\n\nvar _ = os.Exit\nvar _ = http.ListenAndServe\n\nfunc main() {\n" + body + "\n}\n"
 	}
-	dir := setup(t, files)
+	dir := testkit.Setup(t, files)
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
 	if err := trust(dir, planHash(runmd)); err != nil {
 		t.Fatal(err)
@@ -53,10 +55,10 @@ func TestUpSeveralParts(t *testing.T) {
 	if !has("go") {
 		t.Skip("go not installed")
 	}
-	a, w := freeTestPorts(t)
+	a, w := testkit.FreePorts(t)
 	runmd := fmt.Sprintf("# shop\n\n## web\n- folder: web\n- run: go run .\n- port: %d\n- after: api\n\n## api\n- folder: api\n- run: go run .\n- port: %d\n\n## bad\n- folder: bad\n- run: go run .\n", w, a)
 	dir := goParts(t, runmd, map[string]string{"api": serve(a), "web": serve(w), "bad": "\tprintln(\"broken config\")\n\tos.Exit(1)"})
-	up, out := startUp(t, dir, newGroup())
+	up, out := startUp(t, dir, testkit.NewGroup())
 	text := waitOut(t, out, "web        ready", "api | serving", "web | serving", "bad        stopped")
 	if strings.Index(text, "api        ready") > strings.Index(text, "web        run") {
 		t.Errorf("web started before api was ready:\n%s", text)
@@ -65,7 +67,7 @@ func TestUpSeveralParts(t *testing.T) {
 		t.Errorf("bad failing should leave api and web running:\n%s", text)
 	}
 	tree := procTree(up.Process.Pid)
-	if err := interrupt(up.Process.Pid); err != nil {
+	if err := testkit.Interrupt(up.Process.Pid); err != nil {
 		t.Skip("can't send Ctrl+C here: ", err)
 	}
 	up.Wait()
@@ -79,17 +81,17 @@ func TestUpSamePortAndFailedDependency(t *testing.T) {
 	if !has("go") {
 		t.Skip("go not installed")
 	}
-	p := freeTestPort(t)
+	p := testkit.FreePort(t)
 	runmd := fmt.Sprintf("# x\n\n## one\n- folder: one\n- run: go run .\n- port: %d\n\n## two\n- folder: two\n- run: go run .\n- port: %d\n\n"+
 		"## db\n- folder: db\n- run: go run .\n\n## app\n- folder: app\n- run: go run .\n- after: db\n", p, p)
 	dir := goParts(t, runmd, map[string]string{"one": serve(p), "two": serve(p), "db": "\tos.Exit(3)", "app": "\tos.Exit(0)"})
-	up, out := startUp(t, dir, newGroup())
+	up, out := startUp(t, dir, testkit.NewGroup())
 	text := waitOut(t, out, "one wants port", "db stopped, so app isn't started")
 	if strings.Contains(text, "two        run") || strings.Contains(text, "app        run") {
 		t.Errorf("two and app must not run:\n%s", text)
 	}
 	tree := procTree(up.Process.Pid)
-	interrupt(up.Process.Pid)
+	testkit.Interrupt(up.Process.Pid)
 	up.Wait()
 	if left := leftovers(tree, p); left != nil {
 		t.Errorf("left behind: %v", left)
@@ -132,7 +134,7 @@ func TestUpCheckWarnings(t *testing.T) {
 	runmd := "# two\n\n## api\n- folder: api\n- run: go run .\n\n## web\n- folder: web\n- run: go run .\n"
 	dir := goParts(t, runmd, map[string]string{"api": "\tprintln(\"done\")", "web": "\tprintln(\"done\")"})
 	os.WriteFile(filepath.Join(dir, "api", ".env.example"), []byte("X=1\n"), 0o644) // no .env: one warning
-	out, _, _ := runIn(t, dir, "up")
+	out, _, _ := testkit.RunIn(t, dir, "up")
 	if !strings.Contains(out, "api        check    1 warning") || strings.Contains(out, "api        check    ok") {
 		t.Errorf("api warned once:\n%s", out)
 	}
@@ -153,7 +155,7 @@ func TestUpOthersKeepRunningOnlyIfTrue(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := goParts(t, c.runmd, map[string]string{"a": "\tos.Exit(3)", "b": "\tprintln(\"b ran\")"})
-			out, _, _ := runIn(t, dir, "up")
+			out, _, _ := testkit.RunIn(t, dir, "up")
 			if !strings.Contains(out, "a          stopped  exit") || strings.Contains(out, "keep running") || strings.Contains(out, "b ran") {
 				t.Errorf("nothing else runs, so don't say it does:\n%s", out)
 			}
@@ -230,7 +232,7 @@ func TestUpBuildLineStopsWaitingParts(t *testing.T) {
 		t.Skip("npm not installed")
 	}
 	runmd := "# x\n\n## worker\n- folder: worker\n- build: npm run build\n- run: node worker.js\n\n## b\n- folder: b\n- run: node b.js\n- after: worker\n"
-	dir := setup(t, map[string]string{
+	dir := testkit.Setup(t, map[string]string{
 		"RUN.md":              runmd,
 		"worker/package.json": `{"scripts":{"build":"node build.js"}}`,
 		"worker/build.js":     "setTimeout(() => { console.error('build failed'); process.exit(1) }, 2000)\n",
@@ -241,7 +243,7 @@ func TestUpBuildLineStopsWaitingParts(t *testing.T) {
 	if err := trust(dir, planHash(runmd)); err != nil {
 		t.Fatal(err)
 	}
-	out, code, _ := runIn(t, dir, "up")
+	out, code, _ := testkit.RunIn(t, dir, "up")
 	if !strings.Contains(out, "worker     build    failed, so it won't run") || !strings.Contains(out, "worker stopped, so b isn't started") ||
 		strings.Contains(out, "worker ran") || strings.Contains(out, "b ran") || code == 0 {
 		t.Errorf("exit %d: the build failed, so neither part runs:\n%s", code, out)

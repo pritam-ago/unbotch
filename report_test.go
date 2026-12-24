@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // Each case hides a secret inside real-looking error output. None of them may survive.
@@ -80,8 +82,8 @@ func TestReportCommand(t *testing.T) {
 	}
 	app := "import os, sys\nprint('connecting to postgres://shop:hunter2@db/shop from', os.getcwd(), file=sys.stderr)\n" +
 		"print('using key', os.environ.get('API_KEY', 'SEKRETVALUE123'), file=sys.stderr)\nimport cowsay\n"
-	dir := setup(t, map[string]string{"app.py": app, ".env": "API_KEY=SEKRETVALUE123\n", "requirements.txt": "cowsay==6.1\n"})
-	out, _, _ := runIn(t, dir, "report", "app.py")
+	dir := testkit.Setup(t, map[string]string{"app.py": app, ".env": "API_KEY=SEKRETVALUE123\n", "requirements.txt": "cowsay==6.1\n"})
+	out, _, _ := testkit.RunIn(t, dir, "report", "app.py")
 	if !strings.Contains(out, "Nothing was sent anywhere") || strings.Contains(out, "Fixing") {
 		t.Errorf("output:\n%s", out)
 	}
@@ -104,7 +106,7 @@ func TestReportCommand(t *testing.T) {
 
 	// A file of the same name that unbotch didn't write is left alone.
 	os.WriteFile(filepath.Join(dir, "unbotch-report.md"), []byte("my notes\n"), 0o644)
-	out, code, _ := runIn(t, dir, "report", "app.py")
+	out, code, _ := testkit.RunIn(t, dir, "report", "app.py")
 	if b, _ := os.ReadFile(filepath.Join(dir, "unbotch-report.md")); string(b) != "my notes\n" || code != 2 {
 		t.Errorf("overwrote the user's file (exit %d):\n%s", code, out)
 	}

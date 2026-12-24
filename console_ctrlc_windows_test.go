@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // Ctrl+C with npm and pnpm, which are .cmd files on Windows: cmd.exe may ask "Terminate batch
@@ -21,9 +23,9 @@ func TestConsoleCtrlCBatchFiles(t *testing.T) {
 	}
 	for _, c := range []struct{ name, tool string }{{"unbotch npm", "npm"}, {"unbotch pnpm", "pnpm"}, {"unbotch up, npm", "npm"}, {"unbotch up, pnpm", "pnpm"}} {
 		t.Run(c.name, func(t *testing.T) {
-			p := strconv.Itoa(freeTestPort(t))
+			p := strconv.Itoa(testkit.FreePort(t))
 			runmd := "# x\n\n## web\n- folder: .\n- run: " + c.tool + " run dev\n- port: " + p + "\n"
-			dir := setup(t, map[string]string{
+			dir := testkit.Setup(t, map[string]string{
 				"package.json": `{"name":"x","scripts":{"dev":"node server.js"}}`,
 				"server.js":    "require('http').createServer((q, s) => s.end('hi')).listen(" + p + ", '127.0.0.1', () => console.log('serving'))\n",
 				"RUN.md":       runmd,
@@ -72,8 +74,8 @@ func TestConsoleRunningLine(t *testing.T) {
 	if !has("node") {
 		t.Skip("node not installed")
 	}
-	p := strconv.Itoa(freeTestPort(t))
-	dir := setup(t, map[string]string{"server.js": "require('http').createServer((q, s) => s.end('hi')).listen(" + p + ", '127.0.0.1')\n",
+	p := strconv.Itoa(testkit.FreePort(t))
+	dir := testkit.Setup(t, map[string]string{"server.js": "require('http').createServer((q, s) => s.end('hi')).listen(" + p + ", '127.0.0.1')\n",
 		"package.json": `{"name":"s","main":"server.js","scripts":{"start":"node server.js"}}`})
 	con := startConsole(t, dir, nil)
 	s := con.waitFor("running: http://localhost:" + p)
