@@ -388,6 +388,7 @@ func missingFile(t *Target, r *Result) *Diagnosis {
 	}
 	name = strings.ReplaceAll(name, `\\`, `\`)
 	d := &Diagnosis{Cause: "it tried to open a file that doesn't exist: " + name}
+	tracePathToEnv(d, name)
 	wd, _ := os.Getwd()
 	if exists(name) {
 		d.check("it exists now, so something may create it later than your program reads it")
@@ -417,6 +418,7 @@ func system(t *Target, r *Result) *Diagnosis {
 		if m := find(`(?i)(?:EACCES|EPERM)[^\n']*'([^']+)'|Permission denied: '([^']+)'|open ([^\n:]+): permission`, r.out); m != nil {
 			f := m[1] + m[2] + m[3]
 			d.Cause += ": " + f
+			tracePathToEnv(d, f)
 			if st, err := os.Stat(f); err == nil {
 				if st.IsDir() {
 					d.check("that's a folder, not a file")

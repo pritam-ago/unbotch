@@ -171,3 +171,37 @@ func envValue(root, file, n string) string {
 	_, v, _ := strings.Cut(lines[i-1], "=")
 	return strings.Trim(strings.TrimSpace(v), `"'`)
 }
+
+// envSettingsFor names the .env settings in this folder that hold path, or a path inside it, or
+// a folder it's inside: "UPLOAD_DIR in .env". Only names: values are never shown.
+func envSettingsFor(path string) []string {
+	clean := func(p string) string { return strings.TrimRight(filepath.ToSlash(p), "/") }
+	path = clean(path)
+	if len(path) < 2 {
+		return nil
+	}
+	var out []string
+	for _, name := range envFilesOf {
+		for _, l := range readLines(name) {
+			k, v, ok := strings.Cut(strings.TrimSpace(l), "=")
+			v = clean(strings.Trim(strings.TrimSpace(v), `"'`))
+			if !ok || strings.HasPrefix(k, "#") || len(v) < 2 {
+				continue
+			}
+			if v == path || strings.HasPrefix(v, path+"/") || strings.HasPrefix(path, v+"/") {
+				if s := strings.TrimSpace(k) + " in " + name; !contains(out, s) && len(out) < 3 {
+					out = append(out, s)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// tracePathToEnv adds to d the .env settings a path comes from, and what to do about them.
+func tracePathToEnv(d *Diagnosis, path string) {
+	if s := envSettingsFor(path); len(s) > 0 {
+		d.check("that path comes from %s", strings.Join(s, ", "))
+		d.advise("set it to a folder this user can create and write to, like one inside the project")
+	}
+}

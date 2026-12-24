@@ -17,6 +17,7 @@ type upPart struct {
 	dir      string // the part's folder, absolute
 	root     string // the project's folder, where RUN.md is
 	warnings int    // what its check warned about
+	found    []string // causes its steps already found, like a pinned Node version
 }
 
 // loadPlan reads RUN.md, or scans the folder when there's none. text is what trust is about.
