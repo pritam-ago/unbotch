@@ -236,10 +236,16 @@ can't show), so nothing rests on colour alone. A program's own output is never r
 - No colour in a pipe or a file, in CI, with `NO_COLOR`, or for `TERM=dumb`. `unbotch report`
   never has any.
 - `UNBOTCH_THEME=caddy` (the default), `basic` (the 16 classic colours) or `none`.
+- Every colour reaches a contrast of 4.5:1 against the background. No shade does that on
+  white and on the dark greys terminals use, so there are three sets: for a dark background,
+  for a light one, and, when unbotch can't tell, one that reaches 4.5:1 on white and on black
+  (on dark grey it's about 3.1 to 4.3:1). It knows the background when the terminal sets
+  `COLORFGBG` (rxvt, Konsole, iTerm2 and others), or when you say: `UNBOTCH_BACKGROUND=dark`
+  or `light`.
 - `unbotch -v` and `-h` show Caddy, the robot from the website, only in a terminal. Piped,
   they print what they always have.
 
-Screenshots: [error](screenshots/error-dark.png) ([light](screenshots/error-light.png)),
+Screenshots, dark ones with `UNBOTCH_BACKGROUND=dark` and light ones with `light`: [error](screenshots/error-dark.png) ([light](screenshots/error-light.png)),
 [fix](screenshots/fix-dark.png) ([light](screenshots/fix-light.png)),
 [unbotch up](screenshots/up-dark.png) ([light](screenshots/up-light.png)),
 [unbotch -v](screenshots/version-dark.png) ([light](screenshots/version-light.png)).
