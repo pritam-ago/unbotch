@@ -1,4 +1,4 @@
-package main
+package run
 
 import (
 	"bytes"
@@ -21,9 +21,9 @@ import (
 
 const reportFile, reportHead = "unbotch-report.md", "# unbotch report"
 
-// report runs the program once, diagnoses it without fixing anything, and writes a report
+// Report runs the program once, diagnoses it without fixing anything, and writes a report
 // the user can share. It never sends it anywhere.
-func report(t *rules.Target, version string) int {
+func Report(t *rules.Target, version string) int {
 	if b, err := os.ReadFile(reportFile); err == nil && !bytes.HasPrefix(b, []byte(reportHead)) {
 		term.Say(term.Red("unbotch: ") + reportFile + " is already here and unbotch didn't write it, so I left it alone")
 		return 2

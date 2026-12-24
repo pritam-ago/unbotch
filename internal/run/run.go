@@ -1,4 +1,6 @@
-package main
+// Package run picks the command, runs it, watches it while it runs, and goes round: run, diagnose, fix, run
+// again. unbotch report is here too.
+package run
 
 import (
 	_ "embed"

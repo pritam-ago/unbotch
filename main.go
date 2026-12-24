@@ -11,6 +11,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/run"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -92,21 +93,21 @@ func main() {
 		os.Exit(plan.PlanCommand(args[0], args[1:]))
 	}
 	if len(args) > 0 && args[0] == "report" {
-		t, err := resolve(args[1:])
+		t, err := run.Resolve(args[1:])
 		if err != nil {
 			fmt.Fprintln(os.Stderr, term.Red("unbotch: ")+err.Error())
 			os.Exit(2)
 		}
-		code := report(t, version)
+		code := run.Report(t, version)
 		t.Cleanup()
 		os.Exit(code)
 	}
-	t, err := resolve(args)
+	t, err := run.Resolve(args)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, term.Red("unbotch: ")+err.Error())
 		os.Exit(2)
 	}
-	code := loop(t, o)
+	code := run.Loop(t, o)
 	t.Cleanup()
 	os.Exit(code)
 }

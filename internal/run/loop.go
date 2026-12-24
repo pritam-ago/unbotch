@@ -1,4 +1,4 @@
-package main
+package run
 
 import (
 	"time"
@@ -8,8 +8,8 @@ import (
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
-// loop is run -> diagnose -> fix -> run again, until it works or we are stuck.
-func loop(t *rules.Target, o checks.Options) int {
+// Loop is run -> diagnose -> fix -> run again, until it works or we are stuck.
+func Loop(t *rules.Target, o checks.Options) int {
 	tried := map[string]bool{}
 	var applied []checks.Fix
 	last := ""

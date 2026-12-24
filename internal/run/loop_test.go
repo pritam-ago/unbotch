@@ -1,4 +1,4 @@
-package main
+package run
 
 import (
 	"os"
@@ -52,7 +52,7 @@ func TestAskStopPortOwner(t *testing.T) {
 			busy := &rules.Result{Exit: 1, Out: "Error: listen EADDRINUSE: address already in use 127.0.0.1:" + strconv.Itoa(p) + "\n"}
 			run, _ := results(busy)
 			tg := &rules.Target{Lang: "node", Cmd: []string{"node", "s.js"}, Runner: run}
-			if code := loop(tg, checks.Options{}); code != c.exit {
+			if code := Loop(tg, checks.Options{}); code != c.exit {
 				t.Errorf("exit %d, want %d", code, c.exit)
 			}
 			if len(s.Asked) != c.asked {
@@ -85,7 +85,7 @@ func TestAskLiveFixAfterCtrlC(t *testing.T) {
 			live := &checks.Diagnosis{Cause: "it couldn't connect to 127.0.0.1:5432", Live: true,
 				Fixes: []checks.Fix{{Desc: "run it again now that 127.0.0.1:5432 is up", Safe: true, Apply: func() error { applied = true; return nil }}}}
 			run, n := results(&rules.Result{Exit: 130, Interrupted: true, Live: live})
-			if code := loop(&rules.Target{Runner: run}, checks.Options{}); code != c.exit || applied != c.applied {
+			if code := Loop(&rules.Target{Runner: run}, checks.Options{}); code != c.exit || applied != c.applied {
 				t.Errorf("exit %d, applied %v; want %d, %v", code, applied, c.exit, c.applied)
 			}
 			if c.applied && *n != 2 {
@@ -116,7 +116,7 @@ func TestAskInstall(t *testing.T) {
 			testkit.InDir(t, dir)
 			s := upkit.WithInput(t, c.input)
 			run, _ := results(&rules.Result{Exit: 1, Out: "Error: Cannot find module 'unbotch-test-dep'\nRequire stack:\n- " + filepath.Join(dir, "i.js") + "\n"})
-			loop(&rules.Target{Lang: "node", Cmd: []string{"npm", "start"}, Runner: run}, checks.Options{})
+			Loop(&rules.Target{Lang: "node", Cmd: []string{"npm", "start"}, Runner: run}, checks.Options{})
 			if len(s.Asked) != 1 || !strings.Contains(s.Asked[0], "Apply it") {
 				t.Errorf("questions: %q", s.Asked)
 			}

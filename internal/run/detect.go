@@ -1,4 +1,4 @@
-package main
+package run
 
 import (
 	"errors"
@@ -15,7 +15,7 @@ import (
 
 var assign = regexp.MustCompile(`^[A-Za-z_]\w*=`)
 
-func resolve(args []string) (*rules.Target, error) {
+func Resolve(args []string) (*rules.Target, error) {
 	t := &rules.Target{}
 	for len(args) > 0 && assign.MatchString(args[0]) {
 		t.Env = append(t.Env, args[0])
