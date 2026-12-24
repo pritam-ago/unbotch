@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
 // npmScriptLine is how npm shows the script it runs: "> name@1.0.0 dev" then "> the command".
@@ -49,7 +50,7 @@ func npmScriptRule(t *Target, r *Result) *checks.Diagnosis {
 
 // toolMissing: an npm script runs a command that isn't installed.
 func toolMissing(tool, script string) *checks.Diagnosis {
-	pkg := readJSONPkg("package.json")
+	pkg := plan.ReadJSONPkg("package.json")
 	name := tool
 	if p, ok := toolPackage[tool]; ok {
 		name = p

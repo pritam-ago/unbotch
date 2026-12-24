@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -209,19 +210,19 @@ func waitForDocker() bool {
 
 // startServices finds the local services the parts need that aren't answering, and offers to
 // start them: always asked, even with -y. It returns what it started, to stop at the end.
-func startServices(root, project string, parts []*upPart) []startedSvc {
+func startServices(root, project string, parts []*plan.UpPart) []startedSvc {
 	r := newSvcRun()
 	r.startServices(root, project, parts)
 	return r.recorded()
 }
 
-func (r *svcRun) startServices(root, project string, parts []*upPart) {
-	var missing []need
+func (r *svcRun) startServices(root, project string, parts []*plan.UpPart) {
+	var missing []plan.Need
 	var dirs []string
 	seen := map[string]bool{}
 	for _, p := range parts {
 		dirs = append(dirs, p.Folder)
-		for _, n := range needsOf(p, parts) {
+		for _, n := range plan.NeedsOf(p, parts) {
 			key := n.Service + ":" + strconv.Itoa(n.Port)
 			if n.Remote || seen[key] || checks.Listening("127.0.0.1:"+strconv.Itoa(n.Port)) || checks.Listening("[::1]:"+strconv.Itoa(n.Port)) {
 				continue
@@ -290,7 +291,7 @@ func (s *svcStart) keepExisting(root string) bool {
 		if !ok {
 			continue
 		}
-		p, ok := c.portFor(n.Service)
+		p, ok := c.PortFor(n.Service)
 		if !ok {
 			continue
 		}
@@ -311,7 +312,7 @@ func (s *svcStart) keepExisting(root string) bool {
 			term.Say(term.Yellow("services: ") + fmt.Sprintf("%s already has a container, and I couldn't check which port it publishes (docker inspect failed), so it's left as it is. The app expects it on port %d.", c.Name, n.Port))
 		}
 		delete(s.wanted, c.Name)
-		var left []need
+		var left []plan.Need
 		for _, m := range s.needs {
 			if m != n {
 				left = append(left, m)
@@ -325,18 +326,18 @@ func (s *svcStart) keepExisting(root string) bool {
 
 // cantUse says why an existing container isn't started, and the two ways on: the app uses the
 // container's port, or the user recreates the container, knowing what that deletes.
-func (s svcStart) cantUse(root string, c composeSvc, p composePort, n need, id string, ports []int) string {
+func (s svcStart) cantUse(root string, c plan.ComposeSvc, p plan.ComposePort, n plan.Need, id string, ports []int) string {
 	from := ""
 	if n.From != "" && n.From != "package" {
 		from = " (" + n.From + ")"
 	}
 	if n.Usual {
-		from = fmt.Sprintf(" (%s's usual port: nothing in its settings names one)", serviceLabel(n.Service))
+		from = fmt.Sprintf(" (%s's usual port: nothing in its settings names one)", plan.ServiceLabel(n.Service))
 	}
 	why := "unbotch won't start it as it is (the app couldn't reach it), and won't replace it (that deletes what's inside it)."
-	how := composePortFix(root, s.file, p, n.Port)
+	how := plan.ComposePortFix(root, s.file, p, n.Port)
 	if how == "" {
-		how = fmt.Sprintf("Change its port in %s:%d to %d.", filepath.ToSlash(relTo(root, s.file)), p.Line, n.Port)
+		how = fmt.Sprintf("Change its port in %s:%d to %d.", filepath.ToSlash(plan.RelTo(root, s.file)), p.Line, n.Port)
 	} else {
 		how += "."
 	}
@@ -450,7 +451,7 @@ func (s svcStart) startCompose(root string) {
 		switch {
 		case wanted:
 			inPort := 0 // the port it listens on inside its container, from the compose file
-			if p, ok := c.portFor(n.Service); ok {
+			if p, ok := c.PortFor(n.Service); ok {
 				inPort = p.Target
 			}
 			// No login check: the project's compose file sets up its own users, if any.

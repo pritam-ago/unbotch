@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
 // patternRules explain families of problems that tools word in their own ways.
@@ -60,7 +61,7 @@ func patternRules(t *Target, r *Result) *checks.Diagnosis {
 	case checks.Find(`'([A-Z][A-Z0-9_]+)' is not recognized as an internal or external command`, out) != nil:
 		name := checks.Find(`'([A-Z][A-Z0-9_]+)' is not recognized`, out)[1]
 		d := &checks.Diagnosis{Cause: "Windows doesn't understand " + name + "=value in front of a command: this npm script was written for Linux and macOS"}
-		if pkg := readJSONPkg("package.json"); pkg != nil {
+		if pkg := plan.ReadJSONPkg("package.json"); pkg != nil {
 			for s, cmd := range pkg.Scripts {
 				if strings.Contains(cmd, name+"=") {
 					d.File, d.Line = "package.json", lineOf("package.json", `"`+s+`"`)
@@ -102,18 +103,18 @@ func unreachableDB(d *checks.Diagnosis, out string) {
 			d.Check("nothing answers on %s:%s", m[1], m[2])
 		}
 	}
-	for _, n := range findNeeds(".", ".", nil, nil) {
+	for _, n := range plan.FindNeeds(".", ".", nil, nil) {
 		if n.Remote || !checks.Contains([]string{"mongodb", "postgres", "mysql", "redis"}, n.Service) {
 			continue
 		}
 		if checks.Listening("127.0.0.1:" + strconv.Itoa(n.Port)) {
-			d.Check("%s answers on port %d (%s)", serviceLabel(n.Service), n.Port, n.From)
+			d.Check("%s answers on port %d (%s)", plan.ServiceLabel(n.Service), n.Port, n.From)
 			continue
 		}
 		if n.Usual {
-			d.Check("%s isn't answering on its usual port, %d (nothing in the app's settings names a port)", serviceLabel(n.Service), n.Port)
+			d.Check("%s isn't answering on its usual port, %d (nothing in the app's settings names a port)", plan.ServiceLabel(n.Service), n.Port)
 		} else {
-			d.Check("%s isn't answering on port %d, where the app expects it (%s)", serviceLabel(n.Service), n.Port, n.From)
+			d.Check("%s isn't answering on port %d, where the app expects it (%s)", plan.ServiceLabel(n.Service), n.Port, n.From)
 		}
 		d.Advise("%s. Or run unbotch up, which offers to start it", howToStart(".", n))
 		return

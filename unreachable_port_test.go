@@ -18,7 +18,7 @@ func TestComposePortTheAppCantReach(t *testing.T) {
 	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n",
 		map[string]string{"docker-compose.yml": "services:\n  cache:\n    image: redis:7\n    ports:\n      - \"" + strconv.Itoa(pub) + ":6379\"\n"})
 	typed(t, key("y\n"))
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	for _, w := range []string{
 		"cache publishes port " + strconv.Itoa(pub) + ", but the app expects " + strconv.Itoa(app),
 		"so unbotch won't start it",
@@ -41,7 +41,7 @@ func TestComposeNoPortTheAppCantReach(t *testing.T) {
 	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n",
 		map[string]string{"docker-compose.yml": "services:\n  cache:\n    image: redis:7\n"})
 	typed(t, key("y\n"))
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if !strings.Contains(out, "cache publishes no port") || !strings.Contains(out, "so unbotch won't start it") {
 		t.Errorf("say it can't be reached:\n%s", out)
 	}

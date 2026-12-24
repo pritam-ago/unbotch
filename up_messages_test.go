@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -37,11 +38,11 @@ func TestUpPortSlowToOpen(t *testing.T) {
 // unbotch up warns about remote hosts that don't answer, and starts the part anyway.
 func TestUpChecksRemoteHosts(t *testing.T) {
 	root := testkit.Setup(t, map[string]string{"api/.env": "REDIS_URL=rediss://default:pw@no-such-host.invalid:6380\n"})
-	p := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "node a.js"}, kind: "node", dir: filepath.Join(root, "api"), root: root}
+	p := &plan.UpPart{Part: &plan.Part{Name: "api", Folder: "api", Run: "node a.js"}, Kind: "node", Dir: filepath.Join(root, "api"), Root: root}
 	var why string
 	start := time.Now()
-	out := testkit.CaptureStderr(t, func() { why = checkPart(p, []*upPart{p}, map[int]string{}) })
-	if !strings.Contains(out, "Redis at no-such-host.invalid:6380: the name doesn't exist") || why != "" || p.warnings == 0 {
+	out := testkit.CaptureStderr(t, func() { why = checkPart(p, []*plan.UpPart{p}, map[int]string{}) })
+	if !strings.Contains(out, "Redis at no-such-host.invalid:6380: the name doesn't exist") || why != "" || p.Warnings == 0 {
 		t.Errorf("a warning, not a stop (%q):\n%s", why, out)
 	}
 	if time.Since(start) > 8*time.Second || strings.Contains(out, "pw") {

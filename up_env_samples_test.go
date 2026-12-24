@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -20,9 +21,9 @@ func TestUpOffersEnvFromSampleNearby(t *testing.T) {
 	} {
 		t.Run(c.sample, func(t *testing.T) {
 			dir := testkit.Setup(t, map[string]string{c.sample: "JWT_SECRET=supersecretvalue\nPORT=8080\n", "package.json": `{"name":"x"}`})
-			p := &upPart{Part: &Part{Name: "app", Folder: ".", Run: "npm start"}, kind: "node", dir: dir, root: dir}
+			p := &plan.UpPart{Part: &plan.Part{Name: "app", Folder: ".", Run: "npm start"}, Kind: "node", Dir: dir, Root: dir}
 			q := withInput(t, "y\n")
-			out := testkit.CaptureStderr(t, func() { checkPart(p, []*upPart{p}, map[int]string{}) })
+			out := testkit.CaptureStderr(t, func() { checkPart(p, []*plan.UpPart{p}, map[int]string{}) })
 			if len(q.asked) != 1 || !strings.Contains(q.asked[0], "there's no "+c.target+", only "+c.sample+". Create "+c.target+" from it?") {
 				t.Errorf("asked %q:\n%s", q.asked, out)
 			}

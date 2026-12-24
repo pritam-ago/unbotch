@@ -1,4 +1,4 @@
-package main
+package plan
 
 import (
 	"fmt"
@@ -8,8 +8,8 @@ import (
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
-// upSay prints one short line for a part's step.
-func upSay(p *upPart, step, msg string) {
+// UpSay prints one short line for a part's step.
+func UpSay(p *UpPart, step, msg string) {
 	mark := ""
 	if term.Theme.Depth != term.DepthNone { // marks come with colour, so a verdict never rests on colour alone
 		mark = stepMark(step, msg)
@@ -31,18 +31,18 @@ func stepMark(step, msg string) string {
 	return ""
 }
 
-// warn prints a warning from a part's check, and counts it.
-func (p *upPart) warn(msg string) {
-	upSay(p, "check", msg)
-	p.warnings++
+// Warn prints a warning from a part's check, and counts it.
+func (p *UpPart) Warn(msg string) {
+	UpSay(p, "check", msg)
+	p.Warnings++
 }
 
-// upPart is a part of the plan as unbotch up sees it.
-type upPart struct {
+// UpPart is a part of the plan as unbotch up sees it.
+type UpPart struct {
 	*Part
-	kind     string   // "node" or "go"
-	dir      string   // the part's folder, absolute
-	root     string   // the project's folder, where RUN.md is
-	warnings int      // what its check warned about
-	found    []string // causes its steps already found, like a pinned Node version
+	Kind     string   // "node" or "go"
+	Dir      string   // the part's folder, absolute
+	Root     string   // the project's folder, where RUN.md is
+	Warnings int      // what its check warned about
+	Found    []string // causes its steps already found, like a pinned Node version
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -25,7 +26,7 @@ func TestUpRunningButDatabaseNotConnected(t *testing.T) {
 			runmd := "# x\n\n## api\n- folder: .\n- run: node server.js\n- port: " + strconv.Itoa(p) + "\n"
 			dir := testkit.Setup(t, map[string]string{"RUN.md": runmd, "package.json": `{"name":"x"}`, "server.js": js})
 			t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
-			if err := trust(dir, planHash(runmd)); err != nil {
+			if err := plan.Trust(dir, plan.PlanHash(runmd)); err != nil {
 				t.Fatal(err)
 			}
 			up, out := startUpUntil(t, dir, testkit.NewGroup(), "api        ready")

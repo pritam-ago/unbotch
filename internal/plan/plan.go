@@ -1,4 +1,6 @@
-package main
+// Package plan reads a project and works out how to run it: its parts, what each one needs, RUN.md,
+// and whether you have trusted it. It only reads files: nothing from the project is run here.
+package plan
 
 import (
 	"fmt"
@@ -115,9 +117,9 @@ var (
 	ruleLine = regexp.MustCompile(`^-\s*"((?:[^"\\]|\\.)*)"\s*->\s*(\w+)\s*:\s*(.+)$`)
 )
 
-// parseRunMD reads RUN.md. Only the title, parts, their keys and the rules count;
+// ParseRunMD reads RUN.md. Only the title, parts, their keys and the rules count;
 // any other text is for people and is ignored. Every mistake is reported with its line.
-func parseRunMD(text string) (*Plan, []error) {
+func ParseRunMD(text string) (*Plan, []error) {
 	pl := &Plan{}
 	var errs []error
 	var part *Part
@@ -264,9 +266,9 @@ func (pl *Plan) Explain() string {
 	return b.String()
 }
 
-// planCommand: unbotch plan [folder] prints the plan, and checks RUN.md if there is one.
+// PlanCommand: unbotch plan [folder] prints the plan, and checks RUN.md if there is one.
 // unbotch init [folder] writes the plan as RUN.md, but never over an existing one.
-func planCommand(cmd string, args []string) int {
+func PlanCommand(cmd string, args []string) int {
 	dir := "."
 	if len(args) > 0 {
 		dir = args[0]
@@ -276,12 +278,12 @@ func planCommand(cmd string, args []string) int {
 		return 2
 	}
 	abs, _ := filepath.Abs(dir)
-	pl := scanProject(abs)
+	pl := ScanProject(abs)
 	runmd := filepath.Join(dir, "RUN.md")
 	if cmd == "plan" {
 		fmt.Print(pl.Explain())
 		if b, err := os.ReadFile(runmd); err == nil {
-			_, errs := parseRunMD(string(b))
+			_, errs := ParseRunMD(string(b))
 			if len(errs) == 0 {
 				term.Say(term.Dim("\nRUN.md is here and reads fine."))
 				return 0
@@ -315,10 +317,10 @@ func planCommand(cmd string, args []string) int {
 
 // closestKey finds the key a typo meant. The keys are few and short, so two slips
 // (like "rnu" for run) still count.
-func closestKey(k string) string { return closestWithin(k, planKeys, 2) }
+func closestKey(k string) string { return ClosestWithin(k, planKeys, 2) }
 
-// closestWithin finds the name in have closest to want, at most max edits away.
-func closestWithin(want string, have []string, max int) string {
+// ClosestWithin finds the name in have closest to want, at most max edits away.
+func ClosestWithin(want string, have []string, max int) string {
 	best, bd := "", max+1
 	for _, h := range have {
 		if d := checks.Distance(want, h); d < bd && h != want {

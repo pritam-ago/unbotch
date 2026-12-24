@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -47,7 +48,7 @@ func copyProject(t *testing.T, name string, vars map[string]string) string {
 	if os.Getenv("UNBOTCH_CONFIG_DIR") == "" || !strings.HasPrefix(os.Getenv("UNBOTCH_CONFIG_DIR"), os.TempDir()) {
 		t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
 	}
-	if err := trust(dst, planHash(runmd)); err != nil {
+	if err := plan.Trust(dst, plan.PlanHash(runmd)); err != nil {
 		t.Fatal(err)
 	}
 	return dst
@@ -100,7 +101,7 @@ func TestProveMissingEnv(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "api", ".env.example"), []byte("API_TOKEN=changeme\n"), 0o644)
 	up, out := startUpUntil(t, dir, testkit.NewGroup(), "api        stopped")
 	text := waitOut(t, out, "no .env", "API_TOKEN isn't set", ".env.example", "api stopped, so web isn't started")
-	if !strings.Contains(text, "API_TOKEN") || existsIn(dir, "api", ".env") {
+	if !strings.Contains(text, "API_TOKEN") || plan.ExistsIn(dir, "api", ".env") {
 		t.Errorf("without anyone to say yes, .env isn't created, and the crash is explained:\n%s", text)
 	}
 	up.Wait()

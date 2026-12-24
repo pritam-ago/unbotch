@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -49,17 +50,17 @@ func remoteState(host string, port int) string {
 
 // checkRemote tries the remote services a part uses, all at once, and warns about each that
 // doesn't answer. It never stops the part: the network may just be slow.
-func checkRemote(p *upPart, ns []need) {
-	var remote []need
+func checkRemote(p *plan.UpPart, ns []plan.Need) {
+	var remote []plan.Need
 	for _, n := range ns {
 		switch {
 		case n.Compose != "":
-			root := p.root
+			root := p.Root
 			if root == "" {
-				root = filepath.Dir(p.dir)
+				root = filepath.Dir(p.Dir)
 			}
-			if file, c, ok := composeHost(root, p.Folder, n.Host); ok {
-				p.warn(term.Yellow(serviceLabel(n.Service)+" at "+n.Host+":"+strconv.Itoa(n.Port)) + ": " + composeNameNote(root, p.Folder, file, c, n.Host, n.Port, n.From))
+			if file, c, ok := plan.ComposeHost(root, p.Folder, n.Host); ok {
+				p.Warn(term.Yellow(plan.ServiceLabel(n.Service)+" at "+n.Host+":"+strconv.Itoa(n.Port)) + ": " + plan.ComposeNameNote(root, p.Folder, file, c, n.Host, n.Port, n.From))
 			}
 		case n.Remote:
 			remote = append(remote, n)
@@ -69,12 +70,12 @@ func checkRemote(p *upPart, ns []need) {
 	var wg sync.WaitGroup
 	for i, n := range remote {
 		wg.Add(1)
-		go func(i int, n need) { defer wg.Done(); states[i] = remoteState(n.Host, n.Port) }(i, n)
+		go func(i int, n plan.Need) { defer wg.Done(); states[i] = remoteState(n.Host, n.Port) }(i, n)
 	}
 	wg.Wait()
 	for i, n := range remote {
 		if states[i] != "" {
-			p.warn(term.Yellow(fmt.Sprintf("%s at %s:%d: %s", serviceLabel(n.Service), n.Host, n.Port, states[i])) +
+			p.Warn(term.Yellow(fmt.Sprintf("%s at %s:%d: %s", plan.ServiceLabel(n.Service), n.Host, n.Port, states[i])) +
 				". It's on another machine, so I can't start it: check the address in .env, and your network")
 		}
 	}

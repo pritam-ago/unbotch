@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -147,7 +148,7 @@ func trustedNodeApp(t *testing.T, files map[string]string) (dir string, env []st
 	dir = testkit.Setup(t, all)
 	cfg := t.TempDir()
 	t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
-	if err := trust(dir, planHash(runmd)); err != nil {
+	if err := plan.Trust(dir, plan.PlanHash(runmd)); err != nil {
 		t.Fatal(err)
 	}
 	return dir, []string{"UNBOTCH_CONFIG_DIR=" + cfg}
@@ -162,7 +163,7 @@ func TestConsoleCreateEnv(t *testing.T) {
 			con.typeKeys(c.keys)
 			code := con.wait()
 			s := con.waitFor("app ran")
-			if created := existsIn(dir, ".", ".env"); created != (c.keys == "y\r") || code != 0 {
+			if created := plan.ExistsIn(dir, ".", ".env"); created != (c.keys == "y\r") || code != 0 {
 				t.Errorf("exit %d, .env created: %v:\n%s", code, created, s)
 			}
 		})
@@ -239,7 +240,7 @@ func TestConsoleInstall(t *testing.T) {
 			con.typeKeys(c.keys)
 			code := con.wait()
 			s := con.screen()
-			installed := existsIn(dir, "node_modules", "unbotch-test-dep")
+			installed := plan.ExistsIn(dir, "node_modules", "unbotch-test-dep")
 			if installed != (c.keys == "y\r") || strings.Contains(s, "it loaded") != installed || (code == 0) != installed {
 				t.Errorf("exit %d, installed: %v:\n%s", code, installed, s)
 			}

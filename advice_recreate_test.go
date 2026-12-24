@@ -35,7 +35,7 @@ func TestCheckAdviceKeepsExistingContainer(t *testing.T) {
 	state := testkit.FakeDocker(t)
 	have, want := testkit.FreePort(t), testkit.FreePort(t)
 	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
-	testkit.FakeExisting(state, filepath.Base(parts[0].root)+"-cache-1", "exited 0", have, 6379, "kept")
+	testkit.FakeExisting(state, filepath.Base(parts[0].Root)+"-cache-1", "exited 0", have, 6379, "kept")
 	withInput(t, "")
 	out := testkit.CaptureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
 	noSilentRecreate(t, out)

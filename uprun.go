@@ -9,11 +9,12 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
 // childUnbotch runs a part's run command as its own unbotch, in the part's folder, so a
 // failure gets diagnosed like any other run.
-func childUnbotch(p *upPart, o checks.Options) *exec.Cmd {
+func childUnbotch(p *plan.UpPart, o checks.Options) *exec.Cmd {
 	self, _ := os.Executable()
 	var args []string
 	if o.Yes {
@@ -28,7 +29,7 @@ func childUnbotch(p *upPart, o checks.Options) *exec.Cmd {
 		args = append(args, "sh", "-c", p.Run)
 	}
 	c := exec.Command(self, args...)
-	c.Dir = p.dir
+	c.Dir = p.Dir
 	c.Env = append(append(os.Environ(), p.Env...), "UNBOTCH_PART="+p.Name) // RUN.md's env lines win
 	return c
 }

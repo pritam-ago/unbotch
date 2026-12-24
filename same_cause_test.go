@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -14,7 +15,7 @@ const yarnEngineOut = "error shop@2.0.0: The engine \"node\" is incompatible wit
 // same cause, not just "failed".
 func TestLaterStepSameCause(t *testing.T) {
 	root := testkit.Setup(t, map[string]string{"web/package.json": `{"name":"web"}`})
-	p := &upPart{Part: &Part{Name: "web", Folder: "web", Install: "yarn install", Build: "yarn run build"}, kind: "node", dir: filepath.Join(root, "web"), root: root}
+	p := &plan.UpPart{Part: &plan.Part{Name: "web", Folder: "web", Install: "yarn install", Build: "yarn run build"}, Kind: "node", Dir: filepath.Join(root, "web"), Root: root}
 	typed(t, key("n\n"))
 	out := testkit.CaptureStderr(t, func() {
 		installAgain(p, yarnEngineOut)
@@ -28,7 +29,7 @@ func TestLaterStepSameCause(t *testing.T) {
 // A later step with a cause of its own: that cause, not "the same".
 func TestLaterStepOwnCause(t *testing.T) {
 	root := testkit.Setup(t, map[string]string{"web/package.json": `{"name":"web"}`})
-	p := &upPart{Part: &Part{Name: "web", Folder: "web", Build: "yarn run build"}, kind: "node", dir: filepath.Join(root, "web"), root: root}
+	p := &plan.UpPart{Part: &plan.Part{Name: "web", Folder: "web", Build: "yarn run build"}, Kind: "node", Dir: filepath.Join(root, "web"), Root: root}
 	out := testkit.CaptureStderr(t, func() { stepFailed(p, "build", yarnEngineOut) })
 	if !strings.Contains(out, "failed: the project wants Node 13.12.0") || strings.Contains(out, "same cause") {
 		t.Errorf("its own cause:\n%s", out)

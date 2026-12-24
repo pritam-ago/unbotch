@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
 // A check has three answers: yes, no, and "couldn't check". A check that couldn't run is
@@ -28,7 +30,7 @@ func notThere(out string, err error) bool {
 // newest tool first: older images have only the older one (mongo:4.2 has mongo, not mongosh).
 // port is where it listens inside the container; 0 means its usual one.
 func readyCommands(kind string, port int) [][]string {
-	p := servicePort[kind]
+	p := plan.ServicePort[kind]
 	if port != 0 {
 		p = strconv.Itoa(port)
 	}

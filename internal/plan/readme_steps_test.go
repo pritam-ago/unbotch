@@ -1,4 +1,4 @@
-package main
+package plan
 
 import (
 	"strings"
@@ -28,7 +28,7 @@ func TestReadmeSetupOnlyRealSteps(t *testing.T) {
 		{"yarn script it doesn't have", "```\nyarn seed:all\n```\n", "npm run seed"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			pl := scanProject(testkit.Setup(t, map[string]string{"package.json": pkg, "index.js": "require('http').createServer().listen(3000)\n",
+			pl := ScanProject(testkit.Setup(t, map[string]string{"package.json": pkg, "index.js": "require('http').createServer().listen(3000)\n",
 				"README.md": "# Shop\n\n" + c.readme}))
 			if got := strings.Join(pl.Parts[0].Setup, " | "); got != c.want {
 				t.Errorf("setup %q, want %q", got, c.want)

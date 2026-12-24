@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -15,7 +16,7 @@ func TestFailedSetupStepDoesntStopThePart(t *testing.T) {
 	}
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
 	dir := testkit.Setup(t, map[string]string{"go.mod": "module app\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {}\n"})
-	p := &upPart{Part: &Part{Name: "app", Folder: ".", Setup: []string{"go nosuchcommand"}, Run: "go run ."}, kind: "go", dir: dir}
+	p := &plan.UpPart{Part: &plan.Part{Name: "app", Folder: ".", Setup: []string{"go nosuchcommand"}, Run: "go run ."}, Kind: "go", Dir: dir}
 	withInput(t, "y\n")
 	var ok bool
 	out := testkit.CaptureStderr(t, func() { ok = preparePart(p) })

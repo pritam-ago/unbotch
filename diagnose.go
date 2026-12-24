@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
 type rule func(t *Target, r *Result) *checks.Diagnosis
@@ -311,9 +312,9 @@ func refused(t *Target, r *Result) *checks.Diagnosis {
 	}
 	if what == "nothing" {
 		if p, err := strconv.Atoi(m[2]); err == nil {
-			for _, n := range findNeeds(".", ".", nil, nil) {
+			for _, n := range plan.FindNeeds(".", ".", nil, nil) {
 				if !n.Remote && n.Port == p {
-					what = serviceLabel(n.Service)
+					what = plan.ServiceLabel(n.Service)
 					if n.Usual {
 						d.Cause += fmt.Sprintf(", %s's usual port: the app uses %s, and nothing in its settings names a port", what, what)
 					} else {
@@ -359,7 +360,7 @@ func missingFile(t *Target, r *Result) *checks.Diagnosis {
 	}
 	name = strings.ReplaceAll(name, `\\`, `\`)
 	d := &checks.Diagnosis{Cause: "it tried to open a file that doesn't exist: " + name}
-	tracePathToEnv(d, name)
+	plan.TracePathToEnv(d, name)
 	wd, _ := os.Getwd()
 	if checks.Exists(name) {
 		d.Check("it exists now, so something may create it later than your program reads it")
@@ -389,7 +390,7 @@ func system(t *Target, r *Result) *checks.Diagnosis {
 		if m := checks.Find(`(?i)(?:EACCES|EPERM)[^\n']*'([^']+)'|Permission denied: '([^']+)'|open ([^\n:]+): permission`, r.out); m != nil {
 			f := m[1] + m[2] + m[3]
 			d.Cause += ": " + f
-			tracePathToEnv(d, f)
+			plan.TracePathToEnv(d, f)
 			if st, err := os.Stat(f); err == nil {
 				if st.IsDir() {
 					d.Check("that's a folder, not a file")

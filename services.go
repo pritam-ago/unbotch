@@ -11,22 +11,23 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
 // svcStart is one way to start missing services: the project's compose file, an installed
 // Windows service, or a new container.
 type svcStart struct {
-	kind  string  // "compose", "winservice", "container", or "unreachable": not started, note says why
-	needs []need  // what it starts
-	run   *svcRun // the unbotch up run it belongs to: Ctrl+C ends its waits
+	kind  string      // "compose", "winservice", "container", or "unreachable": not started, note says why
+	needs []plan.Need // what it starts
+	run   *svcRun     // the unbotch up run it belongs to: Ctrl+C ends its waits
 
 	// compose
 	file   string
-	svcs   []composeSvc    // the file's services
-	wanted map[string]need // its services the app needs, by name
-	names  []string        // what starts, in the file's order: wanted, what they depend on, their one-time helpers
-	deps   map[string]bool // in names only because something there depends on it
-	env    []string        // variables for this run, like MONGO_PORT=27018
+	svcs   []plan.ComposeSvc    // the file's services
+	wanted map[string]plan.Need // its services the app needs, by name
+	names  []string             // what starts, in the file's order: wanted, what they depend on, their one-time helpers
+	deps   map[string]bool      // in names only because something there depends on it
+	env    []string             // variables for this run, like MONGO_PORT=27018
 
 	// winservice
 	winName string
@@ -66,19 +67,19 @@ func slug(s string) string {
 // (from each part's folder up to root), then an installed Windows service (winService names
 // one, or ""), then a new container for MongoDB, PostgreSQL, MySQL or Redis. What none of these
 // covers is left out: unbotch only says how to start it.
-func planStarts(root, project string, dirs []string, missing []need, winService func(svc string) string) []svcStart {
+func planStarts(root, project string, dirs []string, missing []plan.Need, winService func(svc string) string) []svcStart {
 	var out []svcStart
 	covered := map[string]bool{}
 	var files []string
 	for _, d := range dirs {
-		for _, f := range composeFiles(root, d) {
+		for _, f := range plan.ComposeFiles(root, d) {
 			if !checks.Contains(files, f) {
 				files = append(files, f)
 			}
 		}
 	}
 	for _, f := range files {
-		s := svcStart{kind: "compose", file: f, svcs: readCompose(f), wanted: map[string]need{}}
+		s := svcStart{kind: "compose", file: f, svcs: plan.ReadCompose(f), wanted: map[string]plan.Need{}}
 		for _, n := range missing {
 			if covered[n.Service] {
 				continue
@@ -86,7 +87,7 @@ func planStarts(root, project string, dirs []string, missing []need, winService 
 			if c, ok := composeFor(s.svcs, n); ok {
 				covered[n.Service] = true
 				if note := unreachableNote(root, f, c, n); note != "" {
-					out = append(out, svcStart{kind: "unreachable", needs: []need{n}, file: f, note: note})
+					out = append(out, svcStart{kind: "unreachable", needs: []plan.Need{n}, file: f, note: note})
 					continue
 				}
 				s.wanted[c.Name] = n
@@ -105,7 +106,7 @@ func planStarts(root, project string, dirs []string, missing []need, winService 
 		}
 		if w := winService(n.Service); w != "" {
 			covered[n.Service] = true
-			out = append(out, svcStart{kind: "winservice", needs: []need{n}, winName: w})
+			out = append(out, svcStart{kind: "winservice", needs: []plan.Need{n}, winName: w})
 			continue
 		}
 		img, ok := containerImages[n.Service]
@@ -114,7 +115,7 @@ func planStarts(root, project string, dirs []string, missing []need, winService 
 		}
 		covered[n.Service] = true
 		name := "unbotch-" + slug(project) + "-" + n.Service
-		s := svcStart{kind: "container", needs: []need{n}, container: name, volume: name + "-data", image: img.image,
+		s := svcStart{kind: "container", needs: []plan.Need{n}, container: name, volume: name + "-data", image: img.image,
 			dataDir: img.dataDir, port: n.Port, target: img.port}
 		s.secretEnv, s.cmd = containerLogin(root, n)
 		out = append(out, s)
@@ -125,23 +126,23 @@ func planStarts(root, project string, dirs []string, missing []need, winService 
 // unreachableNote says why the app couldn't reach c if it were started: it publishes no port,
 // or a port written in the file that isn't the one the app expects. A port set by a variable
 // isn't a problem: unbotch sets the variable to the app's port. "" when the app can reach it.
-func unreachableNote(root, f string, c composeSvc, n need) string {
-	cf := filepath.ToSlash(relTo(root, f))
-	p, ok := c.portFor(n.Service)
+func unreachableNote(root, f string, c plan.ComposeSvc, n plan.Need) string {
+	cf := filepath.ToSlash(plan.RelTo(root, f))
+	p, ok := c.PortFor(n.Service)
 	if !ok || p.Published == 0 {
-		target, _ := strconv.Atoi(servicePort[n.Service])
+		target, _ := strconv.Atoi(plan.ServicePort[n.Service])
 		if ok && p.Target > 0 {
 			target = p.Target
 		}
 		return fmt.Sprintf("%s publishes no port in %s: the app %s, and couldn't reach it from outside Docker, so unbotch won't start it. "+
-			"To use it, publish it in %s (under %s, ports: - \"%d:%d\").", c.Name, cf, n.expects(), cf, c.Name, n.Port, target)
+			"To use it, publish it in %s (under %s, ports: - \"%d:%d\").", c.Name, cf, n.Expects(), cf, c.Name, n.Port, target)
 	}
 	if p.Var != "" || p.Published == n.Port {
 		return ""
 	}
 	wants := fmt.Sprintf("expects %d", n.Port)
 	if n.Usual {
-		wants = n.expects()
+		wants = n.Expects()
 	} else if n.From != "" && n.From != "package" {
 		wants += " (" + n.From + ")"
 	}
@@ -149,7 +150,7 @@ func unreachableNote(root, f string, c composeSvc, n need) string {
 		c.Name, p.Published, wants)
 	if n.Usual {
 		msg += fmt.Sprintf(" To use it as it is, give the app port %d in its settings.", p.Published)
-	} else if line := envLinePort(root, n.From, n.Port, p.Published); line != "" {
+	} else if line := plan.EnvLinePort(root, n.From, n.Port, p.Published); line != "" {
 		msg += fmt.Sprintf(" To use it as it is, change that line to: %s.", line)
 	} else {
 		msg += fmt.Sprintf(" To use it as it is, use port %d in the app.", p.Published)
@@ -168,8 +169,8 @@ func allIn(names []string, set map[string]bool) bool {
 
 // composeFor finds the compose service that meets n: one of its kind that publishes n's port,
 // else one that publishes a port, else any.
-func composeFor(svcs []composeSvc, n need) (composeSvc, bool) {
-	best, score := composeSvc{}, -1
+func composeFor(svcs []plan.ComposeSvc, n plan.Need) (plan.ComposeSvc, bool) {
+	best, score := plan.ComposeSvc{}, -1
 	for _, c := range svcs {
 		if c.Service != n.Service {
 			continue
@@ -178,7 +179,7 @@ func composeFor(svcs []composeSvc, n need) (composeSvc, bool) {
 		if len(c.Ports) > 0 {
 			sc = 1
 		}
-		if p, ok := c.portFor(n.Service); ok && p.Published == n.Port {
+		if p, ok := c.PortFor(n.Service); ok && p.Published == n.Port {
 			sc = 2
 		}
 		if sc > score {
@@ -188,13 +189,13 @@ func composeFor(svcs []composeSvc, n need) (composeSvc, bool) {
 	return best, score >= 0
 }
 
-func (s svcStart) svc(name string) (composeSvc, bool) {
+func (s svcStart) svc(name string) (plan.ComposeSvc, bool) {
 	for _, c := range s.svcs {
 		if c.Name == name {
 			return c, true
 		}
 	}
-	return composeSvc{}, false
+	return plan.ComposeSvc{}, false
 }
 
 // fill works out everything that starts with the wanted services, as Compose would start it:
@@ -222,7 +223,7 @@ func (s *svcStart) fill() {
 		}
 		wanted[c.Name] = true
 		add(c.Name, false)
-		if p, ok := c.portFor(n.Service); ok && p.Published != n.Port && p.Var != "" && p.VarFrom != "shell" {
+		if p, ok := c.PortFor(n.Service); ok && p.Published != n.Port && p.Var != "" && p.VarFrom != "shell" {
 			s.env = append(s.env, fmt.Sprintf("%s=%d", p.Var, n.Port))
 		}
 	}
@@ -241,12 +242,12 @@ func (s *svcStart) fill() {
 // containerLogin reads the login details the app uses from the .env line the need came from,
 // and gives them as the image's own settings, so the new database accepts them. Without any,
 // the database is set up to need none: it listens on 127.0.0.1 only.
-func containerLogin(root string, n need) (env []string, cmd []string) {
+func containerLogin(root string, n plan.Need) (env []string, cmd []string) {
 	var u *url.URL
 	if file, key, ok := envSource(n.From); ok {
-		for _, e := range envEntries(filepath.Join(root, file)) {
-			if e.key == key {
-				u, _ = url.Parse(e.value)
+		for _, e := range plan.EnvEntries(filepath.Join(root, file)) {
+			if e.Key == key {
+				u, _ = url.Parse(e.Value)
 			}
 		}
 	}
@@ -310,7 +311,7 @@ func envSource(from string) (file, key string, ok bool) {
 func (s svcStart) labels() string {
 	var l []string
 	for _, n := range s.needs {
-		l = append(l, serviceLabel(n.Service))
+		l = append(l, plan.ServiceLabel(n.Service))
 	}
 	switch len(l) {
 	case 0:

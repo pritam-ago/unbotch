@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -14,17 +15,17 @@ import (
 // builds, tests and runs each part, in the order "after" asks for. Node and Go parts only.
 
 // loadPlan reads RUN.md, or scans the folder when there's none. text is what trust is about.
-func loadPlan(root string) (pl *Plan, text, source string, errs []error) {
+func loadPlan(root string) (pl *plan.Plan, text, source string, errs []error) {
 	if b, err := os.ReadFile(filepath.Join(root, "RUN.md")); err == nil {
-		pl, errs = parseRunMD(string(b))
+		pl, errs = plan.ParseRunMD(string(b))
 		return pl, string(b), "RUN.md", errs
 	}
-	pl = scanProject(root)
+	pl = plan.ScanProject(root)
 	return pl, pl.RunMD(), "a scan of this folder (there's no RUN.md)", nil
 }
 
 // partKind says whether unbotch up can run a part: by its run command.
-func partKind(p *Part) string {
+func partKind(p *plan.Part) string {
 	switch strings.ToLower(strings.Fields(p.Run + " x")[0]) {
 	case "npm", "npx", "yarn", "pnpm", "bun", "node":
 		return "node"
@@ -35,15 +36,15 @@ func partKind(p *Part) string {
 }
 
 // upOrder puts each part after the parts it waits for. A loop in "after" is an error.
-func upOrder(parts []*upPart) ([]*upPart, error) {
-	byName := map[string]*upPart{}
+func upOrder(parts []*plan.UpPart) ([]*plan.UpPart, error) {
+	byName := map[string]*plan.UpPart{}
 	for _, p := range parts {
 		byName[p.Name] = p
 	}
-	var out []*upPart
+	var out []*plan.UpPart
 	state := map[string]int{} // 1: being placed, 2: placed
-	var place func(p *upPart, path []string) error
-	place = func(p *upPart, path []string) error {
+	var place func(p *plan.UpPart, path []string) error
+	place = func(p *plan.UpPart, path []string) error {
 		switch state[p.Name] {
 		case 2:
 			return nil
@@ -92,7 +93,7 @@ func upCommand(args []string, o checks.Options) int {
 		}
 		return 2
 	}
-	var parts []*upPart
+	var parts []*plan.UpPart
 	var names []string
 	for _, p := range pl.Parts {
 		names = append(names, p.Name)
@@ -100,7 +101,7 @@ func upCommand(args []string, o checks.Options) int {
 			continue
 		}
 		if k := partKind(p); k != "" {
-			parts = append(parts, &upPart{Part: p, kind: k, dir: filepath.Join(root, p.Folder), root: root})
+			parts = append(parts, &plan.UpPart{Part: p, Kind: k, Dir: filepath.Join(root, p.Folder), Root: root})
 		} else {
 			term.Say(term.Dim(p.Name + ": skipped, unbotch up runs Node and Go parts only"))
 		}
@@ -108,7 +109,7 @@ func upCommand(args []string, o checks.Options) int {
 	for _, n := range only {
 		if !checks.Contains(names, n) {
 			msg := fmt.Sprintf("no part called %q", n)
-			if c := closestWithin(n, names, 2); c != "" { // part names are short: "wbe" is two slips from web
+			if c := plan.ClosestWithin(n, names, 2); c != "" { // part names are short: "wbe" is two slips from web
 				msg += ". Did you mean " + c + "?"
 			}
 			term.Say(term.Red("unbotch up: ") + msg)
@@ -128,14 +129,14 @@ func upCommand(args []string, o checks.Options) int {
 		printSteps(parts, source)
 		return 0
 	}
-	if !askTrust(pl, root, text, source) {
+	if !plan.AskTrust(pl, root, text, source) {
 		return 1
 	}
 	return startParts(parts, o)
 }
 
 // printSteps is unbotch up -n: what would happen, in order. Nothing runs.
-func printSteps(parts []*upPart, source string) {
+func printSteps(parts []*plan.UpPart, source string) {
 	term.Say(term.Bold("unbotch up -n") + ": the steps from " + source + ". Nothing will run.")
 	for _, p := range parts {
 		term.Say("\n" + term.Bold(p.Name) + term.Dim("  ("+p.Folder+")"))

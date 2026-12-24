@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -17,7 +18,7 @@ func TestLongInstallShowsProgress(t *testing.T) {
 		cmd = "echo fetching left-pad& ping -n 4 127.0.0.1 >nul& echo done"
 	}
 	root := testkit.Setup(t, map[string]string{"web/package.json": `{"name":"web"}`})
-	p := &upPart{Part: &Part{Name: "web", Folder: "web", Install: cmd}, kind: "node", dir: filepath.Join(root, "web"), root: root}
+	p := &plan.UpPart{Part: &plan.Part{Name: "web", Folder: "web", Install: cmd}, Kind: "node", Dir: filepath.Join(root, "web"), Root: root}
 	old := progressEvery
 	progressEvery = time.Second
 	defer func() { progressEvery = old }()
@@ -52,12 +53,12 @@ func TestPackageManagerInstall(t *testing.T) {
 // In unbotch up, the missing-tool line says how to get it.
 func TestUpMissingPnpmSaysHow(t *testing.T) {
 	root := testkit.Setup(t, map[string]string{"web/package.json": `{"name":"web","packageManager":"pnpm@9.15.0","scripts":{"dev":"next dev"}}`})
-	p := &upPart{Part: &Part{Name: "web", Folder: "web", Install: "pnpm install", Run: "pnpm run dev"}, kind: "node", dir: filepath.Join(root, "web"), root: root}
+	p := &plan.UpPart{Part: &plan.Part{Name: "web", Folder: "web", Install: "pnpm install", Run: "pnpm run dev"}, Kind: "node", Dir: filepath.Join(root, "web"), Root: root}
 	t.Setenv("PATH", t.TempDir())
 	old := nodeVersionNow
 	nodeVersionNow = func() string { return "22.11.0" }
 	defer func() { nodeVersionNow = old }()
-	why := checkPart(p, []*upPart{p}, map[int]string{})
+	why := checkPart(p, []*plan.UpPart{p}, map[int]string{})
 	if !strings.Contains(why, "pnpm isn't installed") || !strings.Contains(why, "npm install -g pnpm@9.15.0") {
 		t.Errorf("how to get it: %q", why)
 	}

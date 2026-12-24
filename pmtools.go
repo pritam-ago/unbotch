@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -77,7 +78,7 @@ func managerInstall(tool, node, field string) string {
 // packageManagerField is packageManager from the package.json in dir, or in root.
 func packageManagerField(root, dir string) string {
 	for _, d := range []string{dir, root} {
-		if pkg := readJSONPkg(filepath.Join(d, "package.json")); pkg != nil && pkg.PackageManager != "" {
+		if pkg := plan.ReadJSONPkg(filepath.Join(d, "package.json")); pkg != nil && pkg.PackageManager != "" {
 			return pkg.PackageManager
 		}
 	}
@@ -119,9 +120,9 @@ func (s *stepBuf) lastLine() string {
 // stepOutAs runs one of a part's commands in its folder, and gives its output. Its output is
 // only shown if it fails; while it runs long, it says so every progressEvery under label, with
 // how long and its latest line.
-func stepOutAs(p *upPart, label, cmd string) (string, error) {
+func stepOutAs(p *plan.UpPart, label, cmd string) (string, error) {
 	c := shellCmd(cmd)
-	c.Dir = p.dir
+	c.Dir = p.Dir
 	c.Env = append(os.Environ(), p.Env...)
 	var buf stepBuf
 	c.Stdout, c.Stderr = &buf, &buf
@@ -145,7 +146,7 @@ wait:
 				if l := buf.lastLine(); l != "" {
 					msg += ": " + l
 				}
-				upSay(p, label, term.Dim(msg))
+				plan.UpSay(p, label, term.Dim(msg))
 			}
 		}
 	}
@@ -165,22 +166,22 @@ wait:
 // stepFailed says why a step of p after the install failed, from its output: the same cause
 // an earlier step found, said as that, or its own. It says whether it knew why; when it
 // didn't, it says nothing, and the caller says "failed".
-func stepFailed(p *upPart, label, out string) bool {
+func stepFailed(p *plan.UpPart, label, out string) bool {
 	cmd := map[string]string{"build": p.Build, "test": p.Test}[label]
 	f := installWhy(out, cmd)
 	switch {
 	case f == nil:
 		return false
-	case checks.Contains(p.found, f.cause):
-		upSay(p, label, term.Red("failed: ")+"the same cause the install found: "+f.cause)
+	case checks.Contains(p.Found, f.cause):
+		plan.UpSay(p, label, term.Red("failed: ")+"the same cause the install found: "+f.cause)
 	default:
-		p.found = append(p.found, f.cause)
-		upSay(p, label, term.Red("failed: ")+f.cause)
+		p.Found = append(p.Found, f.cause)
+		plan.UpSay(p, label, term.Red("failed: ")+f.cause)
 		for _, c := range f.checks {
-			upSay(p, label, term.Dim("  "+c))
+			plan.UpSay(p, label, term.Dim("  "+c))
 		}
 		for _, a := range f.advice {
-			upSay(p, label, term.Dim("  "+a))
+			plan.UpSay(p, label, term.Dim("  "+a))
 		}
 	}
 	return true

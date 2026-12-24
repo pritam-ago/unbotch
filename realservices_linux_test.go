@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -50,19 +51,19 @@ func realDocker(t *testing.T) {
 }
 
 // realProject writes a project whose api part uses db at a free port.
-func realProject(t *testing.T, db realDB, name string) (parts []*upPart, port int, container string) {
+func realProject(t *testing.T, db realDB, name string) (parts []*plan.UpPart, port int, container string) {
 	port = testkit.FreePort(t)
 	root := filepath.Join(t.TempDir(), name)
 	os.MkdirAll(filepath.Join(root, "api"), 0o755)
 	os.WriteFile(filepath.Join(root, "api", "package.json"), []byte(`{"name":"api"}`), 0o644)
 	os.WriteFile(filepath.Join(root, "api", ".env"), []byte("DB_URL="+strings.Replace(db.url, "PORT", strconv.Itoa(port), 1)+"\n"), 0o644)
-	p := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "node a.js"}, kind: "node", dir: filepath.Join(root, "api"), root: root}
+	p := &plan.UpPart{Part: &plan.Part{Name: "api", Folder: "api", Run: "node a.js"}, Kind: "node", Dir: filepath.Join(root, "api"), Root: root}
 	container = "unbotch-" + slug(name) + "-" + db.service
 	t.Cleanup(func() { // CI only: leave the runner clean
 		exec.Command("docker", "rm", "-f", container).Run()
 		exec.Command("docker", "volume", "rm", container+"-data").Run()
 	})
-	return []*upPart{p}, port, container
+	return []*plan.UpPart{p}, port, container
 }
 
 func inContainer(t *testing.T, container, sh string) string {
@@ -85,7 +86,7 @@ func TestRealServices(t *testing.T) {
 	for _, db := range realDBs {
 		t.Run(db.service, func(t *testing.T) {
 			parts, port, container := realProject(t, db, "real "+db.service)
-			root := parts[0].root
+			root := parts[0].Root
 
 			// First start: a new container, ready when it accepts commands.
 			typed(t, key("y\n"))
@@ -143,13 +144,13 @@ func TestRealServicesCtrlC(t *testing.T) {
 	}
 	db := realDBs[3] // redis: the quickest to start
 	parts, port, container := realProject(t, db, "ctrlc shop")
-	root := parts[0].root
+	root := parts[0].Root
 	runmd := "# ctrlc shop\n\n## api\n- folder: api\n- run: node a.js\n- needs: redis:" + strconv.Itoa(port) + "\n"
 	os.WriteFile(filepath.Join(root, "RUN.md"), []byte(runmd), 0o644)
 	os.WriteFile(filepath.Join(root, "api", "a.js"), []byte("console.log('api up'); setInterval(() => {}, 1000)\n"), 0o644)
 	cfg := t.TempDir()
 	t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
-	if err := trust(root, planHash(runmd)); err != nil {
+	if err := plan.Trust(root, plan.PlanHash(runmd)); err != nil {
 		t.Fatal(err)
 	}
 	// script gives unbotch a real terminal, so it can ask; "y" answers the one question.
@@ -257,7 +258,7 @@ Promise.all([reach(port(env.MONGODB_URI)), reach(port(env.S3_ENDPOINT))]).then((
 	os.WriteFile(filepath.Join(root, "RUN.md"), []byte(runmd), 0o644)
 	cfg := t.TempDir()
 	t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
-	if err := trust(root, planHash(runmd)); err != nil {
+	if err := plan.Trust(root, plan.PlanHash(runmd)); err != nil {
 		t.Fatal(err)
 	}
 	c := exec.Command("script", "-qec", testkit.Bin()+" up", "/dev/null")
@@ -319,7 +320,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	expect := func(port int) {
 		os.WriteFile(env, []byte("REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(port)+"\n"), 0o644)
 	}
-	parts := []*upPart{{Part: &Part{Name: "api", Folder: "api", Run: "node a.js"}, kind: "node", dir: filepath.Join(root, "api"), root: root}}
+	parts := []*plan.UpPart{{Part: &plan.Part{Name: "api", Folder: "api", Run: "node a.js"}, Kind: "node", Dir: filepath.Join(root, "api"), Root: root}}
 	dc := func(args ...string) string {
 		t.Helper()
 		out, err := exec.Command("docker", append([]string{"compose", "-f", compose}, args...)...).CombinedOutput()
@@ -414,7 +415,7 @@ func TestRealCtrlCWhileStartingServices(t *testing.T) {
 			os.WriteFile(filepath.Join(root, "api", "a.js"), []byte("setInterval(() => {}, 1000)\n"), 0o644)
 			cfg := t.TempDir()
 			t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
-			if err := trust(root, planHash(runmd)); err != nil {
+			if err := plan.Trust(root, plan.PlanHash(runmd)); err != nil {
 				t.Fatal(err)
 			}
 			cmd := exec.Command("script", "-qec", testkit.Bin()+" up", "/dev/null")
@@ -464,7 +465,7 @@ func TestRealReadyOnTheContainersOwnPort(t *testing.T) {
 	realDocker(t)
 	app := testkit.FreePort(t)
 	_, parts, _ := realCompose(t, "ownport", portCompose(app), app)
-	root := parts[0].root
+	root := parts[0].Root
 	typed(t, key("y\n"))
 	start := time.Now()
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
@@ -480,7 +481,7 @@ func TestRealComposeVersionLine(t *testing.T) {
 	realDocker(t)
 	app := testkit.FreePort(t)
 	_, parts, dc := realCompose(t, "version", "version: '3'\n"+testkit.KeepCompose(app), app)
-	root := parts[0].root
+	root := parts[0].Root
 	typed(t, key("y\n"))
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
 	t.Logf("%s", out)

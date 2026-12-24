@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -31,7 +32,7 @@ func TestConsoleCtrlCWhileStartingServices(t *testing.T) {
 				"docker-compose.yml": testkit.KeepCompose(app)})
 			cfg := t.TempDir()
 			t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
-			if err := trust(dir, planHash(runmd)); err != nil {
+			if err := plan.Trust(dir, plan.PlanHash(runmd)); err != nil {
 				t.Fatal(err)
 			}
 			project := filepath.Base(dir)

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -24,7 +25,7 @@ func goParts(t *testing.T, runmd string, parts map[string]string) string {
 	}
 	dir := testkit.Setup(t, files)
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
-	if err := trust(dir, planHash(runmd)); err != nil {
+	if err := plan.Trust(dir, plan.PlanHash(runmd)); err != nil {
 		t.Fatal(err)
 	}
 	return dir
@@ -85,7 +86,7 @@ func TestUpSamePortAndFailedDependency(t *testing.T) {
 func TestUpQuestionNamesThePart(t *testing.T) {
 	q := withInput(t, "y\nn\n")
 	var answers strings.Builder
-	r := &running{upPart: &upPart{Part: &Part{Name: "api"}}, stdin: nopCloser{&answers}}
+	r := &running{UpPart: &plan.UpPart{Part: &plan.Part{Name: "api"}}, stdin: nopCloser{&answers}}
 	r.pump(strings.NewReader("starting\n"+term.AskMark+"Apply it and run again?\n"+term.AskMark+"Stop it?\n"), &labels{width: 3}, &broker{})
 	if len(q.asked) != 2 || q.asked[0] != "api: Apply it and run again?" || answers.String() != "y\nn\n" {
 		t.Errorf("asked %q, answered %q", q.asked, answers.String())
@@ -189,7 +190,7 @@ func TestPortlessReadyNotWhileBuilding(t *testing.T) {
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
 			}
-			r := &running{upPart: &upPart{Part: &Part{Name: "db"}}, c: cmd, ready: make(chan struct{}), started: make(chan struct{}), stopped: make(chan struct{})}
+			r := &running{UpPart: &plan.UpPart{Part: &plan.Part{Name: "db"}}, c: cmd, ready: make(chan struct{}), started: make(chan struct{}), stopped: make(chan struct{})}
 			go func() { cmd.Wait(); close(r.stopped) }()
 			go r.watchReady()
 			select {
@@ -223,7 +224,7 @@ func TestUpBuildLineStopsWaitingParts(t *testing.T) {
 		"b/b.js":              "console.log('b ran')\n",
 	})
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
-	if err := trust(dir, planHash(runmd)); err != nil {
+	if err := plan.Trust(dir, plan.PlanHash(runmd)); err != nil {
 		t.Fatal(err)
 	}
 	out, code, _ := testkit.RunIn(t, dir, "up")

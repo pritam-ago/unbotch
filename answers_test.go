@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -51,14 +52,14 @@ func typed(t *testing.T, steps ...func() string) *counting {
 func key(s string) func() string { return func() string { return s } }
 
 // shopParts is a project with one part whose .env names services at free ports.
-func shopParts(t *testing.T, env string, files map[string]string) []*upPart {
+func shopParts(t *testing.T, env string, files map[string]string) []*plan.UpPart {
 	all := map[string]string{"api/package.json": `{"name":"api"}`, "api/.env": env}
 	for k, v := range files {
 		all[k] = v
 	}
 	root := testkit.Setup(t, all)
-	p := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "node a.js"}, kind: "node", dir: filepath.Join(root, "api"), root: root}
-	return []*upPart{p}
+	p := &plan.UpPart{Part: &plan.Part{Name: "api", Folder: "api", Run: "node a.js"}, Kind: "node", Dir: filepath.Join(root, "api"), Root: root}
+	return []*plan.UpPart{p}
 }
 
 // typing is someone at a terminal: each Read is the next thing they do.

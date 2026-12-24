@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -21,7 +22,7 @@ func goServer(t *testing.T, p int) string {
 	cfg := t.TempDir()
 	t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
 	b, _ := os.ReadFile(filepath.Join(dir, "RUN.md"))
-	if err := trust(dir, planHash(string(b))); err != nil {
+	if err := plan.Trust(dir, plan.PlanHash(string(b))); err != nil {
 		t.Fatal(err)
 	}
 	return dir

@@ -29,7 +29,7 @@ func TestComposeReadyOnTheContainersOwnPort(t *testing.T) {
 	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n", map[string]string{"docker-compose.yml": portCompose(app)})
 	typed(t, key("y\n"))
 	start := time.Now()
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if took := time.Since(start); took > 5*time.Second {
 		t.Errorf("took %s: something waited for a check that can't pass", took.Round(time.Second))
 	}

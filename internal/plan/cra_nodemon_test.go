@@ -1,4 +1,4 @@
-package main
+package plan
 
 import (
 	"testing"
@@ -25,7 +25,7 @@ func TestTestStepOnlyWithTests(t *testing.T) {
 			for k, v := range c.files {
 				files[k] = v
 			}
-			pl := scanProject(testkit.Setup(t, files))
+			pl := ScanProject(testkit.Setup(t, files))
 			if got := pl.Parts[0].Test; got != c.want {
 				t.Errorf("test %q, want %q", got, c.want)
 			}

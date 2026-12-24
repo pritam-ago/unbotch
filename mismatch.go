@@ -8,22 +8,23 @@ import (
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
 // portMismatches says where the app and a compose file disagree on a service's port, naming
 // both files and lines. When a variable sets the compose port, it gives the .env line to add.
 // It never edits a file.
-func portMismatches(root, dir string, ns []need) []string {
+func portMismatches(root, dir string, ns []plan.Need) []string {
 	var out []string
-	files := composeFiles(root, dir)
+	files := plan.ComposeFiles(root, dir)
 	for _, n := range ns {
 		if n.Remote || n.From == "package" || n.From == "" {
 			continue
 		}
-		usual, _ := strconv.Atoi(servicePort[n.Service])
+		usual, _ := strconv.Atoi(plan.ServicePort[n.Service])
 	files:
 		for _, f := range files {
-			for _, s := range readCompose(f) {
+			for _, s := range plan.ReadCompose(f) {
 				if s.Service != n.Service {
 					continue
 				}
@@ -34,14 +35,14 @@ func portMismatches(root, dir string, ns []need) []string {
 					if p.Published == n.Port {
 						break files // they agree
 					}
-					cf := filepath.ToSlash(relTo(root, f))
+					cf := filepath.ToSlash(plan.RelTo(root, f))
 					msg := fmt.Sprintf("%s expects %s on port %d (%s), but %s:%d publishes it on %d.",
-						filepath.Base(filepath.Join(root, dir)), serviceLabel(n.Service), n.Port, n.From, cf, p.Line, p.Published)
+						filepath.Base(filepath.Join(root, dir)), plan.ServiceLabel(n.Service), n.Port, n.From, cf, p.Line, p.Published)
 					if dir == "." || dir == "" {
 						msg = fmt.Sprintf("this app expects %s on port %d (%s), but %s:%d publishes it on %d.",
-							serviceLabel(n.Service), n.Port, n.From, cf, p.Line, p.Published)
+							plan.ServiceLabel(n.Service), n.Port, n.From, cf, p.Line, p.Published)
 					}
-					if fix := composePortFix(root, f, p, n.Port); fix != "" {
+					if fix := plan.ComposePortFix(root, f, p, n.Port); fix != "" {
 						msg += " " + fix + "."
 					} else {
 						msg += fmt.Sprintf(" Change one of them so they match.")
@@ -59,7 +60,7 @@ func portMismatches(root, dir string, ns []need) []string {
 // replacedByPortChange warns, beside advice to change a compose port, that the next docker
 // compose up then replaces the service's container if it exists, and gives the way that keeps
 // it. When Docker can't be asked, it says so as a possibility.
-func replacedByPortChange(file, name string, p composePort, n need) string {
+func replacedByPortChange(file, name string, p plan.ComposePort, n plan.Need) string {
 	keep := fmt.Sprintf("use port %d in the app instead", p.Published)
 	if n.From != "" && n.From != "package" {
 		keep = fmt.Sprintf("use port %d in the app instead (%s)", p.Published, n.From)
@@ -84,16 +85,16 @@ func replacedByPortChange(file, name string, p composePort, n need) string {
 // command it gives never replaces a container that exists: --no-recreate starts it as it is.
 // One that exists on another port than the app expects can't help as it is: that's said, with
 // the ways on, and the warning beside the one that loses data.
-func howToStart(dir string, n need) string {
+func howToStart(dir string, n plan.Need) string {
 	service := n.Service
 	for d := dir; ; d = filepath.Dir(d) {
 		for _, f := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
 			file := filepath.Join(d, f)
-			c, ok := composeFor(readCompose(file), n)
+			c, ok := composeFor(plan.ReadCompose(file), n)
 			if !ok {
 				continue
 			}
-			p, hasPort := c.portFor(service)
+			p, hasPort := c.PortFor(service)
 			if id, ports, known := existingContainer(file, c.Name, p.Target); known && id != "" && hasPort && n.Port != 0 && !checks.ContainsInt(ports, n.Port) {
 				return svcStart{file: file}.cantUse(d, c, p, n, id, ports)
 			}
@@ -103,7 +104,7 @@ func howToStart(dir string, n need) string {
 			break
 		}
 	}
-	name := serviceNames[service]
+	name := plan.ServiceNames[service]
 	switch runtime.GOOS {
 	case "windows":
 		return "Start your " + name + " service (services.msc), or run it in Docker"

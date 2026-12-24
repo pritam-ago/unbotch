@@ -1,4 +1,4 @@
-package main
+package plan
 
 import (
 	"fmt"
@@ -12,10 +12,10 @@ import (
 	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
-// need is a service a part needs, and where that was found. Host and From never hold login
+// Need is a service a part needs, and where that was found. Host and From never hold login
 // details: only a host name, a port, and a file, line and key.
-type need struct {
-	Service string // a key of servicePort, like "mongodb" or "s3"
+type Need struct {
+	Service string // a key of ServicePort, like "mongodb" or "s3"
 	Host    string // "" for this machine
 	Port    int
 	Remote  bool   // on another machine: nothing to start here
@@ -25,20 +25,20 @@ type need struct {
 	Usual   bool   // nothing names the port: it's the service's usual one, a guess
 }
 
-// expects says which port the app wants the service on, and how that's known: from a setting,
+// Expects says which port the app wants the service on, and how that's known: from a setting,
 // or, when nothing names one, the service's usual port, said as that.
-func (n need) expects() string {
+func (n Need) Expects() string {
 	if n.Usual {
-		return fmt.Sprintf("would use %s's usual port, %d (nothing in its settings names a port)", serviceLabel(n.Service), n.Port)
+		return fmt.Sprintf("would use %s's usual port, %d (nothing in its settings names a port)", ServiceLabel(n.Service), n.Port)
 	}
 	if n.From == "" {
-		return fmt.Sprintf("expects %s on port %d", serviceLabel(n.Service), n.Port)
+		return fmt.Sprintf("expects %s on port %d", ServiceLabel(n.Service), n.Port)
 	}
-	return fmt.Sprintf("expects %s on port %d (%s)", serviceLabel(n.Service), n.Port, n.From)
+	return fmt.Sprintf("expects %s on port %d (%s)", ServiceLabel(n.Service), n.Port, n.From)
 }
 
-func (n need) String() string {
-	s := serviceLabel(n.Service)
+func (n Need) String() string {
+	s := ServiceLabel(n.Service)
 	if n.ByPort {
 		s = "usually " + s
 	}
@@ -101,17 +101,17 @@ func serviceOfImage(image string) string {
 
 // serviceAtPort names the service a port usually belongs to, or "".
 func serviceAtPort(port int) string {
-	for _, s := range checks.SortedKeys(servicePort) {
-		if servicePort[s] == strconv.Itoa(port) {
+	for _, s := range checks.SortedKeys(ServicePort) {
+		if ServicePort[s] == strconv.Itoa(port) {
 			return s
 		}
 	}
 	return ""
 }
 
-// serviceLabel is a service's name for people.
-func serviceLabel(s string) string {
-	if n := serviceNames[s]; n != "" {
+// ServiceLabel is a service's name for people.
+func ServiceLabel(s string) string {
+	if n := ServiceNames[s]; n != "" {
 		return n
 	}
 	return s
@@ -134,8 +134,8 @@ var (
 
 // addressesIn finds service addresses in s. A service is known by its scheme, or else by its
 // port ("usually"). keyHint is the setting's name, which can say what an http address is for.
-func addressesIn(s, keyHint string) []need {
-	var found []need
+func addressesIn(s, keyHint string) []Need {
+	var found []Need
 	for _, m := range urlAddr.FindAllStringSubmatch(s, -1) {
 		scheme, host := strings.ToLower(m[1]), m[2]
 		port, _ := strconv.Atoi(m[3])
@@ -156,13 +156,13 @@ func addressesIn(s, keyHint string) []need {
 			if scheme == "mongodb+srv" || svc == "s3" {
 				port = map[string]int{"mongodb": 27017, "s3": 443}[svc]
 			} else {
-				port, _ = strconv.Atoi(servicePort[svc])
+				port, _ = strconv.Atoi(ServicePort[svc])
 			}
 		}
 		if svc == "s3" && !localHost(host) && port == 443 {
 			continue // AWS itself: nothing to check or start
 		}
-		n := need{Service: svc, Port: port, ByPort: byPort}
+		n := Need{Service: svc, Port: port, ByPort: byPort}
 		if !localHost(host) || scheme == "mongodb+srv" {
 			n.Remote, n.Host = true, strings.ToLower(host)
 		}
@@ -175,7 +175,7 @@ func addressesIn(s, keyHint string) []need {
 		for _, m := range re.FindAllStringSubmatch(s, -1) {
 			port, _ := strconv.Atoi(m[2])
 			if svc := serviceAtPort(port); svc != "" {
-				found = append(found, need{Service: svc, Port: port, ByPort: true})
+				found = append(found, Need{Service: svc, Port: port, ByPort: true})
 			}
 		}
 	}
@@ -184,12 +184,12 @@ func addressesIn(s, keyHint string) []need {
 
 // envEntry is one line of a .env file.
 type envEntry struct {
-	key, value string
+	Key, Value string
 	line       int
 }
 
-// envEntries reads a .env file with line numbers, as ParseEnvFile does.
-func envEntries(p string) []envEntry {
+// EnvEntries reads a .env file with line numbers, as ParseEnvFile does.
+func EnvEntries(p string) []envEntry {
 	var out []envEntry
 	for i, l := range checks.ReadLines(p) {
 		if kv := parseEnvFile1(l); kv != nil {
@@ -220,18 +220,18 @@ func parseEnvFile1(l string) []string {
 // example.
 var envFilesOf = []string{".env.local", ".env.development.local", ".env.development", ".env", ".env.example", ".env.sample"}
 
-// findNeeds works out the services the part in dir (relative to root) needs: from addresses in
+// FindNeeds works out the services the part in dir (relative to root) needs: from addresses in
 // its .env, default addresses in its source, its packages (names, at their usual port) and the
 // compose files above it. Addresses of the project's own parts (partPorts) aren't services.
-func findNeeds(root, dir string, names []string, partPorts []int) []need {
-	byService := map[string]need{}
-	var remote []need
-	add := func(n need) {
+func FindNeeds(root, dir string, names []string, partPorts []int) []Need {
+	byService := map[string]Need{}
+	var remote []Need
+	add := func(n Need) {
 		if checks.ContainsInt(partPorts, n.Port) && !n.Remote {
 			return
 		}
 		if n.Remote {
-			if f, _, ok := composeHost(root, dir, n.Host); ok {
+			if f, _, ok := ComposeHost(root, dir, n.Host); ok {
 				n.Compose = f
 			}
 			for _, r := range remote {
@@ -250,33 +250,33 @@ func findNeeds(root, dir string, names []string, partPorts []int) []need {
 
 	// 1. .env files: the first one with settings counts, as dotenv loads just one.
 	for _, f := range envFilesOf {
-		entries := envEntries(filepath.Join(root, dir, f))
+		entries := EnvEntries(filepath.Join(root, dir, f))
 		if len(entries) == 0 {
 			continue
 		}
 		hosts := map[string]envEntry{}
 		for _, e := range entries {
-			for _, n := range addressesIn(e.value, e.key) {
-				n.From = fmt.Sprintf("%s:%d %s", rel(f), e.line, e.key)
+			for _, n := range addressesIn(e.Value, e.Key) {
+				n.From = fmt.Sprintf("%s:%d %s", rel(f), e.line, e.Key)
 				add(n)
 			}
-			if strings.HasSuffix(e.key, "_HOST") {
-				hosts[strings.TrimSuffix(e.key, "_HOST")] = e
+			if strings.HasSuffix(e.Key, "_HOST") {
+				hosts[strings.TrimSuffix(e.Key, "_HOST")] = e
 			}
 		}
 		for _, e := range entries { // X_HOST and X_PORT
-			h, ok := hosts[strings.TrimSuffix(e.key, "_PORT")]
-			port, err := strconv.Atoi(e.value)
-			if !strings.HasSuffix(e.key, "_PORT") || !ok || err != nil {
+			h, ok := hosts[strings.TrimSuffix(e.Key, "_PORT")]
+			port, err := strconv.Atoi(e.Value)
+			if !strings.HasSuffix(e.Key, "_PORT") || !ok || err != nil {
 				continue
 			}
 			svc := serviceAtPort(port)
 			if svc == "" {
 				continue
 			}
-			n := need{Service: svc, Port: port, ByPort: true, From: fmt.Sprintf("%s:%d %s and %s", rel(f), h.line, h.key, e.key)}
-			if !localHost(h.value) {
-				n.Remote, n.Host = true, strings.ToLower(h.value)
+			n := Need{Service: svc, Port: port, ByPort: true, From: fmt.Sprintf("%s:%d %s and %s", rel(f), h.line, h.Key, e.Key)}
+			if !localHost(h.Value) {
+				n.Remote, n.Host = true, strings.ToLower(h.Value)
 			}
 			add(n)
 		}
@@ -284,7 +284,7 @@ func findNeeds(root, dir string, names []string, partPorts []int) []need {
 	}
 
 	// 2. Default addresses in the source, for what .env didn't say.
-	sourceAddresses(filepath.Join(root, dir), func(file string, line int, n need) {
+	sourceAddresses(filepath.Join(root, dir), func(file string, line int, n Need) {
 		n.From = fmt.Sprintf("%s:%d", rel(file), line)
 		add(n)
 	})
@@ -295,8 +295,8 @@ func findNeeds(root, dir string, names []string, partPorts []int) []need {
 		for _, r := range remote {
 			placed = placed || r.Service == s
 		}
-		if p, err := strconv.Atoi(servicePort[s]); err == nil && !placed {
-			add(need{Service: s, Port: p, From: "package", Usual: true})
+		if p, err := strconv.Atoi(ServicePort[s]); err == nil && !placed {
+			add(Need{Service: s, Port: p, From: "package", Usual: true})
 		}
 	}
 
@@ -305,7 +305,7 @@ func findNeeds(root, dir string, names []string, partPorts []int) []need {
 		keys = append(keys, s)
 	}
 	sort.Strings(keys)
-	var out []need
+	var out []Need
 	for _, s := range keys {
 		out = append(out, byService[s])
 	}
@@ -317,7 +317,7 @@ var sourceExts = []string{".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", 
 
 // sourceAddresses finds service addresses written in quotes in a part's source, three folders
 // deep, outside tests and dependencies.
-func sourceAddresses(dir string, found func(file string, line int, n need)) {
+func sourceAddresses(dir string, found func(file string, line int, n Need)) {
 	quoted := regexp.MustCompile("['\"`]([^'\"`\\s]*(?:://|localhost:|127\\.0\\.0\\.1:)[^'\"`\\s]*)['\"`]")
 	filepath.WalkDir(dir, func(p string, e os.DirEntry, err error) error {
 		if err != nil {
@@ -337,7 +337,7 @@ func sourceAddresses(dir string, found func(file string, line int, n need)) {
 			return nil
 		}
 		for i, l := range checks.ReadLines(p) {
-			var ns []need
+			var ns []Need
 			for _, m := range quoted.FindAllStringSubmatch(l, -1) {
 				ns = append(ns, addressesIn(m[1], "")...)
 			}
@@ -354,7 +354,7 @@ func sourceAddresses(dir string, found func(file string, line int, n need)) {
 }
 
 // onlyByPair keeps what a whole line gave only when it's a host and port pair.
-func onlyByPair(ns []need, line string) []need {
+func onlyByPair(ns []Need, line string) []Need {
 	if hostPortPair.MatchString(line) {
 		return ns
 	}
@@ -365,9 +365,9 @@ func onlyByPair(ns []need, line string) []need {
 
 var composeNames = []string{"compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"}
 
-// composeFiles lists the compose files in dir (relative to root) and each folder above it, up to
+// ComposeFiles lists the compose files in dir (relative to root) and each folder above it, up to
 // root: the nearest first.
-func composeFiles(root, dir string) []string {
+func ComposeFiles(root, dir string) []string {
 	var out []string
 	root = filepath.Clean(root)
 	for d := filepath.Clean(filepath.Join(root, dir)); ; d = filepath.Dir(d) {
@@ -383,39 +383,39 @@ func composeFiles(root, dir string) []string {
 	return out
 }
 
-// relTo is p relative to root, or p.
-func relTo(root, p string) string {
+// RelTo is p relative to root, or p.
+func RelTo(root, p string) string {
 	if r, err := filepath.Rel(root, p); err == nil && !strings.HasPrefix(r, "..") {
 		return r
 	}
 	return p
 }
 
-type composePort struct {
+type ComposePort struct {
 	Host              string
 	Published, Target int
 	Line              int
 	Var, VarFrom      string // the variable that set Published, and where from: shell, .env or default
 }
 
-type composeSvc struct {
+type ComposeSvc struct {
 	Name, Image, Service string // Service: what the image is, like "mongodb"
 	Line                 int
-	Ports                []composePort
+	Ports                []ComposePort
 	DependsOn            []string
 }
 
-// readCompose reads the services of a compose file, with their published ports worked out as
+// ReadCompose reads the services of a compose file, with their published ports worked out as
 // Compose does: the shell's variables, then the .env beside the file, then the default.
-func readCompose(file string) []composeSvc {
+func ReadCompose(file string) []ComposeSvc {
 	lines := checks.ReadLines(file)
 	env := checks.ParseEnvFile(filepath.Join(filepath.Dir(file), ".env"))
 	indent := func(l string) int { return len(l) - len(strings.TrimLeft(l, " ")) }
-	var out []composeSvc
-	var cur *composeSvc
+	var out []ComposeSvc
+	var cur *ComposeSvc
 	inServices, svcIndent, inPorts, portsIndent := false, -1, false, 0
 	inDeps, depsIndent, depIndent := false, 0, -1
-	var long *composePort
+	var long *ComposePort
 	for i, raw := range lines {
 		l := strings.TrimRight(raw, "\r")
 		body := strings.TrimSpace(l)
@@ -435,7 +435,7 @@ func readCompose(file string) []composeSvc {
 			svcIndent = ind
 		}
 		if ind == svcIndent && strings.HasSuffix(body, ":") {
-			out = append(out, composeSvc{Name: strings.TrimSuffix(body, ":"), Line: i + 1})
+			out = append(out, ComposeSvc{Name: strings.TrimSuffix(body, ":"), Line: i + 1})
 			cur, inPorts, inDeps, long = &out[len(out)-1], false, false, nil
 			continue
 		}
@@ -492,7 +492,7 @@ func readCompose(file string) []composeSvc {
 		case inPorts && strings.HasPrefix(body, "- "):
 			item := strings.TrimSpace(strings.TrimPrefix(stripComment(body), "- "))
 			if ik, iv, ok := strings.Cut(item, ":"); ok && regexp.MustCompile(`^\w+$`).MatchString(ik) && !regexp.MustCompile(`^\d`).MatchString(ik) {
-				cur.Ports = append(cur.Ports, composePort{Line: i + 1}) // long syntax: - target: 6379
+				cur.Ports = append(cur.Ports, ComposePort{Line: i + 1}) // long syntax: - target: 6379
 				long = &cur.Ports[len(cur.Ports)-1]
 				longField(long, ik, iv, env)
 				continue
@@ -524,7 +524,7 @@ func stripComment(s string) string {
 	return s
 }
 
-func longField(p *composePort, k, v string, env map[string]string) {
+func longField(p *ComposePort, k, v string, env map[string]string) {
 	v = strings.Trim(strings.TrimSpace(v), `"'`)
 	val, name, from := expandVar(v, env)
 	n, _ := strconv.Atoi(val)
@@ -563,7 +563,7 @@ func expandVar(s string, env map[string]string) (out, name, from string) {
 }
 
 // shortPort reads "[host:]published:target[/proto]", "target", or a range's first port.
-func shortPort(s string, env map[string]string, line int) (composePort, bool) {
+func shortPort(s string, env map[string]string, line int) (ComposePort, bool) {
 	s, name, from := expandVar(s, env)
 	s = strings.SplitN(s, "/", 2)[0]
 	parts := strings.Split(s, ":")
@@ -573,7 +573,7 @@ func shortPort(s string, env map[string]string, line int) (composePort, bool) {
 		}
 	}
 	first := func(x string) int { n, _ := strconv.Atoi(strings.SplitN(x, "-", 2)[0]); return n }
-	p := composePort{Line: line, Var: name, VarFrom: from}
+	p := ComposePort{Line: line, Var: name, VarFrom: from}
 	switch len(parts) {
 	case 1:
 		p.Target = first(parts[0])
@@ -588,10 +588,10 @@ func shortPort(s string, env map[string]string, line int) (composePort, bool) {
 	return p, p.Target > 0
 }
 
-// composePortFix says how to make a compose file publish p on port instead, when a variable sets
+// ComposePortFix says how to make a compose file publish p on port instead, when a variable sets
 // it: the line to add or change, and where. "" when the port is written in the file itself.
-func composePortFix(root, f string, p composePort, port int) string {
-	envFile := filepath.ToSlash(relTo(root, filepath.Join(filepath.Dir(f), ".env")))
+func ComposePortFix(root, f string, p ComposePort, port int) string {
+	envFile := filepath.ToSlash(RelTo(root, filepath.Join(filepath.Dir(f), ".env")))
 	switch p.VarFrom {
 	case "default":
 		return fmt.Sprintf("It takes that port from %s, which isn't set. To publish it on %d, add this line to %s (the .env beside %s): %s=%d",
@@ -611,7 +611,7 @@ func needName(s string) (string, int) {
 	svc, p, ok := strings.Cut(strings.TrimSpace(s), ":")
 	port, err := strconv.Atoi(p)
 	if !ok || err != nil {
-		port, _ = strconv.Atoi(servicePort[svc])
+		port, _ = strconv.Atoi(ServicePort[svc])
 	}
 	return svc, port
 }
@@ -628,12 +628,12 @@ func partPorts(parts []*Part) []int {
 	return ports
 }
 
-// placeNeeds fills in each part's needs from findNeeds: a port when it isn't the usual one, and
+// placeNeeds fills in each part's needs from FindNeeds: a port when it isn't the usual one, and
 // remote services apart.
 func placeNeeds(root string, pl *Plan) {
 	ports := partPorts(pl.Parts)
 	for _, p := range pl.Parts {
-		ns := findNeeds(root, p.Folder, p.Needs, ports)
+		ns := FindNeeds(root, p.Folder, p.Needs, ports)
 		old := p.Why["needs"]
 		p.Needs, p.Remote = nil, nil
 		var why []string
@@ -647,7 +647,7 @@ func placeNeeds(root string, pl *Plan) {
 				continue
 			}
 			name := n.Service
-			if strconv.Itoa(n.Port) != servicePort[n.Service] {
+			if strconv.Itoa(n.Port) != ServicePort[n.Service] {
 				name += ":" + strconv.Itoa(n.Port)
 			}
 			p.Needs = append(p.Needs, name)
@@ -667,8 +667,8 @@ func placeNeeds(root string, pl *Plan) {
 	}
 }
 
-// needsOf works out what an unbotch up part needs, from RUN.md's needs and its files.
-func needsOf(p *upPart, all []*upPart) []need {
+// NeedsOf works out what an unbotch up part needs, from RUN.md's needs and its files.
+func NeedsOf(p *UpPart, all []*UpPart) []Need {
 	var parts []*Part
 	for _, q := range all {
 		parts = append(parts, q.Part)
@@ -678,11 +678,11 @@ func needsOf(p *upPart, all []*upPart) []need {
 		svc, _ := needName(n)
 		names = append(names, svc)
 	}
-	root := p.root
+	root := p.Root
 	if root == "" {
-		root = filepath.Dir(p.dir)
+		root = filepath.Dir(p.Dir)
 	}
-	ns := findNeeds(root, p.Folder, names, partPorts(append(parts, p.Part)))
+	ns := FindNeeds(root, p.Folder, names, partPorts(append(parts, p.Part)))
 	for _, n := range p.Needs { // RUN.md's own port, where the files don't say
 		svc, port := needName(n)
 		if !strings.Contains(n, ":") {
@@ -697,17 +697,17 @@ func needsOf(p *upPart, all []*upPart) []need {
 	return ns
 }
 
-var serviceNames = map[string]string{"postgres": "PostgreSQL", "mysql": "MySQL", "redis": "Redis", "mongodb": "MongoDB",
+var ServiceNames = map[string]string{"postgres": "PostgreSQL", "mysql": "MySQL", "redis": "Redis", "mongodb": "MongoDB",
 	"rabbitmq": "RabbitMQ", "kafka": "Kafka", "elasticsearch": "Elasticsearch", "nats": "NATS",
 	"s3": "MinIO/S3 storage", "mail": "Mailpit/MailHog (mail)", "memcached": "Memcached", "meilisearch": "Meilisearch"}
 
-// portFor is the port of c that serves kind: its usual one, or its only one.
-func (c composeSvc) portFor(kind string) (composePort, bool) {
-	usual, _ := strconv.Atoi(servicePort[kind])
+// PortFor is the port of c that serves kind: its usual one, or its only one.
+func (c ComposeSvc) PortFor(kind string) (ComposePort, bool) {
+	usual, _ := strconv.Atoi(ServicePort[kind])
 	for _, p := range c.Ports {
 		if p.Target == usual || len(c.Ports) == 1 {
 			return p, true
 		}
 	}
-	return composePort{}, false
+	return ComposePort{}, false
 }

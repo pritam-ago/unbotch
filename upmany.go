@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -29,7 +30,7 @@ var waitLimit = func() time.Duration {
 
 // running is a part unbotch up has started, or is about to.
 type running struct {
-	*upPart
+	*plan.UpPart
 	c       *exec.Cmd
 	stdin   io.WriteCloser
 	ready   chan struct{} // closed when its port answers (see watchReady)
@@ -79,7 +80,7 @@ func (b *broker) ask(part, q string) term.Answer {
 
 // startParts checks and prepares every part, then runs them, each after the parts it waits
 // for. One part failing doesn't stop the others. Ctrl+C stops them all.
-func startParts(parts []*upPart, o checks.Options) int {
+func startParts(parts []*plan.UpPart, o checks.Options) int {
 	if err := stopWithMe(); err != nil {
 		term.Say(term.Yellow("unbotch up: ") + "if unbotch is killed, its programs may keep running: " + err.Error())
 	}
@@ -88,15 +89,15 @@ func startParts(parts []*upPart, o checks.Options) int {
 	var order []*running
 	lab := &labels{}
 	for _, p := range parts {
-		r := &running{upPart: p, ready: make(chan struct{}), started: make(chan struct{}), stopped: make(chan struct{})}
+		r := &running{UpPart: p, ready: make(chan struct{}), started: make(chan struct{}), stopped: make(chan struct{})}
 		runs[p.Name], order = r, append(order, r)
 		lab.width = max(lab.width, len(p.Name))
 		if why := checkPart(p, parts, taken); why != "" {
-			upSay(p, "check", term.Red(why))
+			plan.UpSay(p, "check", term.Red(why))
 			r.fail(1)
 			continue
 		}
-		upSay(p, "check", checkSummary(p.warnings))
+		plan.UpSay(p, "check", checkSummary(p.Warnings))
 	}
 	// Ctrl+C is caught from here on. Until the parts run, it stops the services this run
 	// started, even half started, and ends unbotch up.
@@ -117,15 +118,15 @@ func startParts(parts []*upPart, o checks.Options) int {
 			close(handedOver)
 		}
 	}()
-	if len(parts) > 0 && parts[0].root != "" {
-		root := parts[0].root
+	if len(parts) > 0 && parts[0].Root != "" {
+		root := parts[0].Root
 		svc.startServices(root, filepath.Base(root), parts)
 	}
 	for _, r := range order {
 		if svc.isStopping() {
 			break
 		}
-		if !r.isStopped() && !preparePart(r.upPart) {
+		if !r.isStopped() && !preparePart(r.UpPart) {
 			r.fail(1)
 		}
 	}
@@ -195,7 +196,7 @@ func (r *running) start(runs map[string]*running, o checks.Options, lab *labels,
 		}
 		if !dep.isReadyOrWait(r, quit) {
 			if !isClosed(quit) {
-				upSay(r.upPart, "skipped", term.Red(a+" stopped, so "+r.Name+" isn't started"))
+				plan.UpSay(r.UpPart, "skipped", term.Red(a+" stopped, so "+r.Name+" isn't started"))
 			}
 			r.fail(1)
 			return
@@ -205,15 +206,15 @@ func (r *running) start(runs map[string]*running, o checks.Options, lab *labels,
 		r.fail(0)
 		return
 	}
-	upSay(r.upPart, "run", r.Run)
-	c := childUnbotch(r.upPart, o)
+	plan.UpSay(r.UpPart, "run", r.Run)
+	c := childUnbotch(r.UpPart, o)
 	c.Env = append(c.Env, "UNBOTCH_ASK=parent")
 	stdin, _ := c.StdinPipe()
 	stdout, _ := c.StdoutPipe()
 	stderr, _ := c.StderrPipe()
 	started := watchParent(c)
 	if err := c.Start(); err != nil {
-		upSay(r.upPart, "run", term.Red("couldn't start: ")+err.Error())
+		plan.UpSay(r.UpPart, "run", term.Red("couldn't start: ")+err.Error())
 		r.fail(1)
 		return
 	}
@@ -234,7 +235,7 @@ func (r *running) start(runs map[string]*running, o checks.Options, lab *labels,
 		} else if r.code != 0 {
 			msg = term.Red(msg)
 		}
-		upSay(r.upPart, "stopped", msg)
+		plan.UpSay(r.UpPart, "stopped", msg)
 	}
 	close(r.stopped)
 }
@@ -269,7 +270,7 @@ func (r *running) waitsFor(name string, runs map[string]*running, seen map[strin
 // isReadyOrWait waits for r to be ready, for up to waitLimit, telling waiter what it waits for.
 // It returns false if r stopped, or unbotch up is stopping.
 func (r *running) isReadyOrWait(waiter *running, quit <-chan struct{}) bool {
-	upSay(waiter.upPart, "wait", "for "+r.Name)
+	plan.UpSay(waiter.UpPart, "wait", "for "+r.Name)
 	select {
 	case <-r.ready:
 		return true
@@ -278,7 +279,7 @@ func (r *running) isReadyOrWait(waiter *running, quit <-chan struct{}) bool {
 	case <-quit:
 		return false
 	case <-time.After(waitLimit):
-		upSay(waiter.upPart, "wait", term.Yellow(fmt.Sprintf("%s still isn't ready after %s (port %d doesn't answer). Starting %s anyway",
+		plan.UpSay(waiter.UpPart, "wait", term.Yellow(fmt.Sprintf("%s still isn't ready after %s (port %d doesn't answer). Starting %s anyway",
 			r.Name, waitLimit, r.Port, waiter.Name)))
 		return true
 	}
@@ -360,10 +361,10 @@ func (r *running) watchReady() {
 			if last != "" {
 				msg = "last error: " + last
 			}
-			upSay(r.upPart, "wait", term.Yellow(fmt.Sprintf("port %d hasn't opened after %s of running; ", r.Port, slowPort))+msg)
+			plan.UpSay(r.UpPart, "wait", term.Yellow(fmt.Sprintf("port %d hasn't opened after %s of running; ", r.Port, slowPort))+msg)
 		}
 		if checks.Listening(fmt.Sprintf("127.0.0.1:%d", r.Port)) || checks.Listening(fmt.Sprintf("[::1]:%d", r.Port)) {
-			upSay(r.upPart, "ready", term.Green(fmt.Sprintf("http://localhost:%d", r.Port)))
+			plan.UpSay(r.UpPart, "ready", term.Green(fmt.Sprintf("http://localhost:%d", r.Port)))
 			close(r.ready)
 			r.tellDB() // the port answering isn't enough
 			return
@@ -411,6 +412,6 @@ func (r *running) tellDB() {
 	}
 	r.mu.Unlock()
 	if line != "" && !told {
-		upSay(r.upPart, "ready", dbNote(why, line))
+		plan.UpSay(r.UpPart, "ready", dbNote(why, line))
 	}
 }

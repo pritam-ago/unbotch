@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -88,7 +89,7 @@ func main() {
 		os.Exit(upCommand(args[1:], o))
 	}
 	if len(args) > 0 && (args[0] == "plan" || args[0] == "init") {
-		os.Exit(planCommand(args[0], args[1:]))
+		os.Exit(plan.PlanCommand(args[0], args[1:]))
 	}
 	if len(args) > 0 && args[0] == "report" {
 		t, err := resolve(args[1:])

@@ -1,4 +1,4 @@
-package main
+package plan
 
 import (
 	"fmt"
@@ -200,7 +200,7 @@ var scanFixes = []struct {
 func TestScanFixes(t *testing.T) {
 	for _, c := range scanFixes {
 		t.Run(c.name, func(t *testing.T) {
-			pl := scanProject(testkit.Setup(t, c.files))
+			pl := ScanProject(testkit.Setup(t, c.files))
 			if msg := c.check(pl); msg != "" {
 				t.Errorf("%s\n%s", msg, pl.RunMD())
 			}
@@ -240,9 +240,9 @@ func TestScanIsStable(t *testing.T) {
 		"web/package.json":    `{"scripts":{"dev":"node s.js"},"dependencies":{"express":"4","pg":"8","ioredis":"5","mongoose":"8"}}`,
 		"py/requirements.txt": "flask\npsycopg2\nredis\npymongo\n", "py/app.py": "from flask import Flask\napp = Flask(__name__)\n",
 	})
-	first := scanProject(dir).Explain()
+	first := ScanProject(dir).Explain()
 	for i := 0; i < 20; i++ {
-		if again := scanProject(dir).Explain(); again != first {
+		if again := ScanProject(dir).Explain(); again != first {
 			t.Fatalf("scan %d differs:\n%s\nfirst:\n%s", i+2, again, first)
 		}
 	}
@@ -250,7 +250,7 @@ func TestScanIsStable(t *testing.T) {
 
 // One-time steps a project needs before it first runs: migrations and seed data.
 func TestScanSetup(t *testing.T) {
-	pl := scanProject(testkit.Setup(t, map[string]string{
+	pl := ScanProject(testkit.Setup(t, map[string]string{
 		"package.json":         `{"name":"shop","scripts":{"dev":"next dev","db:seed":"tsx seed.ts","setup":"node setup.js"},"dependencies":{"next":"14","@prisma/client":"5"}}`,
 		"prisma/schema.prisma": "datasource db {\n  provider = \"postgresql\"\n}\n",
 
@@ -260,12 +260,12 @@ func TestScanSetup(t *testing.T) {
 	if strings.Join(got, " | ") != "npm run setup | npx prisma migrate deploy | npm run db:seed" || pl.Parts[0].Install != "npm install" {
 		t.Errorf("setup %q, install %q", got, pl.Parts[0].Install)
 	}
-	pl = scanProject(testkit.Setup(t, map[string]string{"manage.py": "", "requirements.txt": "django\n"}))
+	pl = ScanProject(testkit.Setup(t, map[string]string{"manage.py": "", "requirements.txt": "django\n"}))
 	if s := pl.Parts[0].Setup; len(s) != 1 || s[0] != "python manage.py migrate" {
 		t.Errorf("django: %q", s)
 	}
 	// A root script that starts the frontend too: both ports.
-	pl = scanProject(testkit.Setup(t, map[string]string{
+	pl = ScanProject(testkit.Setup(t, map[string]string{
 		"package.json":          `{"name":"p","scripts":{"dev":"concurrently \"node server.js\" \"npm start --prefix frontend\""},"dependencies":{"express":"4"}}`,
 		"server.js":             "app.listen(5000)\n",
 		"frontend/package.json": `{"scripts":{"start":"react-scripts start"},"dependencies":{"react":"18","react-scripts":"5"}}`,
@@ -299,7 +299,7 @@ func TestScanNoBuildForDevServers(t *testing.T) {
 		{"node dist/index.js", true},
 		{"tsx src/index.ts", true},
 	} {
-		pl := scanProject(testkit.Setup(t, map[string]string{
+		pl := ScanProject(testkit.Setup(t, map[string]string{
 			"package.json": `{"name":"app","scripts":{"dev":"` + c.dev + `","build":"tsc"}}`,
 		}))
 		if got := partOf(t, pl, "app").Build != ""; got != c.build {

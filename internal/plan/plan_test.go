@@ -1,4 +1,4 @@
-package main
+package plan
 
 import (
 	"reflect"
@@ -24,7 +24,7 @@ func TestRunMDRoundTrip(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", w, text)
 		}
 	}
-	back, errs := parseRunMD(text)
+	back, errs := ParseRunMD(text)
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -36,7 +36,7 @@ func TestRunMDRoundTrip(t *testing.T) {
 func TestRunMDErrors(t *testing.T) {
 	text := "# Shop\nSome words for people, ignored.\n\n## server\n- folder: server\n- intsall: npm install\n- port: fivethousand\n" +
 		"- run: npm start\n\n## when it fails\n- ECONNREFUSED -> say: start it\n- \"x\" -> shout: hi\n"
-	p, errs := parseRunMD(text)
+	p, errs := ParseRunMD(text)
 	want := []string{"line 6: unknown key \"intsall\". Did you mean install?", "line 7: port must be a number", "line 11:", "line 12:"}
 	if len(errs) != len(want) {
 		t.Fatalf("got %d errors: %v", len(errs), errs)
@@ -74,15 +74,15 @@ func TestRunMDSetupAndPorts(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", w, text)
 		}
 	}
-	back, errs := parseRunMD(text)
+	back, errs := ParseRunMD(text)
 	if len(errs) > 0 || !reflect.DeepEqual(stripWhy(back), stripWhy(p)) {
 		t.Errorf("read back differently (%v):\n%s", errs, back.RunMD())
 	}
 	old := "# Shop\n\n## server\n- folder: server\n- run: npm start\n- port: 5000\n"
-	if pl, errs := parseRunMD(old); len(errs) > 0 || pl.Parts[0].Port != 5000 || len(pl.Parts[0].MorePorts) != 0 || pl.RunMD() != old {
+	if pl, errs := ParseRunMD(old); len(errs) > 0 || pl.Parts[0].Port != 5000 || len(pl.Parts[0].MorePorts) != 0 || pl.RunMD() != old {
 		t.Errorf("an old RUN.md: %v\n%s", errs, pl.RunMD())
 	}
-	if _, errs := parseRunMD("# x\n## a\n- port: 5000, web\n"); len(errs) != 1 || !strings.Contains(errs[0].Error(), "line 3: port") {
+	if _, errs := ParseRunMD("# x\n## a\n- port: 5000, web\n"); len(errs) != 1 || !strings.Contains(errs[0].Error(), "line 3: port") {
 		t.Errorf("a bad port in a list: %v", errs)
 	}
 	if e := p.Explain(); !strings.Contains(e, "setup    npx prisma migrate deploy") || !strings.Contains(e, "one-time steps: unbotch asks before running them") {

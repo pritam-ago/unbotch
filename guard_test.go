@@ -38,7 +38,7 @@ func TestContainerGuards(t *testing.T) {
 			c.make(state, port)
 			parts := shopParts(t, "DATABASE_URL=postgres://shop:pw@127.0.0.1:"+strconv.Itoa(port)+"/shop\n", nil)
 			typed(t, key("y\n"))
-			out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+			out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 			calls := testkit.DockerCalls(t, state)
 			if !strings.Contains(out, c.want) {
 				t.Errorf("missing %q:\n%s", c.want, out)
@@ -61,7 +61,7 @@ func TestNewContainerLabelsItsVolume(t *testing.T) {
 	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(testkit.FreePort(t))+"\n", nil)
 	for i := 0; i < 2; i++ {
 		typed(t, key("y\n"))
-		out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+		out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 		if !strings.Contains(out, "is ready") {
 			t.Fatalf("run %d:\n%s", i, out)
 		}

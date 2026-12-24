@@ -1,4 +1,4 @@
-package main
+package plan
 
 import (
 	"fmt"
@@ -14,38 +14,38 @@ import (
 // it works for the app run by Compose, not for the app run on this machine, where the name
 // doesn't exist: that's neither another machine nor a DNS problem.
 
-// composeHost finds host among the services of the compose files from dir up to root.
-func composeHost(root, dir, host string) (file string, svc composeSvc, ok bool) {
+// ComposeHost finds host among the services of the compose files from dir up to root.
+func ComposeHost(root, dir, host string) (file string, svc ComposeSvc, ok bool) {
 	if host == "" || strings.Contains(host, ".") {
-		return "", composeSvc{}, false
+		return "", ComposeSvc{}, false
 	}
-	for _, f := range composeFiles(root, dir) {
-		for _, c := range readCompose(f) {
+	for _, f := range ComposeFiles(root, dir) {
+		for _, c := range ReadCompose(f) {
 			if strings.EqualFold(c.Name, host) {
-				return filepath.ToSlash(relTo(root, f)), c, true
+				return filepath.ToSlash(RelTo(root, f)), c, true
 			}
 		}
 	}
-	return "", composeSvc{}, false
+	return "", ComposeSvc{}, false
 }
 
 // publishedFor is the port on this machine that c publishes for target, the port the app asks
 // for inside Docker's network; 0 when it publishes none.
-func publishedFor(c composeSvc, target int) int {
+func publishedFor(c ComposeSvc, target int) int {
 	for _, p := range c.Ports {
 		if p.Target == target && p.Published > 0 {
 			return p.Published
 		}
 	}
-	if p, ok := c.portFor(c.Service); ok {
+	if p, ok := c.PortFor(c.Service); ok {
 		return p.Published
 	}
 	return 0
 }
 
-// envKeyNaming finds the .env line in dir whose value uses host as an address: "file:line KEY",
+// EnvKeyNaming finds the .env line in dir whose value uses host as an address: "file:line KEY",
 // as a need's From, or "".
-func envKeyNaming(root, dir, host string) string {
+func EnvKeyNaming(root, dir, host string) string {
 	re := regexp.MustCompile(`(?i)(?:^|//|@|,)` + regexp.QuoteMeta(host) + `(?::\d+|/|$|,|\?)`)
 	for _, name := range envFilesOf {
 		f := filepath.Join(root, dir, name)
@@ -59,13 +59,13 @@ func envKeyNaming(root, dir, host string) string {
 	return ""
 }
 
-var fromLine = regexp.MustCompile(`^(\S+):(\d+) (\w+)$`)
+var FromLine = regexp.MustCompile(`^(\S+):(\d+) (\w+)$`)
 
 // envLineWith is the .env line from names ("api/.env:2 MONGO_URI"), with host (and its port)
 // replaced by newHost:port. A password in it shows as ****: never printed. "" when from isn't
 // one line of a file.
 func envLineWith(root, from, host, newHost string, port int) string {
-	m := fromLine.FindStringSubmatch(from)
+	m := FromLine.FindStringSubmatch(from)
 	if m == nil {
 		return ""
 	}
@@ -89,14 +89,14 @@ func envLineWith(root, from, host, newHost string, port int) string {
 	return strings.TrimSpace(k) + "=" + v
 }
 
-// envLinePort is the .env line from names, with port oldPort changed to newPort, any password
+// EnvLinePort is the .env line from names, with port oldPort changed to newPort, any password
 // shown as ****; "" when from isn't one line of a file, or the line has no such port.
-func envLinePort(root, from string, oldPort, newPort int) string {
-	m := fromLine.FindStringSubmatch(from)
+func EnvLinePort(root, from string, oldPort, newPort int) string {
+	m := FromLine.FindStringSubmatch(from)
 	if m == nil {
 		return ""
 	}
-	v := envValue(root, m[1], m[2])
+	v := EnvValue(root, m[1], m[2])
 	re := regexp.MustCompile(`:` + strconv.Itoa(oldPort) + `\b`)
 	if !re.MatchString(v) {
 		return ""
@@ -106,22 +106,22 @@ func envLinePort(root, from string, oldPort, newPort int) string {
 	return m[3] + "=" + v
 }
 
-// composeNameNote says that host, a compose service, only works inside Docker's network, and
+// ComposeNameNote says that host, a compose service, only works inside Docker's network, and
 // what to use outside it: the .env line with localhost and the port the service publishes.
-func composeNameNote(root, dir, file string, c composeSvc, host string, port int, from string) string {
+func ComposeNameNote(root, dir, file string, c ComposeSvc, host string, port int, from string) string {
 	msg := fmt.Sprintf("%s is a service in %s: that name only works inside Docker's network.", host, file)
 	pub := publishedFor(c, port)
 	if from == "" {
-		from = envKeyNaming(root, dir, host)
+		from = EnvKeyNaming(root, dir, host)
 	}
 	key := "the app's settings"
-	if m := fromLine.FindStringSubmatch(from); m != nil {
+	if m := FromLine.FindStringSubmatch(from); m != nil {
 		key = m[3] + " in " + m[1]
 	}
 	if pub == 0 {
 		target := port
 		if target == 0 {
-			target, _ = strconv.Atoi(servicePort[c.Service])
+			target, _ = strconv.Atoi(ServicePort[c.Service])
 		}
 		return msg + fmt.Sprintf(" %s publishes no port for %s, so nothing outside Docker can reach it. Publish one in %s (under %s, ports: - \"%d:%d\"), then use localhost:%d in %s",
 			file, host, file, host, target, target, target, key)
@@ -135,8 +135,8 @@ func composeNameNote(root, dir, file string, c composeSvc, host string, port int
 	return msg + fmt.Sprintf(" Outside it, use localhost:%d, the port it publishes, in %s", pub, key)
 }
 
-// envValue is the value on line n of file (relative to root).
-func envValue(root, file, n string) string {
+// EnvValue is the value on line n of file (relative to root).
+func EnvValue(root, file, n string) string {
 	i, _ := strconv.Atoi(n)
 	lines := checks.ReadLines(filepath.Join(root, filepath.FromSlash(file)))
 	if i < 1 || i > len(lines) {
@@ -172,8 +172,8 @@ func envSettingsFor(path string) []string {
 	return out
 }
 
-// tracePathToEnv adds to d the .env settings a path comes from, and what to do about them.
-func tracePathToEnv(d *checks.Diagnosis, path string) {
+// TracePathToEnv adds to d the .env settings a path comes from, and what to do about them.
+func TracePathToEnv(d *checks.Diagnosis, path string) {
 	if s := envSettingsFor(path); len(s) > 0 {
 		d.Check("that path comes from %s", strings.Join(s, ", "))
 		d.Advise("set it to a folder this user can create and write to, like one inside the project")

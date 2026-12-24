@@ -46,7 +46,7 @@ func TestStartComposeServices(t *testing.T) {
 	}()
 	q := typed(t, key("y\n"))
 	var started []startedSvc
-	out := testkit.CaptureStderr(t, func() { started = startServices(parts[0].root, "shop", parts) })
+	out := testkit.CaptureStderr(t, func() { started = startServices(parts[0].Root, "shop", parts) })
 	if len(q.asked) != 1 || !strings.Contains(q.asked[0], "MongoDB") || !strings.Contains(q.asked[0], "MinIO") {
 		t.Errorf("one question naming both: %q", q.asked)
 	}
@@ -63,7 +63,7 @@ func TestStartComposeServices(t *testing.T) {
 	}
 	stopServices(started)
 	calls = testkit.DockerCalls(t, state)
-	project := filepath.Base(parts[0].root)
+	project := filepath.Base(parts[0].Root)
 	if !strings.Contains(calls, "stop "+project+"-minio-1 "+project+"-createbucket-1 "+project+"-mongo-1") || strings.Contains(calls, " rm") || strings.Contains(calls, "down") {
 		t.Errorf("stop what was started, remove nothing:\n%s", calls)
 	}
@@ -73,7 +73,7 @@ func TestStartServicesAskedNo(t *testing.T) {
 	state := fakeDocker(t)
 	parts := shopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(testkit.FreePort(t))+"/x\n", nil)
 	typed(t, key("n\n"))
-	testkit.CaptureStderr(t, func() { startServices(parts[0].root, "shop", parts) })
+	testkit.CaptureStderr(t, func() { startServices(parts[0].Root, "shop", parts) })
 	if b, _ := os.ReadFile(filepath.Join(state, "calls.log")); len(b) != 0 {
 		t.Errorf("no means nothing runs:\n%s", b)
 	}
@@ -86,7 +86,7 @@ func TestStartContainerReuseAndStop(t *testing.T) {
 	parts := shopParts(t, "DATABASE_URL=postgres://shop:s3cret-pw@localhost:"+p+"/shopdb\n", nil)
 	typed(t, key("y\n"))
 	var started []startedSvc
-	out := testkit.CaptureStderr(t, func() { started = startServices(parts[0].root, "Shop App", parts) })
+	out := testkit.CaptureStderr(t, func() { started = startServices(parts[0].Root, "Shop App", parts) })
 	calls := testkit.DockerCalls(t, state)
 	if !strings.Contains(calls, "run -d --name unbotch-shop-app-postgres -p 127.0.0.1:"+p+":5432 -v unbotch-shop-app-postgres-data:/var/lib/postgresql/data") ||
 		!strings.Contains(calls, "ENV POSTGRES_PASSWORD set") || !strings.Contains(out, "is ready") {
@@ -97,7 +97,7 @@ func TestStartContainerReuseAndStop(t *testing.T) {
 	}
 	stopServices(started)
 	typed(t, key("y\n"))
-	testkit.CaptureStderr(t, func() { started = startServices(parts[0].root, "Shop App", parts) })
+	testkit.CaptureStderr(t, func() { started = startServices(parts[0].Root, "Shop App", parts) })
 	stopServices(started)
 	calls = testkit.DockerCalls(t, state)
 	if strings.Count(calls, "run -d") != 1 || !strings.Contains(calls, "start unbotch-shop-app-postgres") || strings.Count(calls, "stop unbotch-shop-app-postgres") != 2 {
@@ -115,7 +115,7 @@ func TestDockerNotRunning(t *testing.T) {
 	os.WriteFile(down, nil, 0o644)
 	parts := shopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(testkit.FreePort(t))+"/x\n", nil)
 	q := typed(t, key("y\n"), func() string { os.Remove(down); return "\n" })
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if !strings.Contains(out, "Docker Desktop isn't running") || len(q.waited) != 1 || !strings.Contains(testkit.DockerCalls(t, state), "run -d") {
 		t.Errorf("waited for Docker, then started it (waited %q):\n%s", q.waited, out)
 	}
@@ -123,7 +123,7 @@ func TestDockerNotRunning(t *testing.T) {
 	os.WriteFile(down, nil, 0o644)
 	os.Remove(filepath.Join(state, "calls.log"))
 	typed(t, key("y\n"))
-	out = testkit.CaptureStderr(t, func() { startServices(parts[0].root, "shop2", parts) })
+	out = testkit.CaptureStderr(t, func() { startServices(parts[0].Root, "shop2", parts) })
 	if !strings.Contains(out, "not started, since Docker isn't running") || strings.Contains(testkit.DockerCalls(t, state), "run -d") {
 		t.Errorf("nobody to press Enter: give up:\n%s", out)
 	}
@@ -139,7 +139,7 @@ func TestStartContainerWrongLoginAndSlowStart(t *testing.T) {
 	parts := shopParts(t, "MONGODB_URI=mongodb://admin:hunter2@127.0.0.1:"+strconv.Itoa(testkit.FreePort(t))+"/x\n", nil)
 	typed(t, key("y\n"))
 	start := time.Now()
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if time.Since(start) < 2*time.Second {
 		t.Errorf("a slow start is waited for (%s):\n%s", time.Since(start), out)
 	}
@@ -166,7 +166,7 @@ func TestComposeServiceReadyMeansPortAnswers(t *testing.T) {
 	parts := shopParts(t, "S3_ENDPOINT=http://127.0.0.1:"+strconv.Itoa(s3)+"\n",
 		map[string]string{"docker-compose.yml": "services:\n  minio:\n    image: minio/minio\n    ports:\n      - \"${MINIO_PORT:-9000}:9000\"\n"})
 	typed(t, key("y\n"))
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if strings.Contains(out, "minio is ready") || !strings.Contains(out, "minio still isn't ready") {
 		t.Errorf("running, but nothing answers on its port:\n%s", out)
 	}

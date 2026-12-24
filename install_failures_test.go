@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -21,7 +22,7 @@ func TestUpInstallWayOut(t *testing.T) {
 		t.Run(strings.TrimSpace(c.answer), func(t *testing.T) {
 			t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
 			dir := testkit.Setup(t, map[string]string{"package.json": `{"name":"x","version":"1.0.0","engines":{"node":"13.12.0"}}`, ".npmrc": "engine-strict=true\n"})
-			p := &upPart{Part: &Part{Name: "app", Folder: ".", Install: "npm install --offline", Run: "node a.js"}, kind: "node", dir: dir}
+			p := &plan.UpPart{Part: &plan.Part{Name: "app", Folder: ".", Install: "npm install --offline", Run: "node a.js"}, Kind: "node", Dir: dir}
 			q := withInput(t, c.answer)
 			var ok bool
 			out := testkit.CaptureStderr(t, func() { ok = preparePart(p) })

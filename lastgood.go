@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
 // goodRun is what a project looked like the last time its program ran fine. It's kept in the
@@ -54,16 +55,16 @@ func toolVersions(lang string) func() map[string]string {
 func goodFile(t *Target) string {
 	wd, _ := os.Getwd()
 	sum := sha256.Sum256([]byte(wd + "\x00" + strings.Join(t.Cmd, " ")))
-	return filepath.Join(configDir(), "state", "lastgood-"+hex.EncodeToString(sum[:8])+".json")
+	return filepath.Join(plan.ConfigDir(), "state", "lastgood-"+hex.EncodeToString(sum[:8])+".json")
 }
 
 // snapshotNow reads the project in the working folder.
 func snapshotNow(t *Target, tools func() map[string]string) goodRun {
 	g := goodRun{When: time.Now(), Packages: map[string]string{}, Tools: tools(), Ports: t.seenPorts}
-	if pkg := readJSONPkg("package.json"); pkg != nil {
-		for name, spec := range pkg.allDeps() {
+	if pkg := plan.ReadJSONPkg("package.json"); pkg != nil {
+		for name, spec := range pkg.AllDeps() {
 			v := spec
-			if inst := readJSONPkg(filepath.Join("node_modules", name, "package.json")); inst != nil && inst.Version != "" {
+			if inst := plan.ReadJSONPkg(filepath.Join("node_modules", name, "package.json")); inst != nil && inst.Version != "" {
 				v = inst.Version
 			}
 			g.Packages[name] = v

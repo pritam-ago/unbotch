@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -48,7 +49,7 @@ func TestUpDryRun(t *testing.T) {
 		t.Errorf("unknown part (exit %d):\n%s", code, out)
 	}
 	for _, f := range []string{"ran", "web/ran", "api/ran", "ml/ran"} {
-		if existsIn(dir, ".", f) {
+		if plan.ExistsIn(dir, ".", f) {
 			t.Fatalf("%s: something ran", f)
 		}
 	}
@@ -59,12 +60,12 @@ func TestUpChecks(t *testing.T) {
 	free := testkit.FreePort(t)
 	dbPort := testkit.FreePort(t) // nothing answers here: the "database" is down
 	dir := testkit.Setup(t, map[string]string{"api/.env.example": "API_KEY=changeme\n", "web/.env.example": "X=1\n", "web/.env": "X=mine\n"})
-	part := func(name, run string, port int, needs ...string) *upPart {
-		return &upPart{Part: &Part{Name: name, Folder: name, Run: run, Port: port, Needs: needs}, kind: partKind(&Part{Run: run}), dir: filepath.Join(dir, name)}
+	part := func(name, run string, port int, needs ...string) *plan.UpPart {
+		return &plan.UpPart{Part: &plan.Part{Name: name, Folder: name, Run: run, Port: port, Needs: needs}, Kind: partKind(&plan.Part{Run: run}), Dir: filepath.Join(dir, name)}
 	}
-	old := servicePort["postgres"]
-	servicePort["postgres"] = strconv.Itoa(dbPort)
-	defer func() { servicePort["postgres"] = old }()
+	old := plan.ServicePort["postgres"]
+	plan.ServicePort["postgres"] = strconv.Itoa(dbPort)
+	defer func() { plan.ServicePort["postgres"] = old }()
 
 	withInput(t, "y\n")
 	taken := map[int]string{}
@@ -96,8 +97,8 @@ func TestUpPrepare(t *testing.T) {
 	dir := testkit.Setup(t, map[string]string{"go.mod": "module app\n\ngo 1.22\n", "go.sum": "",
 		"main.go":      "package main\n\nfunc main() {}\n",
 		"main_test.go": "package main\n\nimport \"testing\"\n\nfunc TestBroken(t *testing.T) { t.Fatal(\"broken\") }\n"})
-	p := &upPart{Part: &Part{Name: "app", Folder: ".", Install: "go mod download", Setup: []string{"go version"},
-		Build: "go build ./...", Test: "go test ./...", Run: "go run ."}, kind: "go", dir: dir}
+	p := &plan.UpPart{Part: &plan.Part{Name: "app", Folder: ".", Install: "go mod download", Setup: []string{"go version"},
+		Build: "go build ./...", Test: "go test ./...", Run: "go run ."}, Kind: "go", Dir: dir}
 
 	if need, why := needsInstall(p); !need {
 		t.Errorf("never installed: %s", why)
@@ -165,11 +166,11 @@ func TestUpBusyPortFixes(t *testing.T) {
 				files["web/vite.config.js"] = "export default { server: { proxy: { '/api': 'http://localhost:" + ps + "' } } }\n"
 			}
 			dir := testkit.Setup(t, files)
-			api := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "go run .", Port: p}, kind: "go", dir: filepath.Join(dir, "api")}
-			web := &upPart{Part: &Part{Name: "web", Folder: "web", Run: "npm run dev", Port: testkit.FreePort(t)}, kind: "node", dir: filepath.Join(dir, "web")}
+			api := &plan.UpPart{Part: &plan.Part{Name: "api", Folder: "api", Run: "go run .", Port: p}, Kind: "go", Dir: filepath.Join(dir, "api")}
+			web := &plan.UpPart{Part: &plan.Part{Name: "web", Folder: "web", Run: "npm run dev", Port: testkit.FreePort(t)}, Kind: "node", Dir: filepath.Join(dir, "web")}
 			q := withInput(t, c.input)
 			var why string
-			out := testkit.CaptureStderr(t, func() { why = checkPart(api, []*upPart{api, web}, map[int]string{}) })
+			out := testkit.CaptureStderr(t, func() { why = checkPart(api, []*plan.UpPart{api, web}, map[int]string{}) })
 			if len(q.asked) != c.asked {
 				t.Errorf("asked %d questions, want %d: %q", len(q.asked), c.asked, q.asked)
 			}
@@ -221,8 +222,8 @@ func TestUpEmptyEnvValues(t *testing.T) {
 		"web/.env.example": "TOKEN=\n", "web/.env": "TOKEN=\nLOCAL_ONLY=\n",
 		"ok/.env.example": "A=\n", "ok/.env": "A=set-already\n",
 	})
-	part := func(name string) *upPart {
-		return &upPart{Part: &Part{Name: name, Folder: name, Run: "go run ."}, kind: "go", dir: filepath.Join(dir, name)}
+	part := func(name string) *plan.UpPart {
+		return &plan.UpPart{Part: &plan.Part{Name: name, Folder: name, Run: "go run ."}, Kind: "go", Dir: filepath.Join(dir, name)}
 	}
 
 	// A new .env from .env.example: the user fills in API_KEY, then presses Enter.
