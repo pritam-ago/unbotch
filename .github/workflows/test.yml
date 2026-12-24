@@ -16,6 +16,8 @@ jobs:
       - run: go version
       - name: every workflow file parses
         run: python3 -c 'import sys, yaml; [yaml.safe_load(open(f)) for f in sys.argv[1:]]' .github/workflows/*.yml
+      - name: release flags (pre-releases never become latest)
+        run: bash ci/release-flags-test.sh
       - name: gofmt -l
         run: |
           f=$(gofmt -l .)
