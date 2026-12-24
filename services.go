@@ -125,25 +125,29 @@ func planStarts(root, project string, dirs []string, missing []need, winService 
 // isn't a problem: unbotch sets the variable to the app's port. "" when the app can reach it.
 func unreachableNote(root, f string, c composeSvc, n need) string {
 	cf := filepath.ToSlash(relTo(root, f))
-	why := fmt.Sprintf(" (%s)", n.From)
-	if n.From == "" || n.From == "package" {
-		why = ""
-	}
 	p, ok := c.portFor(n.Service)
 	if !ok || p.Published == 0 {
 		target, _ := strconv.Atoi(servicePort[n.Service])
 		if ok && p.Target > 0 {
 			target = p.Target
 		}
-		return fmt.Sprintf("%s publishes no port in %s: the app expects %s on port %d%s, and couldn't reach it from outside Docker, so unbotch won't start it. "+
-			"To use it, publish it in %s (under %s, ports: - \"%d:%d\").", c.Name, cf, serviceLabel(n.Service), n.Port, why, cf, c.Name, n.Port, target)
+		return fmt.Sprintf("%s publishes no port in %s: the app %s, and couldn't reach it from outside Docker, so unbotch won't start it. "+
+			"To use it, publish it in %s (under %s, ports: - \"%d:%d\").", c.Name, cf, n.expects(), cf, c.Name, n.Port, target)
 	}
 	if p.Var != "" || p.Published == n.Port {
 		return ""
 	}
-	msg := fmt.Sprintf("%s publishes port %d, but the app expects %d%s. Started like that, the app couldn't reach it, so unbotch won't start it.",
-		c.Name, p.Published, n.Port, why)
-	if line := envLinePort(root, n.From, n.Port, p.Published); line != "" {
+	wants := fmt.Sprintf("expects %d", n.Port)
+	if n.Usual {
+		wants = n.expects()
+	} else if n.From != "" && n.From != "package" {
+		wants += " (" + n.From + ")"
+	}
+	msg := fmt.Sprintf("%s publishes port %d, but the app %s. Started like that, the app couldn't reach it, so unbotch won't start it.",
+		c.Name, p.Published, wants)
+	if n.Usual {
+		msg += fmt.Sprintf(" To use it as it is, give the app port %d in its settings.", p.Published)
+	} else if line := envLinePort(root, n.From, n.Port, p.Published); line != "" {
 		msg += fmt.Sprintf(" To use it as it is, change that line to: %s.", line)
 	} else {
 		msg += fmt.Sprintf(" To use it as it is, use port %d in the app.", p.Published)

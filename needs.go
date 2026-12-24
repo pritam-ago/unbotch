@@ -20,6 +20,19 @@ type need struct {
 	Compose string // Host is a service in this compose file: an address only inside Docker's network
 	From    string // "server/.env:2 MONGODB_URI", "worker/w.js:1", "package", "docker-compose.yml"
 	ByPort  bool   // only the port says which service: "usually"
+	Usual   bool   // nothing names the port: it's the service's usual one, a guess
+}
+
+// expects says which port the app wants the service on, and how that's known: from a setting,
+// or, when nothing names one, the service's usual port, said as that.
+func (n need) expects() string {
+	if n.Usual {
+		return fmt.Sprintf("would use %s's usual port, %d (nothing in its settings names a port)", serviceLabel(n.Service), n.Port)
+	}
+	if n.From == "" {
+		return fmt.Sprintf("expects %s on port %d", serviceLabel(n.Service), n.Port)
+	}
+	return fmt.Sprintf("expects %s on port %d (%s)", serviceLabel(n.Service), n.Port, n.From)
 }
 
 func (n need) String() string {
@@ -32,6 +45,9 @@ func (n need) String() string {
 	}
 	if n.Remote {
 		return fmt.Sprintf("%s at %s:%d", s, n.Host, n.Port)
+	}
+	if n.Usual {
+		return fmt.Sprintf("%s on its usual port, %d", s, n.Port)
 	}
 	return fmt.Sprintf("%s on port %d", s, n.Port)
 }
@@ -278,7 +294,7 @@ func findNeeds(root, dir string, names []string, partPorts []int) []need {
 			placed = placed || r.Service == s
 		}
 		if p, err := strconv.Atoi(servicePort[s]); err == nil && !placed {
-			add(need{Service: s, Port: p, From: "package"})
+			add(need{Service: s, Port: p, From: "package", Usual: true})
 		}
 	}
 
@@ -713,9 +729,12 @@ func needsOf(p *upPart, all []*upPart) []need {
 	ns := findNeeds(root, p.Folder, names, partPorts(append(parts, p.Part)))
 	for _, n := range p.Needs { // RUN.md's own port, where the files don't say
 		svc, port := needName(n)
+		if !strings.Contains(n, ":") {
+			continue // "mongodb" names no port: still only the usual one
+		}
 		for i := range ns {
 			if ns[i].Service == svc && ns[i].From == "package" {
-				ns[i].Port, ns[i].From = port, "RUN.md"
+				ns[i].Port, ns[i].From, ns[i].Usual = port, "RUN.md", false
 			}
 		}
 	}

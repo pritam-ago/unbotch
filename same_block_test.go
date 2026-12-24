@@ -82,26 +82,30 @@ func TestRequireESMFromItsOwnLine(t *testing.T) {
 
 // A port that's only the service's usual one is said as that, with why: never "the app
 // expects" (kerkerker: its MONGODB_URI is empty, and the plan only knows it uses mongodb).
+// Checked on the messages themselves, so a database already on this machine's 27017 can't
+// change what's tested.
 func TestUsualPortSaidAsUsual(t *testing.T) {
-	state := fakeDocker(t)
-	pub := freeTestPort(t)
-	parts := shopParts(t, "MONGODB_URI=\n", map[string]string{
+	pub := 27018
+	root := setup(t, map[string]string{
+		"api/.env":           "MONGODB_URI=\n",
 		"api/package.json":   `{"name":"api","dependencies":{"mongodb":"6"}}`,
 		"docker-compose.yml": "services:\n  mongodb:\n    image: mongo:7\n    ports:\n      - \"" + strconv.Itoa(pub) + ":27017\"\n"})
-	parts[0].Needs = []string{"mongodb"}
-	typed(t, key("y\n"))
-	out := captureStderr(t, func() {
-		checkPart(parts[0], parts, map[int]string{})
-		stopServices(startServices(parts[0].root, "shop", parts))
-	})
-	if strings.Contains(out, "expects MongoDB on port 27017") || strings.Contains(out, "expects 27017") || strings.Contains(out, "27017 (RUN.md)") {
-		t.Errorf("a guess said as a fact:\n%s", out)
+	p := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "node a.js", Needs: []string{"mongodb"}}, kind: "node", dir: filepath.Join(root, "api"), root: root}
+	ns := needsOf(p, []*upPart{p})
+	if len(ns) != 1 || !ns[0].Usual {
+		t.Fatalf("mongodb with no port named is its usual port: %+v", ns)
 	}
-	if !strings.Contains(out, "usual port") || !strings.Contains(out, "nothing in its settings names") {
-		t.Errorf("say it's the usual port, and why:\n%s", out)
+	f := filepath.Join(root, "docker-compose.yml")
+	var out []string
+	out = append(out, unreachableNote(root, f, readCompose(f)[0], ns[0]), notAnswering(ns[0]))
+	out = append(out, portMismatches(root, "api", ns)...)
+	s := strings.Join(out, "\n")
+	if strings.Contains(s, "expects MongoDB on port 27017") || strings.Contains(s, "expects 27017") || strings.Contains(s, "(RUN.md)") {
+		t.Errorf("a guess said as a fact:\n%s", s)
 	}
-	_ = state
-	_ = filepath.Join
+	if !strings.Contains(s, "usual port") || !strings.Contains(s, "nothing in its settings names") {
+		t.Errorf("say it's the usual port, and why:\n%s", s)
+	}
 }
 
 // An ERESOLVE warning, then a different failure: the failure is the cause, not a peer conflict.

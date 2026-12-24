@@ -161,11 +161,7 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		if n.Remote || listening("127.0.0.1:"+port) || listening("[::1]:"+port) {
 			continue
 		}
-		where := ""
-		if n.From != "package" && n.From != "" {
-			where = " (" + n.From + ")"
-		}
-		p.warn(yellow(serviceLabel(n.Service)+" isn't answering on port "+port+where+". ") + howToStart(p.dir, n))
+		p.warn(yellow(notAnswering(n)+". ") + howToStart(p.dir, n))
 	}
 	return ""
 }
@@ -351,4 +347,15 @@ func setVar(env []string, k, v string) []string {
 		}
 	}
 	return append(env, k+"="+v)
+}
+
+// notAnswering says a local service isn't answering on its port, and how that port is known.
+func notAnswering(n need) string {
+	switch {
+	case n.Usual:
+		return fmt.Sprintf("%s isn't answering on its usual port, %d (nothing in its settings names a port)", serviceLabel(n.Service), n.Port)
+	case n.From != "package" && n.From != "":
+		return fmt.Sprintf("%s isn't answering on port %d (%s)", serviceLabel(n.Service), n.Port, n.From)
+	}
+	return fmt.Sprintf("%s isn't answering on port %d", serviceLabel(n.Service), n.Port)
 }

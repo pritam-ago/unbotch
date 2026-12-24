@@ -349,6 +349,9 @@ func (s svcStart) cantUse(root string, c composeSvc, p composePort, n need, id s
 	if n.From != "" && n.From != "package" {
 		from = " (" + n.From + ")"
 	}
+	if n.Usual {
+		from = fmt.Sprintf(" (%s's usual port: nothing in its settings names one)", serviceLabel(n.Service))
+	}
 	why := "unbotch won't start it as it is (the app couldn't reach it), and won't replace it (that deletes what's inside it)."
 	how := composePortFix(root, s.file, p, n.Port)
 	if how == "" {
