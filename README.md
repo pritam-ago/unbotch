@@ -52,7 +52,13 @@ Some output is cut from both demos.
 
 ## Install
 
-No Go needed. Pick the file for your computer:
+**Windows, with [Scoop](https://scoop.sh)** (the easiest way; it puts unbotch on your PATH and
+checks the download's checksum):
+
+    scoop bucket add unbotch https://github.com/pritam-ago/scoop-unbotch
+    scoop install unbotch/unbotch
+
+Or, on any system, no Go needed, pick the file for your computer:
 
 | Your computer | Download |
 | --- | --- |
@@ -73,9 +79,10 @@ Or with Go 1.22+:
 
     go install github.com/pritam-ago/unbotch@latest
 
-Status: early. The latest release is 0.4.0. Starting services with `unbotch up`
-is on main but not released yet; to try it, build from main:
-`go install github.com/pritam-ago/unbotch@main`.
+Status: early. The latest release is 0.4.0. **Try the 0.6.0 beta**, with services
+started by `unbotch up`: [release notes and files](https://github.com/pritam-ago/unbotch/releases/tag/v0.6.0-beta.1),
+`scoop install unbotch/unbotch-beta` (after `scoop uninstall unbotch`), or
+`go install github.com/pritam-ago/unbotch@v0.6.0-beta.1`.
 
 ## Main commands
 
