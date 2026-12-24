@@ -1,0 +1,411 @@
+// Package rules reads a failed program's output and works out why it failed. A rule takes the Target that
+// ran and its Result, and returns a Diagnosis, or nil when the error isn't its business.
+package rules
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
+)
+
+// Each rule was written from real error text, which its test repeats: more_rules_test.go has most.
+type rule func(t *Target, r *Result) *checks.Diagnosis
+
+func Diagnose(t *Target, r *Result) *checks.Diagnosis {
+	rules := []rule{notFound, npmScriptRule, portRule, envFileRule, envRule, mongooseUndefinedRule, composeNameRule, patternRules, ipv6Local, refused, dbRules, netRules, dockerRules}
+	switch t.Lang {
+	case "python":
+		rules = append(rules, pythonMore, pythonRules)
+	case "node":
+		rules = append(rules, nodeMore, installRule, nodeRules)
+	case "go":
+		rules = append(rules, goMore, goRules)
+	case "java":
+		rules = append(rules, javaMore, javaRules)
+	case "c":
+		rules = append(rules, cRules)
+	case "rust":
+		rules = append(rules, rustRules)
+	default: // unknown command: let each language have a look
+		rules = append(rules, pythonMore, pythonRules, nodeMore, nodeRules, goMore, goRules, javaMore, javaRules, rustRules, cRules)
+	}
+	rules = append(rules, missingFile, system)
+	for _, f := range rules {
+		if d := f(t, r); d != nil {
+			for _, c := range programSuggests(r.Out) {
+				d.Advise("the program itself suggests: %s%s", c, dockerCost(c))
+			}
+			if d.File == "" {
+				d.File, d.Line = Where(t, r)
+			}
+			if pkg, dir := outsideModule(r.Out); pkg != "" && (t.Lang == "node" || t.Lang == "") {
+				d.Check("Node loaded %s from %s, outside this project. A stray node_modules there can hide a missing install", pkg, dir)
+			}
+			return d
+		}
+	}
+	d := &checks.Diagnosis{Cause: "I don't recognise this error, so I won't guess"}
+	d.File, d.Line = Where(t, r)
+	if d.File != "" {
+		d.Advise("start at the marked line, it's the last place your own code was running")
+	} else {
+		d.Advise("exit status was %d. The program's own output above is the best clue", r.Exit)
+	}
+	return d
+}
+
+// Where finds the most relevant line of the user's own code in the output.
+func Where(t *Target, r *Result) (string, int) {
+	if r.Py != nil && checks.UserFile(r.Py.File) {
+		return r.Py.File, r.Py.Line
+	}
+	type pat struct {
+		re   string
+		last bool // innermost frame is printed last
+	}
+	pats := map[string][]pat{
+		"python": {{`File "([^"]+)", line (\d+)`, true}},
+		"node":   {{`(?m)^(?:file://)?(/[^\s:]+|[A-Za-z]:[\\/][^\s:]+|/[A-Za-z]:/[^\s:]+):(\d+)$`, false}, {`\(?(?:file://)?((?:/|[A-Za-z]:[\\/])[^():\n]+):(\d+):\d+\)?`, false}},
+		"go":     {{`(?m)^\s*((?:[A-Za-z]:)?[^\s:]+\.go):(\d+)`, false}},
+		"java":   {{`(?m)^((?:[A-Za-z]:)?[^\s:]+\.java):(\d+): error`, false}, {`\(([\w$]+\.java):(\d+)\)`, false}},
+		"c":      {{`(?m)^((?:[A-Za-z]:)?[^\s:]+\.\w+):(\d+):\d+: (?:fatal )?error`, false}},
+		"rust":   {{`--> ([^\s:]+):(\d+)`, false}, {`panicked at ([^\s:]+):(\d+)`, false}},
+	}
+	langs := []string{t.Lang}
+	if t.Lang == "" {
+		langs = []string{"python", "node", "go", "java", "rust", "c"}
+	}
+	for _, l := range langs {
+		for _, p := range pats[l] {
+			ms := regexp.MustCompile(p.re).FindAllStringSubmatch(r.Out, -1)
+			for i := range ms {
+				m := ms[i]
+				if p.last {
+					m = ms[len(ms)-1-i]
+				}
+				f := m[1]
+				if l == "java" && !checks.Exists(f) {
+					f = checks.FindFile(f)
+				}
+				if runtime.GOOS == "windows" {
+					f = regexp.MustCompile(`^/([A-Za-z]:)`).ReplaceAllString(f, "$1")
+				}
+				if checks.UserFile(f) {
+					n, _ := strconv.Atoi(m[2])
+					return f, n
+				}
+			}
+		}
+	}
+	return "", 0
+}
+
+func SrcLine(f string, n int) string {
+	if l := checks.ReadLines(f); n > 0 && n <= len(l) {
+		return strings.TrimSpace(l[n-1])
+	}
+	return ""
+}
+
+// ---- rules for every language ----
+
+func notFound(t *Target, r *Result) *checks.Diagnosis {
+	if r.StartErr == nil {
+		return nil
+	}
+	name := t.Cmd[0]
+	d := &checks.Diagnosis{Cause: fmt.Sprintf("the command %q couldn't be started", name)}
+	if checks.Lookable(name) != "" {
+		d.Check("it exists at %s, but the system refused to run it: %v", checks.Lookable(name), r.StartErr)
+		return d
+	}
+	d.Cause = fmt.Sprintf("%q isn't installed, or isn't on your PATH", name)
+	d.Check("looked in every PATH folder and didn't find it")
+	if n := checks.ToolName(name); strings.HasPrefix(n, "python") && checks.Has(checks.Python()) {
+		p := checks.Python()
+		d.Fixes = append(d.Fixes, checks.Fix{Desc: "use " + p + " instead", Safe: true, Apply: func() error { t.Cmd[0] = p; return nil }})
+	} else if n == "make" && runtime.GOOS == "windows" {
+		d.Advise("install it with: winget install ezwinports.make   (Makefiles written for Linux may still need Git Bash)")
+	} else if n == "mvn" || n == "gradle" || n == "java" || n == "go" || n == "node" || n == "gcc" || n == "g++" || n == "rustc" {
+		d.Advise("install %s, then open a new terminal so PATH is refreshed", n)
+	}
+	return d
+}
+
+// ReadsPort matches code that reads the PORT variable.
+var ReadsPort = regexp.MustCompile(`process\.env\.PORT\b|process\.env\[["']PORT["']\]|(?:Getenv|LookupEnv|getenv|environ\.get|get)\(\s*["']PORT["']|environ\[["']PORT["']\]`)
+
+func portRule(t *Target, r *Result) *checks.Diagnosis {
+	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|already running on port \d+|port \d+ (is|was) (already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|EACCES.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated`).MatchString(r.Out) {
+		return nil
+	}
+	port := 0
+	for _, re := range []string{`(?i)EADDRINUSE[^\n]*?:(\d{2,5})\b`, `EACCES[^\n]*?:(\d{2,5})\b`, `listen tcp[^\n]*?:(\d{2,5}): bind`, `Bind for [^\s]*?:(\d{2,5}) failed`,
+		`(?i)port (\d{2,5}) (?:is|was)`, `(?i)already running on port (\d{2,5})`, `(?i)in use[^\n]*?:(\d{2,5})\b`, `(?i):(\d{2,5})[^\n]*in use`, `\('[^']*', (\d{2,5})\)`} {
+		if m := checks.Find(re, r.Out); m != nil {
+			port, _ = strconv.Atoi(m[1])
+			break
+		}
+	}
+	if port == 0 { // Python and Java don't say which port: read it from the source
+		if _, _, m := checks.GrepLang(regexp.MustCompile(`(?i)(?:port\s*[=:]\s*|ServerSocket\(\s*|bind\(\(\s*["'][^"']*["']\s*,\s*|listen\(\s*)(\d{2,5})\b`), t.Lang); m != nil {
+			port, _ = strconv.Atoi(m[1])
+		}
+	}
+	if port == 0 {
+		return &checks.Diagnosis{Cause: "the port this program wants is already in use, but the error doesn't say which one",
+			Advice: []string{"check it with: unbotch port <number>"}}
+	}
+	d := checks.ExplainPort(port, t.progNames())
+	if d.Ok {
+		d.Ok = false
+		d.Cause = fmt.Sprintf("port %d was busy a moment ago, but it's free now", port)
+		d.Fixes = []checks.Fix{{Desc: "run it again now that the port is free", Safe: true, Apply: func() error { return nil }}}
+		return d
+	}
+	// Only offer another port if the program really reads PORT.
+	if f, n, _ := checks.GrepLang(ReadsPort, t.Lang); f != "" {
+		if free := checks.FreePort(port); free > 0 {
+			d.Check("your code reads the PORT variable (%s:%d)", f, n)
+			move := checks.Fix{Desc: fmt.Sprintf("run on port %d instead", free), Safe: true,
+				Keep:  "stop whatever holds the port, or set PORT yourself",
+				Apply: func() error { t.setEnv("PORT", strconv.Itoa(free)); return nil }}
+			if m := checks.PortMentions(port, f); len(m) > 0 { // a frontend proxy, say, would lose the server
+				d.Check("other files mention port %d too: %s. They'd still point at the old port", port, strings.Join(m, ", "))
+				move.Safe = false
+			}
+			d.Fixes = append([]checks.Fix{move}, d.Fixes...) // it changes nothing outside this run, so it goes first
+		}
+	}
+	return d
+}
+
+func (t *Target) setEnv(k, v string) {
+	for i, e := range t.Env {
+		if strings.HasPrefix(e, k+"=") {
+			t.Env[i] = k + "=" + v
+			return
+		}
+	}
+	t.Env = append(t.Env, k+"="+v)
+}
+
+func (t *Target) HasEnv(k string) bool {
+	for _, e := range t.Env {
+		if strings.HasPrefix(e, k+"=") {
+			return true
+		}
+	}
+	_, ok := os.LookupEnv(k)
+	return ok
+}
+
+var EnvName = regexp.MustCompile(`\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b[A-Z]{4,}\b`)
+
+// MissingHint marks a line that says something is missing. watch uses it too.
+var MissingHint = regexp.MustCompile(`(?i)not set|\bunset\b|isn't set|missing|required|undefined|must be|is empty|not configured|not found|not defined|no such`)
+
+func envRule(t *Target, r *Result) *checks.Diagnosis {
+	if r.building {
+		return nil
+	}
+	name := ""
+	// Python: KeyError coming from os.environ
+	if m := checks.Find(`KeyError: '(\w+)'`, r.Out); m != nil && strings.Contains(r.Out, "environ") {
+		name = m[1]
+	}
+	env := checks.ParseEnvFile(".env")
+	for _, l := range strings.Split(r.Out, "\n") {
+		if name != "" {
+			break
+		}
+		if !MissingHint.MatchString(l) {
+			continue
+		}
+		for _, w := range EnvName.FindAllString(l, -1) {
+			if t.HasEnv(w) {
+				continue
+			}
+			_, inFile := env[w]
+			if !inFile { // must be used as a variable in the source, else it's just a loud word
+				f, _, _ := checks.Grep(regexp.MustCompile(`(?:env\.|env\[["']|[Ee]nv\(["']|environ\.get\(["']|environ\[["'])` + w + `\b`))
+				inFile = f != ""
+			}
+			if inFile {
+				name = w
+				break
+			}
+		}
+	}
+	if name == "" || t.HasEnv(name) {
+		return nil
+	}
+	d := &checks.Diagnosis{Cause: "the environment variable " + name + " isn't set"}
+	if f, n, _ := checks.Grep(regexp.MustCompile(`["'.]` + name + `\b`)); f != "" {
+		d.File, d.Line = f, n
+	}
+	if v, ok := env[name]; ok && v != "" {
+		var keys []string
+		for k := range env {
+			if !t.HasEnv(k) {
+				keys = append(keys, k)
+			}
+		}
+		d.Check("%s is in your .env file, but nothing loaded that file", name)
+		d.Fixes = []checks.Fix{{Desc: fmt.Sprintf("load .env for this run (%d variables)", len(keys)), Safe: true,
+			Keep: "load .env when your app starts (dotenv for Node, python-dotenv, godotenv), or keep starting it with unbotch",
+			Apply: func() error {
+				for _, k := range keys {
+					t.setEnv(k, env[k])
+				}
+				return nil
+			}}}
+		return d
+	}
+	if v, ok := env[name]; ok && v == "" {
+		d.Check("your .env has %s, but its value is empty", name)
+		d.Advise("fill in %s in .env", name)
+		return d
+	}
+	for _, s := range EnvSamplesNear(".") {
+		if _, ok := checks.ParseEnvFile(s.Sample)[name]; !ok {
+			continue
+		}
+		smp, tgt := RelSlash(".", s.Sample), RelSlash(".", s.Target)
+		if checks.Exists(s.Target) {
+			d.Check("%s lists it, but your %s doesn't have a value", smp, tgt)
+			d.Advise("copy %s from %s to %s and fill it in", name, smp, tgt)
+			return d
+		}
+		d.Check("%s lists it, and there's no %s", smp, tgt)
+		d.Fixes = []checks.Fix{createEnvFix(".", s)}
+		d.Advise("then fill in %s in %s", name, tgt)
+		return d
+	}
+	d.Check("it isn't in a .env file here either")
+	d.Advise("run it like this: unbotch %s=value %s", name, strings.Join(t.Cmd, " "))
+	return d
+}
+
+var portServices = map[string]string{"5432": "PostgreSQL", "3306": "MySQL", "6379": "Redis", "27017": "MongoDB",
+	"5672": "RabbitMQ", "9092": "Kafka", "9200": "Elasticsearch", "11434": "Ollama", "2375": "Docker"}
+
+func refused(t *Target, r *Result) *checks.Diagnosis {
+	if !regexp.MustCompile(`(?i)ECONNREFUSED|connection refused|actively refused|WinError 10061`).MatchString(r.Out) {
+		return nil
+	}
+	m := checks.Find(`(?i)(?:ECONNREFUSED|refused|dial tcp|connect(?:ion)? to|host)[^\n]*?((?:\d{1,3}\.){3}\d{1,3}|localhost|\[?::1\]?):(\d{2,5})`, r.Out)
+	if m == nil {
+		return &checks.Diagnosis{Cause: "it tried to connect to a server that isn't accepting connections",
+			Advice: []string{"check the host and port in your config, and that the server is running"}}
+	}
+	addr := m[1] + ":" + m[2]
+	what := "nothing"
+	d := &checks.Diagnosis{Cause: "it couldn't connect to " + addr}
+	if s := portServices[m[2]]; s != "" {
+		d.Cause += " (" + s + "'s usual port)"
+		what = s
+	}
+	if what == "nothing" {
+		if p, err := strconv.Atoi(m[2]); err == nil {
+			for _, n := range plan.FindNeeds(".", ".", nil, nil) {
+				if !n.Remote && n.Port == p {
+					what = plan.ServiceLabel(n.Service)
+					if n.Usual {
+						d.Cause += fmt.Sprintf(", %s's usual port: the app uses %s, and nothing in its settings names a port", what, what)
+					} else {
+						d.Cause += fmt.Sprintf(", where the app expects %s (%s)", what, n.From)
+					}
+					break
+				}
+			}
+		}
+	}
+	if checks.Listening(addr) {
+		d.Check("that port is accepting connections now, so the server was probably still starting")
+		d.Fixes = []checks.Fix{{Desc: "run it again now that " + addr + " is up", Safe: true, Apply: func() error { return nil }}}
+		return d
+	}
+	d.Check("I tried connecting too: refused, so no server is running there")
+	for _, f := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
+		if checks.Exists(f) {
+			d.Advise("%s is in this folder. If it runs this service: docker compose up -d --no-recreate (it starts containers that exist as they are)", f)
+			return d
+		}
+	}
+	if what != "nothing" {
+		d.Advise("start %s, or point your app at the right address", what)
+	} else {
+		d.Advise("start that server first, or fix the address")
+	}
+	return d
+}
+
+func missingFile(t *Target, r *Result) *checks.Diagnosis {
+	name := ""
+	for _, re := range []string{`ENOENT: no such file or directory, \w+ '([^']+)'`, `No such file or directory: '([^']+)'`,
+		`open ([^\n:]+): (?:no such file|The system cannot find)`, `(?:FileNotFoundException|NoSuchFileException): ([^\n(]+)`,
+		`cannot find the (?:file|path) specified: '([^']+)'`} {
+		if m := checks.Find(re, r.Out); m != nil {
+			name = strings.TrimSpace(m[1])
+			break
+		}
+	}
+	if name == "" {
+		return nil
+	}
+	name = strings.ReplaceAll(name, `\\`, `\`)
+	d := &checks.Diagnosis{Cause: "it tried to open a file that doesn't exist: " + name}
+	plan.TracePathToEnv(d, name)
+	wd, _ := os.Getwd()
+	if checks.Exists(name) {
+		d.Check("it exists now, so something may create it later than your program reads it")
+		return d
+	}
+	if !filepath.IsAbs(name) {
+		d.Check("relative paths start from the folder you run in: %s", wd)
+	}
+	if f := checks.FindFile(filepath.Base(name)); f != "" {
+		d.Check("a file with that name is at %s", f)
+		d.Advise("change the path in your code to %q, or build it from the source file's own folder", filepath.ToSlash(f))
+	} else if dir := filepath.Dir(name); !checks.Exists(dir) {
+		d.Check("the folder %s doesn't exist either", dir)
+	} else if n := checks.Closest(filepath.Base(name), checks.FileNames(dir)); n != "" {
+		d.Check("there's a similar name in that folder: %s", n)
+		d.Advise("is it a typo for %s?", n)
+	}
+	return d
+}
+
+func system(t *Target, r *Result) *checks.Diagnosis {
+	switch {
+	case regexp.MustCompile(`(?i)ENOSPC|no space left|not enough space on the disk`).MatchString(r.Out):
+		return &checks.Diagnosis{Cause: "the disk is full", Advice: []string{"free some space, then run it again"}}
+	case regexp.MustCompile(`(?i)permission denied|EACCES|EPERM|access is denied|WinError 5\b`).MatchString(r.Out):
+		d := &checks.Diagnosis{Cause: "the system refused access to a file"}
+		if m := checks.Find(`(?i)(?:EACCES|EPERM)[^\n']*'([^']+)'|Permission denied: '([^']+)'|open ([^\n:]+): permission`, r.Out); m != nil {
+			f := m[1] + m[2] + m[3]
+			d.Cause += ": " + f
+			plan.TracePathToEnv(d, f)
+			if st, err := os.Stat(f); err == nil {
+				if st.IsDir() {
+					d.Check("that's a folder, not a file")
+				} else {
+					d.Check("its permissions are %s", st.Mode())
+				}
+			}
+		}
+		d.Advise("another program may have it open, or your user may not own it")
+		return d
+	case strings.Contains(r.State, "killed"), r.Exit == 137:
+		return &checks.Diagnosis{Cause: "the system killed the program, which nearly always means it used too much memory"}
+	}
+	return nil
+}

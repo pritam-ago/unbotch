@@ -8,7 +8,12 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/run"
+	"github.com/pritam-ago/unbotch/internal/term"
+	"github.com/pritam-ago/unbotch/internal/up"
 )
 
 const version = "0.6.0-beta.1"
@@ -31,26 +36,24 @@ Options (put them first):
   -h    help        -v  version
 `
 
-type options struct{ yes, dry bool }
-
 func main() {
-	var o options
+	var o checks.Options
 	args := os.Args[1:]
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
 		switch args[0] {
 		case "-y", "--yes":
-			o.yes = true
+			o.Yes = true
 		case "-n", "--dry-run":
-			o.dry = true
+			o.Dry = true
 		case "-v", "--version":
-			if styledOut() {
-				fmt.Print(caddy(theme))
+			if term.StyledOut() {
+				fmt.Print(term.Caddy(term.Theme))
 			}
 			fmt.Println("unbotch", version)
 			return
 		case "-h", "--help":
-			if styledOut() {
-				fmt.Print(caddy(theme) + "\n")
+			if term.StyledOut() {
+				fmt.Print(term.Caddy(term.Theme) + "\n")
 			}
 			fmt.Print(usage)
 			return
@@ -66,100 +69,46 @@ func main() {
 			fmt.Fprintln(os.Stderr, "usage: unbotch port 8080")
 			os.Exit(2)
 		}
-		d := explainPort(p, nil)
-		d.print(0)
-		if d.ok {
+		d := checks.ExplainPort(p, nil)
+		d.Print(0)
+		if d.Ok {
 			return
 		}
-		if o.dry { // -n only diagnoses: it never offers a fix
+		if o.Dry { // -n only diagnoses: it never offers a fix
 			os.Exit(1)
 		}
-		if f := chooseFix(d, map[string]bool{}, options{}); f != nil {
+		if f := checks.ChooseFix(d, map[string]bool{}, checks.Options{}); f != nil {
 			if err := f.Apply(); err != nil {
-				say(red("That fix failed: ") + err.Error())
+				term.Say(term.Red("That fix failed: ") + err.Error())
 				os.Exit(1)
 			}
-			say(green("\nOK: ") + fmt.Sprintf("port %d is free now", p))
+			term.Say(term.Green("\nOK: ") + fmt.Sprintf("port %d is free now", p))
 			return
 		}
 		os.Exit(1)
 	}
 	if len(args) > 0 && args[0] == "up" {
-		os.Exit(upCommand(args[1:], o))
+		os.Exit(up.UpCommand(args[1:], o))
 	}
 	if len(args) > 0 && (args[0] == "plan" || args[0] == "init") {
-		os.Exit(planCommand(args[0], args[1:]))
+		os.Exit(plan.PlanCommand(args[0], args[1:]))
 	}
 	if len(args) > 0 && args[0] == "report" {
-		t, err := resolve(args[1:])
+		t, err := run.Resolve(args[1:])
 		if err != nil {
-			fmt.Fprintln(os.Stderr, red("unbotch: ")+err.Error())
+			fmt.Fprintln(os.Stderr, term.Red("unbotch: ")+err.Error())
 			os.Exit(2)
 		}
-		code := t.report()
-		t.cleanup()
+		code := run.Report(t, version)
+		t.Cleanup()
 		os.Exit(code)
 	}
-	t, err := resolve(args)
+	t, err := run.Resolve(args)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, red("unbotch: ")+err.Error())
+		fmt.Fprintln(os.Stderr, term.Red("unbotch: ")+err.Error())
 		os.Exit(2)
 	}
-	code := loop(t, o)
-	t.cleanup()
+	code := run.Loop(t, o)
+	t.Cleanup()
 	os.Exit(code)
-}
-
-// loop is run -> diagnose -> fix -> run again, until it works or we are stuck.
-func loop(t *Target, o options) int {
-	tried := map[string]bool{}
-	var applied []Fix
-	last := ""
-	t.yes, t.tried = o.yes && !o.dry, tried
-	for round := 0; ; round++ {
-		say(dim("> " + t.String()))
-		r := t.runOnce()
-		var d *Diagnosis
-		if r.live != nil && (r.restart || r.interrupted) {
-			d = r.live // found while it ran, and already shown. It has stopped now: offer the fix
-		} else if r.ok() || r.interrupted {
-			if r.ok() || len(t.seenPorts) > 0 { // it ran fine: remember the project as it is now
-				recordGood(t, toolVersions(t.Lang))
-			}
-			if len(applied) > 0 {
-				say(green("\nWorking. What fixed it:"))
-				for _, f := range applied {
-					say("  - " + f.Desc)
-					if f.Keep != "" {
-						say(dim("    to make it permanent: " + f.Keep))
-					}
-				}
-			}
-			return r.exit
-		}
-		if d == nil {
-			start := time.Now()
-			d = diagnoseWithChanges(t, r, toolVersions(t.Lang))
-			if d.Cause == last {
-				say(yellow("\nThat fix didn't solve it."))
-			}
-			last = d.Cause
-			d.print(time.Since(start))
-		}
-		if o.dry || round >= 8 {
-			return r.exit
-		}
-		fix := chooseFix(d, tried, o)
-		if fix == nil {
-			return r.exit
-		}
-		tried[fix.Desc] = true
-		say(bold("\nFixing: ") + fix.Desc)
-		if err := fix.Apply(); err != nil {
-			say(red("That fix failed: ") + err.Error())
-			return r.exit
-		}
-		applied = append(applied, *fix)
-		say("")
-	}
 }

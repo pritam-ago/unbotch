@@ -38,7 +38,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - run: go test -v -timeout 30m -run 'TestReal' ./...
+      - run: go test -v -p 1 -timeout 30m -run 'TestReal' ./...
         env:
           UNBOTCH_TEST_DOCKER: "1"
   break:
@@ -93,7 +93,7 @@ jobs:
       - run: go vet ./...
       - run: echo "::remove-matcher owner=go::"  # our broken test programs aren't real errors
       - run: echo "::remove-matcher owner=javac::"  # from setup-java's .github/java.json
-      - run: go test -v ./...
+      - run: go test -v -p 1 ./...  # one package at a time: tests pick free ports, and mustn't take each other's
       - name: parts starting together, under the race detector
         if: runner.os != 'Windows'
-        run: go test -race -count=3 -run '^TestWatchParentKeepsEveryPipe$' .
+        run: go test -race -count=3 -run '^TestWatchParentKeepsEveryPipe$' ./internal/up

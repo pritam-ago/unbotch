@@ -386,7 +386,7 @@
 
   // ---------- the score: 30 parts in a tray, 13 stamped ----------
   (function () {
-    // The parts are in the page (from docs/scan-scores.md); this only shows what each one is.
+    // The parts are in the page (from docs/scores/scan-scores.md); this only shows what each one is.
     var tray = $('#tray'), info = $('#tray-info'), parts = $$('.part', tray);
     parts.forEach(function (b) {
       var lab = b.getAttribute('aria-label'), k = lab.lastIndexOf(': ');

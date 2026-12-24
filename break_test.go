@@ -24,6 +24,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/term"
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 type breakCase struct {
@@ -46,7 +50,7 @@ func node(files map[string]string) map[string]string { return files }
 
 // breakCases are built per run, since some need free ports.
 func breakCases(t *testing.T) []breakCase {
-	port := func() string { return strconv.Itoa(freeTestPort(t)) }
+	port := func() string { return strconv.Itoa(testkit.FreePort(t)) }
 	p1, p2, p3, p4, p5, p6 := port(), port(), port(), port(), port(), port()
 	h1, h2, h3 := port(), port(), port()
 	return []breakCase{
@@ -223,17 +227,17 @@ func runBreak(t *testing.T, c breakCase) breakResult {
 		r.score, r.detail = "NOT RUN", c.skip
 		return r
 	}
-	dir := setup(t, c.files)
+	dir := testkit.Setup(t, c.files)
 	if c.setup != nil {
 		c.setup(t, dir)
 	}
-	cmd := exec.Command(bin, c.args...)
+	cmd := exec.Command(testkit.Bin(), c.args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "UNBOTCH_ASK=parent", "UNBOTCH_CONFIG_DIR="+t.TempDir())
 	// Each question is answered on its own: yes, but never to stopping a process.
 	stdin, _ := cmd.StdinPipe()
 	stderr, _ := cmd.StderrPipe()
-	var out tail // both streams write to it at once: tail takes a lock
+	var out checks.Tail // both streams write to it at once: tail takes a lock
 	cmd.Stdout = &out
 	cmd.WaitDelay = 5 * time.Second
 	done := make(chan error, 1)
@@ -245,7 +249,7 @@ func runBreak(t *testing.T, c breakCase) breakResult {
 		for sc.Scan() {
 			line := sc.Text()
 			out.Write([]byte(line + "\n"))
-			if q, ok := strings.CutPrefix(line, askMark); ok {
+			if q, ok := strings.CutPrefix(line, term.AskMark); ok {
 				answer := "y"
 				if regexp.MustCompile(`(?i)\bstop\b|\bkill\b|taskkill`).MatchString(q) {
 					answer = "n"
@@ -258,11 +262,11 @@ func runBreak(t *testing.T, c breakCase) breakResult {
 	select {
 	case <-done:
 	case <-time.After(120 * time.Second):
-		stopTree(cmd.Process.Pid)
+		checks.StopTree(cmd.Process.Pid)
 		<-done
 	}
-	raw, _ := out.snapshot()
-	text := ansi.ReplaceAllString(string(raw), "")
+	raw, _ := out.Snapshot()
+	text := checks.Ansi.ReplaceAllString(string(raw), "")
 	why := regexp.MustCompile(`(?s)Why it failed: .*`).FindString(text)
 	if i := strings.Index(why, "\n> "); i > 0 {
 		why = why[:i] // the first diagnosis only

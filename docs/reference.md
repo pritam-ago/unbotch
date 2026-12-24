@@ -89,7 +89,7 @@ files (next start, node dist/...) keeps it.
 
 How good are the guesses? On 30 public projects it had never seen, a plan was
 fully right for 13 (7 of 20, then 6 of 10 after fixes). Check what it writes.
-[scan-scores.md](scan-scores.md) has every project and what went wrong.
+[scan-scores.md](scores/scan-scores.md) has every project and what went wrong.
 
 ## up
 `unbotch up` starts a project's Node and Go parts from RUN.md (or from a scan when
@@ -202,11 +202,11 @@ name in paths). Read it before you share it. unbotch never sends it anywhere.
 
 ## Build and test
     go build .
-    go test ./...
+    go test -p 1 ./...
 
 To include unbotch itself in a race-detector run (it needs a C compiler):
 
-    UNBOTCH_TEST_RACE=1 go test -race ./...
+    UNBOTCH_TEST_RACE=1 go test -race -p 1 ./...
 
 The Express + Vite test project installs packages from npm, so it runs only when
 asked, and so does starting and stopping each test project 20 times:

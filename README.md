@@ -141,7 +141,7 @@ with Claude Code.
 
 - [Reference](docs/reference.md): everything in detail
 - [How it works](docs/how-it-works.md): a tour of the code
-- [Scores](docs/scan-scores.md): the 30 plans, judged
+- [Scores](docs/scores/README.md): 30 plans and three runs on real projects, judged
 - [Problems](docs/problems.md): 100 common setup problems, and what unbotch does
 - [Contributing](CONTRIBUTING.md): adding a rule
 - License: MIT

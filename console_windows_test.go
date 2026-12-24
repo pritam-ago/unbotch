@@ -10,6 +10,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // In a real console, unbotch up asks before running a new RUN.md. It used to say "Not run:
@@ -20,7 +24,7 @@ func TestConsoleTrustQuestion(t *testing.T) {
 		ran        bool
 	}{{"yes", "y\r", true}, {"no", "n\r", false}} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := setup(t, map[string]string{
+			dir := testkit.Setup(t, map[string]string{
 				"RUN.md":       "# x\n\n## app\n- folder: .\n- run: node app.js\n",
 				"app.js":       "console.log('app ran')\n",
 				"package.json": `{"name":"x"}`,
@@ -93,11 +97,11 @@ func TestConsoleColours(t *testing.T) {
 	}{
 		{"pseudo console", func(dir string, args ...string) *console { return startConsole(t, dir, userConsole, args...) }},
 		{"escape codes off, as in a classic window", func(dir string, args ...string) *console {
-			return startConsoleExe(t, vtOff(t), dir, userConsole, append([]string{bin}, args...)...)
+			return startConsoleExe(t, vtOff(t), dir, userConsole, append([]string{testkit.Bin()}, args...)...)
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := busy(t)
+			p := testkit.Busy(t)
 			con := c.start(t.TempDir(), "-n", "port", strconv.Itoa(p))
 			con.wait()
 			s := con.waitFor("Why it failed")
@@ -115,12 +119,12 @@ func TestConsoleColours(t *testing.T) {
 
 // The same console with CI set: no colour codes at all, and none shown as text.
 func TestConsoleNoColoursInCI(t *testing.T) {
-	p := busy(t)
+	p := testkit.Busy(t)
 	con := startConsole(t, t.TempDir(), []string{"CI=true", "NO_COLOR", "UNBOTCH_THEME", "TERM"}, "-n", "port", strconv.Itoa(p))
 	con.wait()
 	s := con.waitFor("Why it failed")
 	if con.colours() {
-		b, _ := con.out.snapshot()
+		b, _ := con.out.Snapshot()
 		t.Errorf("colour codes with CI set:\n%q", b)
 	}
 	for _, junk := range []string{"[31", "[33", "[0m", "[1m", "\u2190", "\x1b"} {
@@ -133,7 +137,7 @@ func TestConsoleNoColoursInCI(t *testing.T) {
 // trustedNodeApp is a project with one Node part, trusted as if the user had said yes, with
 // files added.
 func trustedNodeApp(t *testing.T, files map[string]string) (dir string, env []string) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	runmd := "# x\n\n## app\n- folder: .\n- run: node app.js\n"
@@ -141,10 +145,10 @@ func trustedNodeApp(t *testing.T, files map[string]string) (dir string, env []st
 	for k, v := range files {
 		all[k] = v
 	}
-	dir = setup(t, all)
+	dir = testkit.Setup(t, all)
 	cfg := t.TempDir()
 	t.Setenv("UNBOTCH_CONFIG_DIR", cfg)
-	if err := trust(dir, planHash(runmd)); err != nil {
+	if err := plan.Trust(dir, plan.PlanHash(runmd)); err != nil {
 		t.Fatal(err)
 	}
 	return dir, []string{"UNBOTCH_CONFIG_DIR=" + cfg}
@@ -159,7 +163,7 @@ func TestConsoleCreateEnv(t *testing.T) {
 			con.typeKeys(c.keys)
 			code := con.wait()
 			s := con.waitFor("app ran")
-			if created := existsIn(dir, ".", ".env"); created != (c.keys == "y\r") || code != 0 {
+			if created := plan.ExistsIn(dir, ".", ".env"); created != (c.keys == "y\r") || code != 0 {
 				t.Errorf("exit %d, .env created: %v:\n%s", code, created, s)
 			}
 		})
@@ -190,20 +194,20 @@ func TestConsoleFillInEnv(t *testing.T) {
 
 // holdPort starts a node program that listens on a free port, and returns the port.
 func holdPort(t *testing.T) int {
-	p := freeTestPort(t)
+	p := testkit.FreePort(t)
 	h := exec.Command("node", "-e", "require('net').createServer().listen("+strconv.Itoa(p)+", '127.0.0.1')")
 	if err := h.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { h.Process.Kill(); h.Wait() })
-	for i := 0; i < 100 && !listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+	for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
 		time.Sleep(100 * time.Millisecond)
 	}
 	return p
 }
 
 func TestConsoleStopPortOwner(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {
@@ -215,7 +219,7 @@ func TestConsoleStopPortOwner(t *testing.T) {
 			code := con.wait()
 			s := con.screen()
 			time.Sleep(300 * time.Millisecond)
-			free := !listening("127.0.0.1:" + strconv.Itoa(p))
+			free := !checks.Listening("127.0.0.1:" + strconv.Itoa(p))
 			if free != (c.keys == "y\r") || (code == 0) != free {
 				t.Errorf("exit %d, port free: %v:\n%s", code, free, s)
 			}
@@ -224,19 +228,19 @@ func TestConsoleStopPortOwner(t *testing.T) {
 }
 
 func TestConsoleInstall(t *testing.T) {
-	if !has("npm") {
+	if !checks.Has("npm") {
 		t.Skip("npm not installed")
 	}
 	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {
 		t.Run(c.name, func(t *testing.T) {
-			dir := setup(t, map[string]string{"package.json": `{"scripts":{"start":"node i.js"},"dependencies":{"unbotch-test-dep":"file:./dep"}}`,
+			dir := testkit.Setup(t, map[string]string{"package.json": `{"scripts":{"start":"node i.js"},"dependencies":{"unbotch-test-dep":"file:./dep"}}`,
 				"i.js": "require('unbotch-test-dep'); console.log(['it', 'loaded'].join(' '))\n", "dep/package.json": `{"name":"unbotch-test-dep","version":"1.0.0"}`, "dep/index.js": ""})
 			con := startConsole(t, dir, nil, "npm", "start")
 			con.waitFor("Apply it and run again? [y/N]")
 			con.typeKeys(c.keys)
 			code := con.wait()
 			s := con.screen()
-			installed := existsIn(dir, "node_modules", "unbotch-test-dep")
+			installed := plan.ExistsIn(dir, "node_modules", "unbotch-test-dep")
 			if installed != (c.keys == "y\r") || strings.Contains(s, "it loaded") != installed || (code == 0) != installed {
 				t.Errorf("exit %d, installed: %v:\n%s", code, installed, s)
 			}
@@ -247,13 +251,13 @@ func TestConsoleInstall(t *testing.T) {
 // While it runs, the program says it couldn't connect to a port that answers by now. After
 // Ctrl+C, unbotch offers to run it again.
 func TestConsoleLiveFixAfterCtrlC(t *testing.T) {
-	if !has("node") {
+	if !checks.Has("node") {
 		t.Skip("node not installed")
 	}
 	for _, c := range []struct{ name, keys string }{{"yes", "y\r"}, {"no", "n\r"}} {
 		t.Run(c.name, func(t *testing.T) {
 			p := strconv.Itoa(holdPort(t))
-			dir := setup(t, map[string]string{"app.js": "const fs = require('fs')\n" +
+			dir := testkit.Setup(t, map[string]string{"app.js": "const fs = require('fs')\n" +
 				"if (fs.existsSync('ran')) { console.log('second run'); process.exit(0) }\n" +
 				"fs.writeFileSync('ran', '')\n" +
 				"console.error('Error: connect ECONNREFUSED 127.0.0.1:" + p + "')\n" +

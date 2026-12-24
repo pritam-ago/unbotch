@@ -3,13 +3,23 @@
 A walk through the code in the order it runs, for someone new to Go. Each Go idea
 is explained the first time it shows up.
 
-All the `.go` files in the top folder belong to one package, `package main`. In Go,
-a package is a folder, and every file in it can use every other file's names
-directly, as if they were one big file. So `diagnose.go` can call `readLines` from
-`ui.go` without importing anything. Names starting with a capital letter (`Plan`,
-`Fix`) would be visible to other packages; lowercase ones (`diagnose`, `tail`)
-wouldn't. Here there are no other packages, so the difference is only a hint about
-what matters.
+The code is in packages. In Go, a package is a folder, and every file in it can use
+every other file's names directly, as if they were one big file. main.go is alone in
+the top folder; the rest is under `internal/`, which Go lets only unbotch import:
+
+- **term**: what you see and answer in a terminal: colours, questions, the Windows console;
+- **checks**: ports, processes, files and tools, and what a `Diagnosis` and a `Fix` are;
+- **plan**: reading a project, what it needs, RUN.md, trust;
+- **services**: starting and stopping databases;
+- **rules**: reading errors, one file per language or tool;
+- **run**: picking the command, running it, watching it, the fix loop, the report;
+- **up**: unbotch up;
+- **testkit**: what the tests share. It's never in the program.
+
+Each one imports only packages above it in this list, never below, since Go doesn't allow
+two packages to import each other. Names starting with a capital letter (`Diagnose`, `Fix`)
+are visible to other packages; lowercase ones (`portRule`, `watch`) only inside their own.
+From outside, the package's name comes first: rules.Diagnose, term.Say.
 
 ## 1. main.go: the front door
 
@@ -17,17 +27,17 @@ what matters.
 looks at the first word:
 
 - `port`, `plan`, `init`, `report` each go to their own command;
-- anything else is something to run. `resolve` (in detect.go) turns it into a
-  `Target`, and `loop` runs it.
+- anything else is something to run. `Resolve` (in run/detect.go) turns it into a
+  `Target`, and `Loop` runs it.
 
-`loop` is the heart of unbotch: **run → diagnose → fix → run again**, at most 9
+`Loop` is the heart of unbotch: **run → diagnose → fix → run again**, at most 9
 rounds. Each round:
 
-1. `t.run()` runs the program and returns a `*Result` (exit code, last output).
+1. `runOnce(t)` runs the program and returns a `*Result` (exit code, last output).
 2. If it worked, print what fixed it, if anything, and stop.
-3. Otherwise `diagnose(t, r)` returns a `*Diagnosis`: the cause, facts it checked,
+3. Otherwise `rules.Diagnose(t, r)` returns a `*Diagnosis`: the cause, facts it checked,
    advice, and possible `Fix`es.
-4. `chooseFix` (in ask.go) picks a fix: under `-y` the first safe one; otherwise
+4. `ChooseFix` (in checks/diagnosis.go) picks a fix: under `-y` the first safe one; otherwise
    it asks about each in turn, and a no moves on to the next. It gives up when all
    are refused, or when nobody is there to answer.
 5. `fix.Apply()` changes the Target (a flag, an environment variable, a command)
@@ -41,32 +51,32 @@ Go idea: **closures**. `Fix.Apply` is a `func() error` stored in a struct. Rules
 build it on the spot, like `func() error { t.setEnv("PORT", "5001"); return nil }`,
 and it remembers `t` from where it was made.
 
-## 2. detect.go: what to run
+## 2. run/detect.go: what to run
 
-`resolve` handles `NAME=value` arguments (so bash-style variables work on Windows),
+`Resolve` handles `NAME=value` arguments (so bash-style variables work on Windows),
 a file (`app.py` → `python app.py`), or a command as given. With no arguments,
 `detectProject` looks for go.mod, package.json, manage.py, Cargo.toml, pom.xml and
 so on, and picks the usual command. It also finds the right Python (a `.venv` in
 the folder first) and npm, yarn or pnpm from the lockfile.
 
-## 3. run.go: running the program
+## 3. run/run.go: running the program
 
 `Target` is what we run; `Result` is what happened.
 
-`exec` starts the program with Go's `os/exec`. Its output goes to your terminal as
+`execProgram` starts the program with Go's `os/exec`. Its output goes to your terminal as
 usual, and a copy of stderr (and of stdout for npm, make and similar tools, which
-print errors there) goes into a `tail`: a buffer that keeps the last 256-512 KB,
+print errors there) goes into a `Tail`: a buffer that keeps the last 256-512 KB,
 since errors are nearly always at the end.
 
-For Python, `exec` also puts `hook.py` on PYTHONPATH as `sitecustomize`, a file
+For Python, `execProgram` also puts `hook.py` on PYTHONPATH as `sitecustomize`, a file
 Python runs at startup. On a crash, the hook saves the local variables of the
 crashing line to a JSON file, which is how unbotch can say "`i` was 7".
 
 Go idea: **goroutines and channels**. `go func() { ... }()` runs a function at the
-same time as the rest. `exec` starts two while the program runs: one for Ctrl+C,
+same time as the rest. `execProgram` starts two while the program runs: one for Ctrl+C,
 one for the watcher (next section). A channel (`done := make(chan struct{})`) is
 how they're told to stop: `close(done)` wakes everyone waiting on `<-done`.
-`exec` then waits on `<-watched`, so nothing the watcher prints can appear after
+`execProgram` then waits on `<-watched`, so nothing the watcher prints can appear after
 the program's end.
 
 On Windows npm, pnpm and yarn are .cmd files. After Ctrl+C their cmd.exe asks
@@ -75,14 +85,14 @@ On Windows npm, pnpm and yarn are .cmd files. After Ctrl+C their cmd.exe asks
 ends it. It goes by what is still running, not by the question's words, which
 depend on Windows' language.
 
-Go idea: **mutex**. The watcher reads the `tail` while the program writes to it.
+Go idea: **mutex**. The watcher reads the `Tail` while the program writes to it.
 Two goroutines touching the same memory at once is a data race, so every access
 takes `t.mu.Lock()` first. `go test -race` checks for races; see [reference.md](reference.md#build-and-test).
 
 Go idea: **go:embed**. The line `//go:embed hook.py` above `var pyHook string`
 puts hook.py's text into the program when it's built, so unbotch is a single file.
 
-## 4. watch.go and live.go: while it runs
+## 4. run/watch.go and run/live.go: while it runs
 
 `watch` wakes up every second while the program runs:
 
@@ -91,26 +101,26 @@ puts hook.py's text into the program when it's built, so unbotch is a single fil
 - If the new lines match `liveTrigger` (nodemon crashes, failed builds, refused
   connections, database errors), it diagnoses them with `liveDiagnosis` and prints
   the result once per cause. With `-y` and a safe fix, it stops our own program
-  (`stopTree`) and returns, so the loop can apply the fix and restart.
+  (`StopTree`) and returns, so the loop can apply the fix and restart.
 - When unbotch picked the command itself and stderr is a terminal, it reports the
   program's address (`ownPorts`) or that it's still quiet after 15 seconds.
 
 `ownPorts` needs the program's whole process tree: `go run` starts the real program
-as a child of `go`. That's `procTree`, which comes in two files: proctree_windows.go
+as a child of `go`. That's `ProcTree`, which comes in two files in checks: proctree_windows.go
 and proctree_other.go.
 
 Go idea: **build constraints**. A file ending in `_windows.go` is only compiled on
 Windows. A file starting with the line `//go:build !windows` is compiled
-everywhere else. Both define `procTree`, and exactly one of them is in each build.
+everywhere else. Both define `ProcTree`, and exactly one of them is in each build.
 The same goes for bind_windows.go and bind_other.go.
 
-## 5. diagnose.go: the rules
+## 5. rules/diagnose.go: the rules
 
 A rule is a function with this shape:
 
     type rule func(t *Target, r *Result) *Diagnosis
 
-It reads the output and returns a Diagnosis, or `nil` ("not mine"). `diagnose`
+It reads the output and returns a Diagnosis, or `nil` ("not mine"). `Diagnose`
 builds a list of rules (some for every language, then the language's own) and
 returns the first answer. If none answers, it says "I don't recognise this error,
 so I won't guess".
@@ -119,23 +129,24 @@ Rules check their guess on the machine before saying it. `refused` connects to t
 address itself. `portRule` asks the system which process holds the port. The DNS
 rule looks the name up again. That's what the `checked` lines in the output are.
 
-`where` finds the line of your own code in a stack trace. `userFile` decides what
+`Where` finds the line of your own code in a stack trace. `UserFile` decides what
 counts as yours: inside the current folder, not in node_modules or site-packages.
 
-Go idea: **regular expressions**. Most rules use `find(pattern, text)`, which
+Go idea: **regular expressions**. Most rules use `checks.Find(pattern, text)`, which
 returns the parts in `(...)` groups, or `nil`. Patterns are written in backticks
 (`` `like this` ``), Go's raw strings, so backslashes don't need doubling.
 
-## 6. languages.go and more_rules.go: rules per language
+## 6. rules/python.go, node.go and the rest: rules per language
 
-languages.go has the first rules for Python, Node, Go, Java, C and Rust. more_rules.go
-adds groups: `nodeMore`, `dbRules`, `netRules`, `dockerRules`, `goMore`,
-`pythonMore`, `javaMore`. Each `if` in them is one rule, written from real error
+Each language has its own file: python.go, node.go, go.go, java.go, c.go and rust.go.
+db.go, net.go and docker.go hold the rules for databases, the network and Docker, whatever
+the language. Many files have two functions, like `pythonRules` and `pythonMore`: `Diagnose`
+says in which order they're asked. Each `if` in them is one rule, written from real error
 text that its test case in more_rules_test.go repeats.
 
-## 7. probe.go, stop.go and bind_*.go: ports and processes
+## 7. checks/probe.go, stop.go and bind_*.go: ports and processes
 
-`explainPort` says why a port can't be opened: who holds it (`portOwner` reads
+`ExplainPort` says why a port can't be opened: who holds it (`portOwner` reads
 netstat, /proc or lsof), whether that's another copy of the same program
 (`progNames`), Docker, a Windows service, or a range Windows reserved.
 `describeOwner` turns that into advice and, when it's safe to ask, a fix that stops
@@ -147,14 +158,14 @@ that started unbotch.
 ports and binds without listening, because listening on the network makes Windows
 Firewall ask the user about unbotch.
 
-## 8. ui.go: what you see
+## 8. checks/diagnosis.go and term: what you see
 
-`Diagnosis` and `Fix` are defined here, and `print` turns a Diagnosis into the
+`Diagnosis` and `Fix` are defined in checks/diagnosis.go, and `Print` turns a Diagnosis into the
 `Why it failed:` block with the code snippet, `checked` and `try` lines.
 Everything unbotch says goes to stderr, so your program's stdout can still be
 piped.
 
-`isTTY` (tty_windows.go, tty_other.go) says whether a file is a terminal, which
+The rest is in term. `IsTTY` (tty_windows.go, tty_other.go) says whether a file is a terminal, which
 decides whether questions are asked and colours used. On Windows it asks
 `GetConsoleMode`, which only works on a real console. Comparing with NUL, as on
 Linux and macOS, doesn't work there: Go gives a console and NUL the same empty
@@ -162,15 +173,15 @@ file ID. `coloursWork` (color_windows.go) switches on escape codes in the consol
 which a classic console window has off. If Windows refuses (the legacy console,
 or Windows before 10), colours stay off.
 
-## 9. report.go: unbotch report
+## 9. run/report.go: unbotch report
 
-`report` runs the program once without fixing anything, builds the text
+`Report` runs the program once without fixing anything, builds the text
 (`reportText`) and passes it through `redact`, which takes out secrets and
 personal details. See the comments on `redact` for the list.
 
-## 10. plan.go and scan.go: unbotch plan and init
+## 10. plan/plan.go and scan.go: unbotch plan and init
 
-`scanProject` walks the project up to 3 folders deep and asks each detector
+`ScanProject` walks the project up to 3 folders deep and asks each detector
 (`scanNode`, `scanGo`, `scanPython`, `scanJava`, `scanRust`, `scanC`) about each
 folder. A detector returns the parts it found, or says the folder is a library.
 Every guess is stored with where it came from (`p.guess("port", "server/.env PORT")`).
@@ -183,18 +194,21 @@ Then:
 A part's `Setup` holds one-time steps (from scripts, migrations folders, or commands in
 the README's code blocks), and `Port` plus `MorePorts` its ports.
 
-plan.go holds the `Plan` type, `RunMD` (writing RUN.md), `parseRunMD` (reading it
+plan.go holds the `Plan` type, `RunMD` (writing RUN.md), `ParseRunMD` (reading it
 back, with line numbers in errors) and the `plan` and `init` commands. Nothing here
 runs anything from the project: it only reads files.
 
-## 11. ask.go: questions
+## 11. term/ask.go: questions
 
 Every yes/no question goes through one small interface:
 
-    type asker interface { confirm(question string) answer }
+    type asker interface {
+        Confirm(question string) Answer
+        Wait(msg string) bool
+    }
 
-Go idea: **interfaces**. Any type with a `confirm` method is an `asker`. In real use
-it's `terminal`, which reads a line from your keyboard. When unbotch up runs a part,
+Go idea: **interfaces**. Any type with these methods is an `asker`. In real use
+it's `Terminal`, which reads a line from your keyboard. When unbotch up runs a part,
 it's `parentAsker`, which sends the question to unbotch up and reads the answer
 back. Tests use a terminal fed from a string. The code that asks never knows which
 it has.
@@ -203,85 +217,85 @@ it has.
 
 In reading order:
 
-- **up.go**: `upCommand` loads the plan (`loadPlan`: RUN.md, or a scan), picks the
+- **up/up.go**: `UpCommand` loads the plan (`loadPlan`: RUN.md, or a scan), picks the
   parts, puts them in `after` order (`upOrder`), and prints the steps for `-n`.
-- **trust.go**: `askTrust` shows the commands and asks; the answer is a line in
+- **plan/trust.go**: `AskTrust` shows the commands and asks; the answer is a line in
   `trusted.txt` in your config folder: the plan's SHA-256 hash and the folder.
 - **Ready without a port**: `watchReady` waits for `programRunning`, a process in the
   part's tree that isn't unbotch, a shell or a Go build tool (`notTheProgram`,
-  using `procTreeNames`), then 3 more seconds. This can't work for Node: npm and the
+  using `ProcTreeNames`), then 3 more seconds. This can't work for Node: npm and the
   build it runs are both `node`, so `npm run build && node worker.js` counts as
   ready while it builds. [reference.md](reference.md#up) says to add a port or a `build` line instead.
-- **upcheck.go**: `checkPart`: tools, ports, .env, databases. A busy port goes to
-  `fixBusyPort`, which offers another port (when `readsPort` finds the part reading
+- **up/upcheck.go**: `checkPart`: tools, ports, .env, databases. A busy port goes to
+  `fixBusyPort`, which offers another port (when `ReadsPort` finds the part reading
   PORT) and `stopFix`, asking each time even under -y. When `pointsAt` finds other
   parts' files or env lines naming the busy port, `stopFix` goes first, and the move
   second, with that warning. `emptyInBoth` lists
-  .env values the user is meant to fill in; `questions.wait` waits for Enter.
-  Each warning goes through `warn`, so the summary line can count them.
-  `howToStart` reads the compose file to say how to start a database.
-- **upsteps.go**: `preparePart`: install (only when `needsInstall` says the lock file
+  .env values the user is meant to fill in; `term.Questions.Wait` waits for Enter.
+  Each warning goes through `Warn`, so the summary line can count them.
+  `HowToStart` reads the compose file to say how to start a database.
+- **up/upsteps.go**: `preparePart`: install (only when `needsInstall` says the lock file
   changed), setup steps (asked once each), build, test. State lives in
   `marker` files in the config folder.
-- **upmany.go**: `startParts` runs the parts. Each `running` part has two channels:
+- **up/upmany.go**: `startParts` runs the parts. Each `running` part has two channels:
   `ready` closes when its port answers, `stopped` when it ends. A part with `after`
   waits on its dependency's channels with `select`, which waits on whichever
   happens first: ready, stopped, Ctrl+C, or 60 seconds. `pump` labels each output
   line and passes questions to the `broker`, whose mutex makes sure only one
   question is on screen at a time.
-- **uprun.go**: `childUnbotch` builds the command that runs a part as its own
+- **up/uprun.go**: `childUnbotch` builds the command that runs a part as its own
   unbotch; `stopChild` gives it 5 seconds after Ctrl+C, then ends its tree.
-- **job_windows.go**, **job_other.go**, **pdeath_linux.go**: what makes the programs
+- **up/job_windows.go**, **up/job_other.go**, **up/pdeath_linux.go**: what makes the programs
   stop if unbotch up is killed. Go idea: `syscall.NewLazyDLL` calls a Windows
   function Go has no wrapper for, here `CreateJobObjectW`.
 
 ## 13. Services: what a part needs, and starting them
 
-- **needs.go**: `findNeeds` gives a part's needs, each with its port and where it
+- **plan/needs.go**: `FindNeeds` gives a part's needs, each with its port and where it
   was found:
   - addresses in its .env (`addressesIn` skips any `user:pass@`; `X_HOST` and
     `X_PORT` pairs count);
   - default addresses in its source (`sourceAddresses`);
   - its packages, at the usual port, unless an address already places them.
 
-  Remote hosts are kept apart. `composeFiles` finds compose files from a part's
+  Remote hosts are kept apart. `ComposeFiles` finds compose files from a part's
   folder up to the root; `readCompose` reads their services, ports and
   depends_on, working out `${VAR:-default}` as Compose does (`expandVar`).
-  `portMismatches` names both files and lines when the app and compose disagree,
+  `PortMismatches` names both files and lines when the app and compose disagree,
   and the .env line that fixes it.
-- **dualbind.go**: on Windows, `doubleHeld` reads `netstat -ano` for a port held by
+- **checks/dualbind.go**: on Windows, `DoubleHeld` reads `netstat -ano` for a port held by
   two programs on different addresses.
-- **remote.go**: `remoteState` tries a remote host once, within 3 seconds, and
+- **services/remote.go**: `remoteState` tries a remote host once, within 3 seconds, and
   `dialState` words what went wrong.
-- **services.go**: `planStarts` picks how to start each missing service: compose,
+- **services/services.go**: `planStarts` picks how to start each missing service: compose,
   a Windows service, or a new container (`containerLogin` reads login details from
   the .env line, to pass by name). `composeFor` picks the compose service that
   publishes the app's port; `fill` works out everything Compose will start with
   it (depends_on all the way down, and one-time helpers), all named in the
   question. Compose runs with `--no-recreate`.
-- **servicesrun.go**: `startServices` looks at what exists (`keepExisting`), asks,
+- **services/servicesrun.go**: `StartServices` looks at what exists (`keepExisting`), asks,
   waits for Docker, starts, waits until each accepts commands (`waitReady`), tries
   the app's login on its own containers, and returns the container ids it
   started. An existing container on another port is left alone, and `cantUse`
   says what to do, with `keptOnRecreate` naming what a recreate would delete.
   `startContainer` won't touch a container or volume with its name that it
-  didn't make (the made-by=unbotch label). `stopServices` stops those ids, and
+  didn't make (the made-by=unbotch label). `StopServices` stops those ids, and
   nothing else: `docker compose stop` would also stop what depends on them.
   `svcRun` records each start before Docker is asked; `startParts` catches Ctrl+C
-  from the start, and during setup `interrupt` waits for a start under way, ends
+  from the start, and during setup `Interrupt` waits for a start under way, ends
   the waits, and stops what was recorded. `existingContainer` lets the advice
-  (`howToStart`, `replacedByPortChange`, `dockerCost`) say when a command would
+  (`HowToStart`, `replacedByPortChange`, `dockerCost`) say when a command would
   replace a container that exists.
 
 ## 14. When it runs, and when no rule knows
 
-- **watch.go**: `triggerWindows` explains each new error line on its own, so a
+- **run/watch.go**: `triggerWindows` explains each new error line on its own, so a
   second error isn't hidden behind the first.
-- **advice.go**: `programSuggests` finds commands the program itself tells you to
+- **rules/advice.go**: `programSuggests` finds commands the program itself tells you to
   run, from tools a project uses only.
-- **patterns.go**: `patternRules` explains families of problems worded many ways
+- **rules/patterns.go**: `patternRules` explains families of problems worded many ways
   (can't reach the database, SRV lookups, ES modules, Windows npm scripts, ...).
-- **lastgood.go**: after a run that works, `recordGood` keeps a snapshot in the
+- **run/lastgood.go**: after a run that works, `recordGood` keeps a snapshot in the
   config folder; `diagnoseWithChanges` adds, when no rule knows an error, the
   first error line and `changesSince` that run.
 
@@ -291,14 +305,16 @@ Go idea: **tests**. Files ending in `_test.go` are only built by `go test`. Each
 `func TestXxx(t *testing.T)` is a test; `t.Errorf` marks it failed and carries on,
 and `t.Fatalf` stops it.
 
-- `TestMain` in unbotch_test.go builds the real unbotch once. Most tests then run
-  it on a small made-up project (`setup` writes the files into a temp folder) and
+- `testkit.Main`, called by every package's `TestMain`, puts a stand-in docker that always
+  fails first on PATH, so no test reaches a real Docker. docker_hidden_test.go fails if a
+  package leaves it out. `testkit.Bin` builds the real unbotch once per package. Many tests
+  run it on a small made-up project (`testkit.Setup` writes the files into a temp folder) and
   check its output, like a user would see it.
 - `cases` is a table of broken programs with what the output must and mustn't say.
-- more_rules_test.go feeds real error text straight to `diagnose`.
+- more_rules_test.go feeds real error text straight to `Diagnose`.
 - scan_test.go and scanfix_test.go scan made-up projects.
-- ask_test.go answers questions through a terminal reading a string, and gives the
-  loop a fake `runner`, so it can be tested without running programs.
+- loop_test.go answers questions through a terminal reading a string, and gives the
+  loop a fake `Runner`, so it can be tested without running programs.
 - prove_test.go starts the two projects in `testdata/` with unbotch up, in the
   situations that go wrong, and checks that nothing is left behind after each stop.
 - console_windows_test.go and console_ctrlc_windows_test.go run unbotch in a real
@@ -307,7 +323,7 @@ and `t.Fatalf` stops it.
   question with yes and no, colours (also with escape codes off, as in a classic
   window), and Ctrl+C with npm and pnpm.
 - needs_test.go and services*_test.go use made-up projects and a fake docker
-  (testdata/fakedocker) that logs every call. realservices_linux_test.go runs real
+  (internal/testkit/testdata/fakedocker) that logs every call. realservices_linux_test.go runs real
   databases, and a made-up project with a compose file, only in CI on Linux.
 - break_test.go breaks one thing per case and scores unbotch: FIXED, EXPLAINED,
   DOESN'T KNOW or WRONG. It runs only in CI, since it answers questions itself.
