@@ -11,7 +11,7 @@ import (
 // naming all it covers, with its one-shot helpers, and a port variable for this run when the
 // app expects another port. The rest: a new container, for the four databases unbotch knows.
 func TestPlanStarts(t *testing.T) {
-	root := gumbo(t, map[string]string{
+	root := testkit.Gumbo(t, map[string]string{
 		"worker/package.json": `{"name":"worker","dependencies":{"pg":"8","ioredis":"5","kafkajs":"2"}}`,
 	})
 	missing := []need{

@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -389,28 +388,6 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	}
 }
 
-// realCompose writes a project whose api part needs redis on port app, with this compose file,
-// and removes its containers and volumes at the end (CI only).
-func realCompose(t *testing.T, name, compose string, app int) (root string, parts []*upPart, dc func(args ...string) string) {
-	root = filepath.Join(t.TempDir(), name+"-"+strconv.Itoa(app))
-	os.MkdirAll(filepath.Join(root, "api"), 0o755)
-	file := filepath.Join(root, "docker-compose.yml")
-	os.WriteFile(file, []byte(compose), 0o644)
-	os.WriteFile(filepath.Join(root, "api", "package.json"), []byte(`{"name":"api"}`), 0o644)
-	os.WriteFile(filepath.Join(root, "api", ".env"), []byte("REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n"), 0o644)
-	parts = []*upPart{{Part: &Part{Name: "api", Folder: "api", Run: "node a.js"}, kind: "node", dir: filepath.Join(root, "api"), root: root}}
-	dc = func(args ...string) string {
-		t.Helper()
-		out, err := exec.Command("docker", append([]string{"compose", "-f", file}, args...)...).CombinedOutput()
-		if err != nil {
-			t.Fatalf("docker compose %s: %v\n%s", strings.Join(args, " "), err, out)
-		}
-		return strings.TrimSpace(string(out))
-	}
-	t.Cleanup(func() { exec.Command("docker", "compose", "-f", file, "down", "-v").Run() })
-	return root, parts, dc
-}
-
 // Ctrl+C in a real terminal while unbotch up is starting services: while it waits for one to be
 // ready, and while docker compose itself is still working with only some started. Either way,
 // what this run started is stopped.
@@ -477,46 +454,6 @@ func TestRealCtrlCWhileStartingServices(t *testing.T) {
 				t.Errorf("started by this run, still running after Ctrl+C:\n%s", ps)
 			}
 		})
-	}
-}
-
-// What unbotch up's checks say, followed as written where there's no warning beside it, must
-// keep the existing container and what's inside it.
-func TestRealAdviceKeepsExisting(t *testing.T) {
-	realDocker(t)
-	have, want := testkit.FreePort(t), testkit.FreePort(t)
-	root, parts, dc := realCompose(t, "advice", testkit.KeepCompose(have), want)
-	dc("up", "-d")
-	cache := dc("ps", "-a", "-q", "cache")
-	dc("exec", "cache", "sh", "-c", "echo kept > /marker")
-	dc("stop")
-	withInput(t, "")
-	out := testkit.CaptureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
-	t.Logf("the checks said:\n%s", out)
-	lines := strings.Split(out, "\n")
-	for i, l := range lines {
-		near := strings.Join(lines[i:min(i+3, len(lines))], "\n")
-		if strings.Contains(near, "Warning") || strings.Contains(near, "already exists") {
-			continue // the user is told what it costs
-		}
-		if m := regexp.MustCompile(`add this line to (\S+) \(the \.env beside \S+\): (\w+=\d+)`).FindStringSubmatch(l); m != nil {
-			f, _ := os.OpenFile(filepath.Join(root, m[1]), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-			f.WriteString(m[2] + "\n")
-			f.Close()
-		}
-		for _, c := range regexp.MustCompile(`docker compose[^()\n]*?(?:\s\(in |$)`).FindAllString(l, -1) {
-			c = strings.TrimSuffix(strings.TrimSpace(c), " (in")
-			t.Logf("following: %s", c)
-			sh := exec.Command("sh", "-c", c)
-			sh.Dir = root
-			sh.CombinedOutput()
-		}
-	}
-	if id := dc("ps", "-a", "-q", "cache"); id != cache {
-		t.Fatalf("following the advice replaced cache (%s, was %s)", id, cache)
-	}
-	if b, err := exec.Command("docker", "cp", cache+":/marker", "-").CombinedOutput(); err != nil || !strings.Contains(string(b), "kept") {
-		t.Fatalf("following the advice lost the data inside cache: %v %s", err, b)
 	}
 }
 

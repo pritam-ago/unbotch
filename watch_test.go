@@ -2,10 +2,7 @@ package main
 
 import (
 	"net"
-	"os"
 	"os/exec"
-	"path/filepath"
-	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -93,20 +90,5 @@ func TestEnvHint(t *testing.T) {
 	}
 	if h := envHint(&Target{}, "log: started SMTP_HOST client\n", env); h != "" {
 		t.Errorf("no missing word: got %q", h)
-	}
-}
-
-// A venv made by MSYS2's or Cygwin's Python keeps python in bin, even on Windows.
-func TestVenvPythonInBin(t *testing.T) {
-	exe := filepath.Join(".venv", "bin", "python")
-	if runtime.GOOS == "windows" {
-		exe += ".exe"
-	}
-	dir := testkit.Setup(t, map[string]string{exe: ""})
-	wd, _ := os.Getwd()
-	os.Chdir(dir)
-	defer os.Chdir(wd)
-	if got := venvPython(); got == "" || filepath.Base(filepath.Dir(got)) != "bin" {
-		t.Errorf("got %q", got)
 	}
 }

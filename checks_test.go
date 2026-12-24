@@ -1,12 +1,10 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -114,54 +112,6 @@ func TestDockerDownOnlyWhenItIs(t *testing.T) {
 		if got := dockerDown(); !strings.Contains(got, c.want) {
 			t.Errorf("Docker said %q: got %q, want %q", c.said, got, c.want)
 		}
-	}
-}
-
-// Looking a name up again: "doesn't resolve" only when the answer is that it doesn't exist.
-func TestLookupAgainThreeAnswers(t *testing.T) {
-	old := lookupHost
-	defer func() { lookupHost = old }()
-	testkit.InDir(t, t.TempDir())
-	for _, c := range []struct {
-		name string
-		err  error
-		want string
-		not  string
-	}{
-		{"it exists now", nil, "resolves now", "doesn't resolve"},
-		{"it doesn't exist", &net.DNSError{Err: "no such host", Name: "db.example.test", IsNotFound: true}, "doesn't resolve on this machine either", "couldn't look it up"},
-		{"no answer", &net.DNSError{Err: "i/o timeout", Name: "db.example.test", IsTimeout: true}, "I couldn't look it up here either", "doesn't resolve"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			lookupHost = func(context.Context, string) ([]string, error) { return []string{"10.0.0.1"}, c.err }
-			if c.err != nil {
-				lookupHost = func(context.Context, string) ([]string, error) { return nil, c.err }
-			}
-			d := netRules(&Target{}, &Result{out: "Error: getaddrinfo ENOTFOUND db.example.test\n"})
-			s := diagText(d)
-			if !strings.Contains(s, c.want) || strings.Contains(s, c.not) {
-				t.Errorf("want %q, not %q:\n%s", c.want, c.not, s)
-			}
-		})
-	}
-}
-
-// When the tool that finds a port's owner can't run, unbotch doesn't know who has the port:
-// it mustn't say that nobody does.
-func TestPortOwnerCouldntCheck(t *testing.T) {
-	if runtime.GOOS == "linux" {
-		t.Skip("on Linux the owner comes from /proc, not a tool")
-	}
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
-	t.Setenv("PATH", t.TempDir()) // no netstat, no lsof
-	d := explainPort(l.Addr().(*net.TCPAddr).Port, nil)
-	s := diagText(d)
-	if strings.Contains(s, "no process is listening") || !strings.Contains(s, "couldn't find out which program has it") {
-		t.Errorf("unknown owner told as no owner:\n%s", s)
 	}
 }
 

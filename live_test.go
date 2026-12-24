@@ -122,3 +122,38 @@ func TestLiveHealthyIsQuiet(t *testing.T) {
 		t.Errorf("exit %d\n%s", code, out)
 	}
 }
+
+// Two refused connections to different addresses, a few lines apart: each gets its own
+// explanation while the program runs.
+func TestLiveSecondRefusedAddress(t *testing.T) {
+	if !has("node") {
+		t.Skip("node not installed")
+	}
+	a, b := testkit.FreePort(t), testkit.FreePort(t)
+	dir := testkit.Setup(t, map[string]string{"app.js": "console.error('S3 error: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(a) + "')\n" +
+		"setTimeout(() => console.error('MongooseServerSelectionError: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(b) + "'), 2500)\n" +
+		"setTimeout(() => process.exit(0), 5000)\n"})
+	out, _, _ := testkit.RunIn(t, dir, "app.js")
+	for _, p := range []int{a, b} {
+		if !strings.Contains(out, "it couldn't connect to 127.0.0.1:"+strconv.Itoa(p)) {
+			t.Errorf("no explanation for port %d:\n%s", p, out)
+		}
+	}
+}
+
+// The live diagnosis names the setting the code passes to mongoose.connect, and the sample that
+// lists it.
+func TestMongooseUndefinedAddress(t *testing.T) {
+	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`,
+		"index.js":            "const mongoose = require('mongoose')\nmongoose.connect(process.env.MONGO_URL)\n",
+		"backend/.env.sample": "MONGO_URL=\n"}))
+	text := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "index.js"}}, &Result{exit: 1, out: testkit.MongooseUndefined + "\n"}))
+	for _, w := range []string{"database address is undefined", "MONGO_URL", "backend/.env.sample"} {
+		if !strings.Contains(text, w) {
+			t.Errorf("missing %q:\n%s", w, text)
+		}
+	}
+	if d := liveDiagnosis(&Target{Lang: "node"}, testkit.MongooseUndefined+"\n"); d == nil {
+		t.Errorf("seen while it runs too")
+	}
+}

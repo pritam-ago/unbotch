@@ -2,15 +2,10 @@ package main
 
 import (
 	"fmt"
-	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"syscall"
 	"testing"
-	"time"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -29,61 +24,6 @@ func goServer(t *testing.T, p int) string {
 		t.Fatal(err)
 	}
 	return dir
-}
-
-// startUp starts unbotch up in dir and waits until out says ready.
-func startUp(t *testing.T, dir string, attr *syscall.SysProcAttr, args ...string) (*exec.Cmd, *tail) {
-	return startUpUntil(t, dir, attr, " ready ", args...)
-}
-
-// startUpUntil starts unbotch up in dir and waits until out has until.
-func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until string, args ...string) (*exec.Cmd, *tail) {
-	var out tail
-	c := exec.Command(testkit.Bin(), append([]string{"up"}, args...)...)
-	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, &out, &out, attr
-	c.WaitDelay = 5 * time.Second // a leftover holding the output open mustn't hang the test
-	if err := c.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { stopTree(c.Process.Pid) })
-	for i := 0; i < 900; i++ {
-		if b, _ := out.snapshot(); strings.Contains(string(b), until) {
-			tree := procTree(c.Process.Pid) // whatever happens next, these are this test's to stop
-			t.Cleanup(func() {
-				for pid := range tree {
-					if p, err := os.FindProcess(pid); err == nil && testkit.Alive(pid) {
-						p.Kill()
-					}
-				}
-			})
-			return c, &out
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	b, _ := out.snapshot()
-	t.Fatalf("no %q after 90s:\n%s", until, b)
-	return nil, nil
-}
-
-// leftovers waits up to 10s for the tree's processes and the port to be gone, and says what's left.
-func leftovers(tree map[int]bool, port int) []string {
-	var left []string
-	for i := 0; i < 100; i++ {
-		left = nil
-		for pid := range tree {
-			if testkit.Alive(pid) {
-				left = append(left, "PID "+strconv.Itoa(pid))
-			}
-		}
-		if listening("127.0.0.1:" + strconv.Itoa(port)) {
-			left = append(left, "port "+strconv.Itoa(port))
-		}
-		if len(left) == 0 {
-			return nil
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	return left
 }
 
 // If unbotch up is killed, everything it started stops too.
@@ -121,22 +61,4 @@ func TestUpInterrupted(t *testing.T) {
 	if left := leftovers(tree, p); left != nil || !strings.Contains(string(b), "stopped") {
 		t.Errorf("left behind: %v\n%s", left, b)
 	}
-}
-
-// newUpCmd makes an unbotch up in dir, in its own process group, writing to out.
-func newUpCmd(dir string, out *tail) *exec.Cmd {
-	c := exec.Command(testkit.Bin(), "up")
-	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, out, out, testkit.NewGroup()
-	c.WaitDelay = 5 * time.Second
-	return c
-}
-
-// listenOn holds a port on 127.0.0.1 for the test, as another program would.
-func listenOn(t *testing.T, port int) interface{ Close() error } {
-	l, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { l.Close() })
-	return l
 }

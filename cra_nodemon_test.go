@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
@@ -31,15 +30,5 @@ func TestTestStepOnlyWithTests(t *testing.T) {
 				t.Errorf("test %q, want %q", got, c.want)
 			}
 		})
-	}
-}
-
-// nodemon's own line about what it starts isn't the program's advice; real advice still is.
-func TestNodemonLineIsNotAdvice(t *testing.T) {
-	if got := programSuggests("[BACKEND] [nodemon] starting `npx tsx server.ts`\n[nodemon] watching path(s): *.*\n"); len(got) != 0 {
-		t.Errorf("nodemon's own lines: %q", got)
-	}
-	if got := programSuggests("Is MongoDB running? `docker compose up -d` starts one locally.\n"); strings.Join(got, "") != "docker compose up -d" {
-		t.Errorf("real advice: %q", got)
 	}
 }

@@ -22,7 +22,7 @@ func TestConsoleCtrlCWhileStartingServices(t *testing.T) {
 		{"compose still working", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			state := fakeDocker(t)
+			state := testkit.FakeDocker(t)
 			app := testkit.FreePort(t)
 			runmd := "# x\n\n## app\n- folder: .\n- run: node app.js\n- needs: redis:" + strconv.Itoa(app) + "\n"
 			dir := testkit.Setup(t, map[string]string{"RUN.md": runmd, "package.json": `{"name":"x"}`,

@@ -83,15 +83,6 @@ func TestComposeStartsWithDependencies(t *testing.T) {
 	}
 }
 
-// depends_on is read wherever it is in a service, after ports too.
-func TestComposeDependsOnAfterPorts(t *testing.T) {
-	root := testkit.Setup(t, map[string]string{"docker-compose.yml": testkit.KeepCompose(6379)})
-	svcs := readCompose(filepath.Join(root, "docker-compose.yml"))
-	if len(svcs) != 2 || svcs[1].Name != "cache" || len(svcs[1].DependsOn) != 1 || svcs[1].DependsOn[0] != "helperdb" || len(svcs[1].Ports) != 1 {
-		t.Errorf("cache depends on helperdb: %+v", svcs)
-	}
-}
-
 // Two services of one kind: the one that publishes the app's port meets the need, not the first.
 func TestComposeForPrefersThePublishedPort(t *testing.T) {
 	root := testkit.Setup(t, map[string]string{"docker-compose.yml": "services:\n" +

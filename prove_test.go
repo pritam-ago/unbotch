@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -68,42 +67,6 @@ func goProject(t *testing.T, extra map[string]string) (dir string, api, web int)
 	return copyProject(t, "goservices", vars), api, web
 }
 
-// noneLeft waits up to 10s for the tree's processes and the ports to be gone; it says what's left.
-func noneLeft(tree map[int]bool, ports ...int) []string {
-	var left []string
-	for i := 0; i < 100; i++ {
-		left = nil
-		for pid := range tree {
-			if testkit.Alive(pid) {
-				left = append(left, "PID "+strconv.Itoa(pid))
-			}
-		}
-		for _, p := range ports {
-			if listening("127.0.0.1:" + strconv.Itoa(p)) {
-				left = append(left, "port "+strconv.Itoa(p))
-			}
-		}
-		if left == nil {
-			return nil
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	return left
-}
-
-// stopUp interrupts unbotch up like Ctrl+C, and says what's left behind.
-func stopUp(t *testing.T, up interface {
-	Wait() error
-}, pid int, ports ...int) []string {
-	time.Sleep(time.Second) // let late children start, so they're in the snapshot
-	tree := procTree(pid)
-	if err := testkit.Interrupt(pid); err != nil {
-		t.Skip("can't send Ctrl+C here: ", err)
-	}
-	up.Wait()
-	return noneLeft(tree, ports...)
-}
-
 func TestProveCleanStart(t *testing.T) {
 	dir, api, web := goProject(t, nil)
 	up, out := startUpUntil(t, dir, testkit.NewGroup(), "web        ready")
@@ -118,7 +81,7 @@ func TestProveCleanStart(t *testing.T) {
 
 func TestProvePortInUse(t *testing.T) {
 	dir, api, web := goProject(t, nil)
-	holder := listenOn(t, api)
+	holder := testkit.ListenOn(t, api)
 	up, out := startUpUntil(t, dir, testkit.NewGroup(), "web        skipped")
 	text := waitOut(t, out, "port "+strconv.Itoa(api)+" is busy", "api stopped, so worker isn't started")
 	if strings.Contains(text, "api        run") {
@@ -228,25 +191,6 @@ func TestProveExpressVite(t *testing.T) {
 	if left := stopUp(t, up, up.Process.Pid, server, client); left != nil {
 		t.Errorf("left behind: %v", left)
 	}
-}
-
-// startUpLong is startUpUntil with time for npm install: 5 minutes.
-func startUpLong(t *testing.T, dir, until string) (*exec.Cmd, *tail) {
-	var out tail
-	c := newUpCmd(dir, &out)
-	if err := c.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { stopTree(c.Process.Pid) })
-	for i := 0; i < 3000; i++ {
-		if b, _ := out.snapshot(); strings.Contains(string(b), until) {
-			return c, &out
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	b, _ := out.snapshot()
-	t.Fatalf("no %q after 5 minutes:\n%s", until, b)
-	return nil, nil
 }
 
 // Start and stop each project many times (UNBOTCH_SOAK=20), counting clean stops: no process

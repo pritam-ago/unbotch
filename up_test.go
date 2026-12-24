@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -84,17 +83,6 @@ func TestUpChecks(t *testing.T) {
 	}
 	if stop := checkPart(part("tool", "nosuchtool-xyz serve", 0), nil, taken); !strings.Contains(stop, "nosuchtool-xyz isn't installed") {
 		t.Errorf("missing tool: %q", stop)
-	}
-}
-
-// What a database that isn't answering gets told: how to start it, nothing started.
-func TestHowToStart(t *testing.T) {
-	dir := testkit.Setup(t, map[string]string{"docker-compose.yml": "services:\n  db:\n    image: postgres:16\n    ports:\n      - \"5432:5432\"\n"})
-	if h := howToStart(dir, need{Service: "postgres", Port: 5432}); !strings.Contains(h, "docker compose up -d --no-recreate db") {
-		t.Errorf("with a compose file: %q", h)
-	}
-	if h := howToStart(t.TempDir(), need{Service: "postgres", Port: 5432}); h == "" || strings.Contains(h, "docker compose") {
-		t.Errorf("without one: %q", h)
 	}
 }
 
@@ -221,18 +209,6 @@ func TestUpBusyPortFixes(t *testing.T) {
 			}
 		})
 	}
-}
-
-// typing is someone at a terminal: each Read is the next thing they do.
-type typing []func() string
-
-func (t *typing) Read(b []byte) (int, error) {
-	if len(*t) == 0 {
-		return 0, io.EOF
-	}
-	s := (*t)[0]()
-	*t = (*t)[1:]
-	return copy(b, s), nil
 }
 
 // Empty values in .env that .env.example leaves empty too: list the names, never the values,

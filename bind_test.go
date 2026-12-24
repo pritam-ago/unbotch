@@ -3,6 +3,7 @@ package main
 import (
 	"net"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -56,5 +57,24 @@ func TestBindErr(t *testing.T) {
 	ns, _ := quiet(5*time.Second, nil, "netstat", "-ano")
 	if _, busy := netstatListening(ns)[r]; !busy && bindErr(r) == nil {
 		t.Errorf("port %d is in a reserved range, but bindErr says it's free", r)
+	}
+}
+
+// When the tool that finds a port's owner can't run, unbotch doesn't know who has the port:
+// it mustn't say that nobody does.
+func TestPortOwnerCouldntCheck(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("on Linux the owner comes from /proc, not a tool")
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	t.Setenv("PATH", t.TempDir()) // no netstat, no lsof
+	d := explainPort(l.Addr().(*net.TCPAddr).Port, nil)
+	s := diagText(d)
+	if strings.Contains(s, "no process is listening") || !strings.Contains(s, "couldn't find out which program has it") {
+		t.Errorf("unknown owner told as no owner:\n%s", s)
 	}
 }

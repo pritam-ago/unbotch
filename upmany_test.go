@@ -32,25 +32,6 @@ func serve(port int) string {
 	return fmt.Sprintf("\tprintln(\"serving\")\n\thttp.ListenAndServe(\"127.0.0.1:%d\", nil)", port)
 }
 
-// waitOut waits until out has every one of want, up to 90s.
-func waitOut(t *testing.T, out *tail, want ...string) string {
-	t.Helper()
-	for i := 0; i < 900; i++ {
-		b, _ := out.snapshot()
-		ok := true
-		for _, w := range want {
-			ok = ok && strings.Contains(string(b), w)
-		}
-		if ok {
-			return string(b)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	b, _ := out.snapshot()
-	t.Fatalf("waited 90s for %q:\n%s", want, b)
-	return ""
-}
-
 func TestUpSeveralParts(t *testing.T) {
 	if !has("go") {
 		t.Skip("go not installed")

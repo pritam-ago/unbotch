@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -34,7 +32,7 @@ func noSilentRecreate(t *testing.T, out string) {
 // The case from a real machine: cache exists, stopped, on another port, with data and no
 // volume. What unbotch up's checks say must never lead to losing it.
 func TestCheckAdviceKeepsExistingContainer(t *testing.T) {
-	state := fakeDocker(t)
+	state := testkit.FakeDocker(t)
 	have, want := testkit.FreePort(t), testkit.FreePort(t)
 	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
 	testkit.FakeExisting(state, filepath.Base(parts[0].root)+"-cache-1", "exited 0", have, 6379, "kept")
@@ -65,54 +63,6 @@ func TestCheckAdviceWhenDockerCantBeAsked(t *testing.T) {
 	for _, l := range strings.Split(out, "\n") {
 		if strings.Contains(l, "CACHE_PORT="+strconv.Itoa(want)) && !strings.Contains(l, "Warning: if cache already exists") {
 			t.Errorf("advice to change CACHE_PORT without the warning:\n%s", l)
-		}
-	}
-}
-
-// After a crash, plain unbotch: neither its own advice nor the program's suggestion, passed on,
-// may replace an existing container silently.
-func TestRunAdviceKeepsExistingContainer(t *testing.T) {
-	if !has("node") {
-		t.Skip("node not installed")
-	}
-	state := fakeDocker(t)
-	have := testkit.FreePort(t)
-	dir := testkit.Setup(t, map[string]string{
-		"docker-compose.yml": testkit.KeepCompose(have),
-		"app.js": "console.error('Error: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(have) + "')\n" +
-			"console.error('Is Redis running? `docker compose up -d` starts one locally.')\nprocess.exit(1)\n",
-	})
-	testkit.FakeExisting(state, filepath.Base(dir)+"-cache-1", "exited 0", have, 6379, "kept")
-	c := exec.Command(testkit.Bin(), "app.js")
-	c.Dir = dir
-	c.Env = append(os.Environ(), "UNBOTCH_CONFIG_DIR="+t.TempDir())
-	b, _ := c.CombinedOutput()
-	out := string(b)
-	if !strings.Contains(out, "docker compose") {
-		t.Fatalf("no compose advice at all:\n%s", out)
-	}
-	noSilentRecreate(t, out[strings.Index(out, "Why it failed"):]) // before that, it's the program's own output
-}
-
-// Beside a docker command a program suggests: what it can delete or replace. Nothing beside one
-// that only starts or reads.
-func TestDockerCost(t *testing.T) {
-	for cmd, want := range map[string]string{
-		"docker compose up -d":                  "can replace them",
-		"docker-compose up -d":                  "can replace them",
-		"docker compose up -d --force-recreate": "Warning: this replaces",
-		"docker compose down -v":                "their data is deleted",
-		"docker compose down":                   "Warning: this removes the containers",
-		"docker rm -f db":                       "Warning: this deletes it",
-		"docker volume rm data":                 "Warning: this deletes it",
-		"docker system prune -a":                "Warning: this deletes everything",
-		"docker compose up -d --no-recreate":    "",
-		"docker compose start":                  "",
-		"docker ps":                             "",
-		"npm install":                           "",
-	} {
-		if got := dockerCost(cmd); want == "" && got != "" || want != "" && !strings.Contains(got, want) {
-			t.Errorf("%s: %q, want %q", cmd, got, want)
 		}
 	}
 }

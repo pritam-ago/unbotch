@@ -23,29 +23,6 @@ func fakeDocker(t *testing.T) string {
 	return state
 }
 
-// typed is someone at a terminal, one action per read.
-func typed(t *testing.T, steps ...func() string) *counting {
-	in := typing(steps)
-	q := &counting{term: &terminal{in: &in, tty: true}}
-	old := questions
-	questions = q
-	t.Cleanup(func() { questions = old })
-	return q
-}
-
-func key(s string) func() string { return func() string { return s } }
-
-// shopParts is a project with one part whose .env names services at free ports.
-func shopParts(t *testing.T, env string, files map[string]string) []*upPart {
-	all := map[string]string{"api/package.json": `{"name":"api"}`, "api/.env": env}
-	for k, v := range files {
-		all[k] = v
-	}
-	root := testkit.Setup(t, all)
-	p := &upPart{Part: &Part{Name: "api", Folder: "api", Run: "node a.js"}, kind: "node", dir: filepath.Join(root, "api"), root: root}
-	return []*upPart{p}
-}
-
 func TestStartComposeServices(t *testing.T) {
 	state := fakeDocker(t)
 	mongo, s3 := testkit.FreePort(t), testkit.FreePort(t)
