@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"fmt"
@@ -81,7 +81,7 @@ func checkRule(t *testing.T, c ruleCase) {
 		defer os.Chdir(wd)
 	}
 	cmd := map[string][]string{"node": {"npm", "start"}, "python": {"python", "app.py"}, "go": {"go", "run", "."}, "java": {"mvn", "compile"}}[c.lang]
-	d := diagnose(&Target{Lang: c.lang, Cmd: cmd}, &Result{exit: 1, out: c.out})
+	d := Diagnose(&Target{Lang: c.lang, Cmd: cmd}, &Result{Exit: 1, Out: c.out})
 	all := d.Cause + "\n" + strings.Join(d.Checks, "\n") + "\n" + strings.Join(d.Advice, "\n")
 	if !strings.Contains(all, c.want) {
 		t.Errorf("want %q in:\n%s", c.want, all)
@@ -108,7 +108,7 @@ func TestRuleOutsideNodeModules(t *testing.T) {
 		return "TypeError: ms is not a function\n    at Object.<anonymous> (" + f + ":3:1)\n"
 	}
 	checks := func(out string) string {
-		d := diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{exit: 1, out: out})
+		d := Diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{Exit: 1, Out: out})
 		return strings.Join(d.Checks, "\n")
 	}
 	above := filepath.Join(parent, "node_modules", "ms", "index.js")
@@ -130,7 +130,7 @@ func TestRuleNeverShowsPassword(t *testing.T) {
 		if c.name == "postgres password" {
 			wd, _ := os.Getwd()
 			os.Chdir(testkit.Setup(t, c.files))
-			d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: c.out})
+			d := Diagnose(&Target{Lang: "node"}, &Result{Exit: 1, Out: c.out})
 			os.Chdir(wd)
 			if s := fmt.Sprintf("%+v", d); strings.Contains(s, "hunter2") || !strings.Contains(s, "DATABASE_URL") {
 				t.Error(s)
@@ -150,7 +150,7 @@ func TestRuleLocalhostIPv6(t *testing.T) {
 		t.Skip("something listens on ::1 too")
 	}
 	out := "MongooseServerSelectionError: connect ECONNREFUSED ::1:" + p + "\n"
-	d := diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{exit: 1, out: out})
+	d := Diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{Exit: 1, Out: out})
 	if !strings.Contains(d.Cause, "localhost means ::1") || !strings.Contains(strings.Join(d.Advice, " "), "127.0.0.1:"+p) {
 		t.Errorf("%+v", d)
 	}
@@ -160,7 +160,7 @@ func TestRuleLocalhostIPv6(t *testing.T) {
 func TestRuleDockerPortAllocated(t *testing.T) {
 	p := strconv.Itoa(testkit.FreePort(t))
 	out := "Error response from daemon: driver failed programming external connectivity on endpoint shop-db-1: Bind for 0.0.0.0:" + p + " failed: port is already allocated\n"
-	d := diagnose(&Target{Cmd: []string{"docker", "compose", "up"}}, &Result{exit: 1, out: out})
+	d := Diagnose(&Target{Cmd: []string{"docker", "compose", "up"}}, &Result{Exit: 1, Out: out})
 	if !strings.Contains(d.Cause, "port "+p+" was busy a moment ago") {
 		t.Errorf("%+v", d)
 	}
@@ -187,7 +187,7 @@ func TestEnvEmptyInDotEnv(t *testing.T) {
 		".env": "UNBOTCH_T_TOKEN=\n", ".env.example": "UNBOTCH_T_TOKEN=\n",
 		"app.js": "if (!process.env.UNBOTCH_T_TOKEN) throw new Error('UNBOTCH_T_TOKEN is not set')\n",
 	}))
-	d := envRule(&Target{Lang: "node", Cmd: []string{"node", "app.js"}}, &Result{exit: 1, out: "Error: UNBOTCH_T_TOKEN is not set\n"})
+	d := envRule(&Target{Lang: "node", Cmd: []string{"node", "app.js"}}, &Result{Exit: 1, Out: "Error: UNBOTCH_T_TOKEN is not set\n"})
 	if d == nil {
 		t.Fatal("no diagnosis")
 	}

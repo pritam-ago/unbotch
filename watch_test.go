@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -15,7 +16,7 @@ import (
 func watchFor(c *exec.Cmd, status bool, slow, d time.Duration) string {
 	var buf, out checks.Tail
 	done, end := make(chan struct{}), make(chan struct{})
-	go func() { watch(&Target{}, c.Process.Pid, &buf, done, &out, status, slow); close(end) }()
+	go func() { watch(&rules.Target{}, c.Process.Pid, &buf, done, &out, status, slow); close(end) }()
 	time.Sleep(d)
 	close(done)
 	<-end
@@ -55,7 +56,7 @@ func TestWatchStatus(t *testing.T) {
 	fast := testkit.StartPy(t, "import time\ntime.sleep(0.5)\n")
 	var buf, out checks.Tail
 	done, end := make(chan struct{}), make(chan struct{})
-	go func() { watch(&Target{}, fast.Process.Pid, &buf, done, &out, true, time.Second); close(end) }()
+	go func() { watch(&rules.Target{}, fast.Process.Pid, &buf, done, &out, true, time.Second); close(end) }()
 	fast.Wait()
 	close(done)
 	<-end
@@ -86,10 +87,10 @@ func TestOwnPorts(t *testing.T) {
 
 func TestEnvHint(t *testing.T) {
 	env := map[string]string{"SMTP_HOST": "x", "EMPTY_ONE": ""}
-	if h := envHint(&Target{}, "SMTP_HOST isn't set\nEMPTY_ONE is missing\n", env); h != ".env has SMTP_HOST, but the app didn't load that file. Load .env when it starts (godotenv, dotenv, python-dotenv)" {
+	if h := envHint(&rules.Target{}, "SMTP_HOST isn't set\nEMPTY_ONE is missing\n", env); h != ".env has SMTP_HOST, but the app didn't load that file. Load .env when it starts (godotenv, dotenv, python-dotenv)" {
 		t.Errorf("got %q", h)
 	}
-	if h := envHint(&Target{}, "log: started SMTP_HOST client\n", env); h != "" {
+	if h := envHint(&rules.Target{}, "log: started SMTP_HOST client\n", env); h != "" {
 		t.Errorf("no missing word: got %q", h)
 	}
 }

@@ -98,7 +98,7 @@ func main() {
 			os.Exit(2)
 		}
 		code := report(t, version)
-		t.cleanup()
+		t.Cleanup()
 		os.Exit(code)
 	}
 	t, err := resolve(args)
@@ -107,6 +107,6 @@ func main() {
 		os.Exit(2)
 	}
 	code := loop(t, o)
-	t.cleanup()
+	t.Cleanup()
 	os.Exit(code)
 }

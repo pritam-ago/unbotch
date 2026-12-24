@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"strings"
@@ -19,7 +19,7 @@ func TestPathFromEnvNamesTheSetting(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := testkit.Setup(t, map[string]string{".env": c.env, "server.js": "x"})
 			testkit.InDir(t, dir)
-			s := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: c.out}))
+			s := upkit.DiagText(Diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{Exit: 1, Out: c.out}))
 			if !strings.Contains(s, c.want) {
 				t.Errorf("want %q:\n%s", c.want, s)
 			}

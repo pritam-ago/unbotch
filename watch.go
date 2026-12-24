@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -21,7 +22,7 @@ import (
 // setting the program says is missing when .env has a value for it; and problems the
 // program reports while it keeps running, once per cause. It returns the last of those
 // that has a fix; with -y and a safe fix it stops the program for it, and says restart.
-func watch(t *Target, pid int, buf *checks.Tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) (live *checks.Diagnosis, restart bool) {
+func watch(t *rules.Target, pid int, buf *checks.Tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) (live *checks.Diagnosis, restart bool) {
 	env := checks.ParseEnvFile(".env")
 	start := time.Now()
 	var seen int64
@@ -52,9 +53,9 @@ func watch(t *Target, pid int, buf *checks.Tail, done <-chan struct{}, w io.Writ
 					said[d.Cause] = true
 					d.Live = true
 					d.Print(0)
-					if len(d.Fixes) > 0 && !t.tried[d.Fixes[0].Desc] {
+					if len(d.Fixes) > 0 && !t.Tried[d.Fixes[0].Desc] {
 						live = d
-						if f := d.Fixes[0]; t.yes && f.Safe {
+						if f := d.Fixes[0]; t.Yes && f.Safe {
 							term.Say(term.Bold("\nStopping it to fix: ") + f.Desc)
 							checks.StopTree(pid)
 							return d, true
@@ -75,7 +76,7 @@ func watch(t *Target, pid int, buf *checks.Tail, done <-chan struct{}, w io.Writ
 		}
 		if len(ports) > 0 {
 			running = true
-			t.seenPorts = ports
+			t.SeenPorts = ports
 			fmt.Fprintln(w, term.Dim(fmt.Sprintf("running: http://localhost:%d", ports[0])))
 		} else if !quietSaid && seen == 0 && time.Since(start) >= slow {
 			quietSaid = true
@@ -117,14 +118,14 @@ func linesBefore(b []byte, from, n int) string {
 
 // envHint names settings the output says are missing that .env has a value for.
 // It never shows a value.
-func envHint(t *Target, out string, env map[string]string) string {
+func envHint(t *rules.Target, out string, env map[string]string) string {
 	var names []string
 	for _, l := range strings.Split(out, "\n") {
-		if !missingHint.MatchString(l) {
+		if !rules.MissingHint.MatchString(l) {
 			continue
 		}
-		for _, w := range envName.FindAllString(l, -1) {
-			if env[w] != "" && !t.hasEnv(w) && !checks.Contains(names, w) {
+		for _, w := range rules.EnvName.FindAllString(l, -1) {
+			if env[w] != "" && !t.HasEnv(w) && !checks.Contains(names, w) {
 				names = append(names, w)
 			}
 		}

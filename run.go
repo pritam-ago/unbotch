@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -65,17 +66,17 @@ func onlyBatchLeft(pid int) bool {
 	return len(tree) > 0
 }
 
-func runOnce(t *Target) *Result {
-	t.seenPorts = nil // each run starts with none seen
-	if t.runner != nil {
-		return t.runner(t)
+func runOnce(t *rules.Target) *rules.Result {
+	t.SeenPorts = nil // each run starts with none seen
+	if t.Runner != nil {
+		return t.Runner(t)
 	}
 	return run(t)
 }
 
-func run(t *Target) *Result {
+func run(t *rules.Target) *rules.Result {
 	if len(t.Src) > 0 {
-		bin, r := t.compile(nil)
+		bin, r := t.Compile(nil)
 		if r != nil {
 			return r
 		}
@@ -91,7 +92,7 @@ func run(t *Target) *Result {
 	return execProgram(t, t.Cmd, tee)
 }
 
-func execProgram(t *Target, cmd []string, tee bool) *Result {
+func execProgram(t *rules.Target, cmd []string, tee bool) *rules.Result {
 	c := exec.Command(cmd[0], cmd[1:]...)
 	c.Env = append(os.Environ(), t.Env...)
 	var buf checks.Tail
@@ -111,10 +112,10 @@ func execProgram(t *Target, cmd []string, tee bool) *Result {
 	c.WaitDelay = 2 * time.Second // a leftover grandchild must not hang us
 	crash := ""
 	if t.Lang == "python" {
-		dir := filepath.Join(t.tmpDir(), "py")
+		dir := filepath.Join(t.TmpDir(), "py")
 		os.MkdirAll(dir, 0o700)
 		os.WriteFile(filepath.Join(dir, "sitecustomize.py"), []byte(pyHook), 0o600)
-		crash = filepath.Join(t.tmpDir(), "crash.json")
+		crash = filepath.Join(t.TmpDir(), "crash.json")
 		os.Remove(crash)
 		pp := dir
 		if old := os.Getenv("PYTHONPATH"); old != "" {
@@ -127,7 +128,7 @@ func execProgram(t *Target, cmd []string, tee bool) *Result {
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(sig)
 	if err := c.Start(); err != nil {
-		return &Result{exit: 127, startErr: err, out: err.Error()}
+		return &rules.Result{Exit: 127, StartErr: err, Out: err.Error()}
 	}
 	var stopped atomic.Bool
 	if parentPipe != nil { // started by unbotch up: when it ends, so does this program
@@ -142,7 +143,7 @@ func execProgram(t *Target, cmd []string, tee bool) *Result {
 	var live *checks.Diagnosis
 	var restart bool
 	go func() {
-		live, restart = watch(t, c.Process.Pid, &buf, done, os.Stderr, t.auto && term.IsTTY(os.Stderr), 15*time.Second)
+		live, restart = watch(t, c.Process.Pid, &buf, done, os.Stderr, t.Auto && term.IsTTY(os.Stderr), 15*time.Second)
 		close(watched)
 	}()
 	go func() {
@@ -163,14 +164,14 @@ func execProgram(t *Target, cmd []string, tee bool) *Result {
 	err := c.Wait()
 	close(done)
 	<-watched // nothing from the watcher may appear after the program's end
-	r := finish(c, err, &buf, false)
-	r.interrupted = stopped.Load()
-	r.live, r.restart = live, restart
+	r := rules.Finish(c, err, &buf, false)
+	r.Interrupted = stopped.Load()
+	r.Live, r.Restart = live, restart
 	if crash != "" {
 		if b, err := os.ReadFile(crash); err == nil {
-			var p pyCrash
+			var p rules.PyCrash
 			if json.Unmarshal(b, &p) == nil {
-				r.py = &p
+				r.Py = &p
 			}
 		}
 	}

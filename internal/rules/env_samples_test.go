@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"strings"
@@ -13,7 +13,7 @@ import (
 func TestEnvRuleNamesTheSampleNearby(t *testing.T) {
 	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`, "app.js": "process.env.JWT_SECRET\n",
 		"backend/.env.sample": "JWT_SECRET=supersecretvalue\n"}))
-	d := diagnose(&Target{Lang: "node", Cmd: []string{"node", "app.js"}}, &Result{exit: 1, out: "Error: JWT_SECRET is not defined\n"})
+	d := Diagnose(&Target{Lang: "node", Cmd: []string{"node", "app.js"}}, &Result{Exit: 1, Out: "Error: JWT_SECRET is not defined\n"})
 	text := upkit.DiagText(d)
 	for _, w := range []string{"JWT_SECRET", "backend/.env.sample lists it", "create backend/.env from backend/.env.sample"} {
 		if !strings.Contains(text, w) {
@@ -31,7 +31,7 @@ func TestNodeEnvFileMissing(t *testing.T) {
 	out := "node: .env: not found\n"
 	t.Run("with a sample", func(t *testing.T) {
 		testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`, ".env.example": "MONGO_URL=\n"}))
-		text := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "--env-file=.env", "server"}}, &Result{exit: 9, out: out}))
+		text := upkit.DiagText(Diagnose(&Target{Lang: "node", Cmd: []string{"node", "--env-file=.env", "server"}}, &Result{Exit: 9, Out: out}))
 		for _, w := range []string{"--env-file", "there's no .env", "create .env from .env.example"} {
 			if !strings.Contains(text, w) {
 				t.Errorf("missing %q:\n%s", w, text)
@@ -43,7 +43,7 @@ func TestNodeEnvFileMissing(t *testing.T) {
 			"server.js":               "const port = process.env.PORT\nrequire('./config/configs')\n",
 			"config/configs.js":       "module.exports = { db: process.env['MONGO_URL'], secret: process.env.SESSION_SECRET }\n",
 			"node_modules/x/index.js": "process.env.NOT_THE_APPS\n"}))
-		text := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "--env-file=.env", "server"}}, &Result{exit: 9, out: out}))
+		text := upkit.DiagText(Diagnose(&Target{Lang: "node", Cmd: []string{"node", "--env-file=.env", "server"}}, &Result{Exit: 9, Out: out}))
 		for _, w := range []string{"there's no .env", "MONGO_URL", "PORT", "SESSION_SECRET"} {
 			if !strings.Contains(text, w) {
 				t.Errorf("missing %q:\n%s", w, text)

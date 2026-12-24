@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"strings"
@@ -26,8 +26,8 @@ X peer react@"^16.8.0 || ^17.0.0" from @material-ui/core@4.12.4
 X node_modules/@material-ui/core
 X   @material-ui/core@"^4.12.4" from the root project
 `, "X ", prefix)
-		f := installWhy(out, "npm install")
-		s := f.cause + "\n" + strings.Join(f.checks, "\n")
+		f := InstallWhy(out, "npm install")
+		s := f.Cause + "\n" + strings.Join(f.Checks, "\n")
 		for _, w := range []string{`@material-ui/core@4.12.4 wants react ^16.8.0 || ^17.0.0`, "the project has react@18.2.0"} {
 			if !strings.Contains(s, w) {
 				t.Errorf("%q: missing %q:\n%s", prefix, w, s)
@@ -57,12 +57,12 @@ func TestNativeBuildNamesThePackage(t *testing.T) {
 			"better-sqlite3", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			f := installWhy(c.out, c.cmd)
-			if f == nil || !strings.Contains(f.cause, c.pkg) {
+			f := InstallWhy(c.out, c.cmd)
+			if f == nil || !strings.Contains(f.Cause, c.pkg) {
 				t.Fatalf("want %q named: %+v", c.pkg, f)
 			}
-			if c.advice != "" && !strings.Contains(strings.Join(f.advice, " "), c.advice) {
-				t.Errorf("want advice with %q: %q", c.advice, f.advice)
+			if c.advice != "" && !strings.Contains(strings.Join(f.Advice, " "), c.advice) {
+				t.Errorf("want advice with %q: %q", c.advice, f.Advice)
 			}
 		})
 	}
@@ -72,7 +72,7 @@ func TestNativeBuildNamesThePackage(t *testing.T) {
 func TestPlainPeerConflictNamesTheRightPair(t *testing.T) {
 	out := "npm ERR! code ERESOLVE\nnpm ERR! Found: react@18.2.0\nnpm ERR!   peer react@\">=16.8.0\" from @emotion/react@11.11.1\nnpm ERR!\n" +
 		"npm ERR! Could not resolve dependency:\nnpm ERR! peer react@\"^16.8.0 || ^17.0.0\" from @material-ui/core@4.12.4\n"
-	s := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{exit: 1, out: out}))
+	s := upkit.DiagText(Diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{Exit: 1, Out: out}))
 	if !strings.Contains(s, "@material-ui/core@4.12.4 wants react") || strings.Contains(s, "@emotion/react") {
 		t.Errorf("the conflicting pair:\n%s", s)
 	}

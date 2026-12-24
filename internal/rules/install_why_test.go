@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"strings"
@@ -48,22 +48,22 @@ func TestInstallWhy(t *testing.T) {
 			"isn't allowed to write", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			f := installWhy(c.out, c.cmd)
+			f := InstallWhy(c.out, c.cmd)
 			if f == nil {
 				t.Fatal("not explained")
 			}
-			if !strings.Contains(f.cause+" "+strings.Join(f.checks, " "), c.cause) {
-				t.Errorf("cause %q, checks %q; want %q", f.cause, f.checks, c.cause)
+			if !strings.Contains(f.Cause+" "+strings.Join(f.Checks, " "), c.cause) {
+				t.Errorf("cause %q, checks %q; want %q", f.Cause, f.Checks, c.cause)
 			}
-			if f.way != c.way {
-				t.Errorf("way out %q, want %q", f.way, c.way)
+			if f.Way != c.way {
+				t.Errorf("way out %q, want %q", f.Way, c.way)
 			}
-			if f.way != "" && f.risk == "" {
+			if f.Way != "" && f.Risk == "" {
 				t.Errorf("a way out says what it risks")
 			}
 		})
 	}
-	if installWhy("added 120 packages in 3s\n", "npm install") != nil {
+	if InstallWhy("added 120 packages in 3s\n", "npm install") != nil {
 		t.Errorf("a good install isn't a failure")
 	}
 }
@@ -87,10 +87,10 @@ func TestWithFlag(t *testing.T) {
 func TestInstallRuleOnlyForInstalls(t *testing.T) {
 	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`}))
 	out := "npm error code ENOTFOUND\nnpm error network request to https://registry.npmjs.org/express failed, reason: getaddrinfo ENOTFOUND registry.npmjs.org\n"
-	if d := installRule(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{exit: 1, out: out}); d != nil {
+	if d := installRule(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{Exit: 1, Out: out}); d != nil {
 		t.Errorf("npm start isn't an install: %+v", d)
 	}
-	if d := installRule(&Target{Lang: "node", Cmd: []string{"npm", "install"}}, &Result{exit: 1, out: out}); d == nil || !strings.Contains(d.Cause, "can't reach the package registry") {
+	if d := installRule(&Target{Lang: "node", Cmd: []string{"npm", "install"}}, &Result{Exit: 1, Out: out}); d == nil || !strings.Contains(d.Cause, "can't reach the package registry") {
 		t.Errorf("npm install: %+v", d)
 	}
 }

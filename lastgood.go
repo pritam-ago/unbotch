@@ -15,6 +15,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/rules"
 )
 
 // goodRun is what a project looked like the last time its program ran fine. It's kept in the
@@ -52,15 +53,15 @@ func toolVersions(lang string) func() map[string]string {
 	}
 }
 
-func goodFile(t *Target) string {
+func goodFile(t *rules.Target) string {
 	wd, _ := os.Getwd()
 	sum := sha256.Sum256([]byte(wd + "\x00" + strings.Join(t.Cmd, " ")))
 	return filepath.Join(plan.ConfigDir(), "state", "lastgood-"+hex.EncodeToString(sum[:8])+".json")
 }
 
 // snapshotNow reads the project in the working folder.
-func snapshotNow(t *Target, tools func() map[string]string) goodRun {
-	g := goodRun{When: time.Now(), Packages: map[string]string{}, Tools: tools(), Ports: t.seenPorts}
+func snapshotNow(t *rules.Target, tools func() map[string]string) goodRun {
+	g := goodRun{When: time.Now(), Packages: map[string]string{}, Tools: tools(), Ports: t.SeenPorts}
 	if pkg := plan.ReadJSONPkg("package.json"); pkg != nil {
 		for name, spec := range pkg.AllDeps() {
 			v := spec
@@ -86,7 +87,7 @@ func snapshotNow(t *Target, tools func() map[string]string) goodRun {
 }
 
 // recordGood remembers the project as it is: its program just ran fine.
-func recordGood(t *Target, tools func() map[string]string) {
+func recordGood(t *rules.Target, tools func() map[string]string) {
 	b, err := json.Marshal(snapshotNow(t, tools))
 	if err != nil {
 		return
@@ -97,7 +98,7 @@ func recordGood(t *Target, tools func() map[string]string) {
 }
 
 // lastGood reads what recordGood kept, or nil.
-func lastGood(t *Target) *goodRun {
+func lastGood(t *rules.Target) *goodRun {
 	b, err := os.ReadFile(goodFile(t))
 	if err != nil {
 		return nil
@@ -178,12 +179,12 @@ var errorFirst = regexp.MustCompile(`(?m)^\s*(?:[\w.$]*(?:Error|Exception)\b|err
 
 // diagnoseWithChanges is diagnose, plus, when no rule matches, the first error line and what
 // changed since the last run that worked: facts, not a guess at the cause.
-func diagnoseWithChanges(t *Target, r *Result, tools func() map[string]string) *checks.Diagnosis {
-	d := diagnose(t, r)
+func diagnoseWithChanges(t *rules.Target, r *rules.Result, tools func() map[string]string) *checks.Diagnosis {
+	d := rules.Diagnose(t, r)
 	if !d.Echo && !strings.HasPrefix(d.Cause, "I don't recognise") {
 		return d
 	}
-	if m := errorFirst.FindString(r.out); m != "" {
+	if m := errorFirst.FindString(r.Out); m != "" {
 		d.Check("first error line: %s", firstLineOf(m))
 	}
 	if then := lastGood(t); then != nil {

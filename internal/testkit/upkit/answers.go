@@ -86,3 +86,23 @@ func DiagText(d *checks.Diagnosis) string {
 	}
 	return d.Cause + "\n" + strings.Join(append(append(d.Checks, d.Advice...), fixes...), "\n")
 }
+
+// NoSilentRecreate fails for any docker command in out that could replace an existing
+// container without a warning beside it: "docker compose ... up" must keep what exists
+// (--no-recreate), or carry the warning within the next two lines.
+func NoSilentRecreate(t *testing.T, out string) {
+	t.Helper()
+	lines := strings.Split(out, "\n")
+	for i, l := range lines {
+		if !strings.Contains(l, "docker compose") && !strings.Contains(l, "docker-compose") {
+			continue
+		}
+		if !strings.Contains(l, " up") || strings.Contains(l, "--no-recreate") {
+			continue
+		}
+		near := strings.Join(lines[i:min(i+3, len(lines))], "\n")
+		if !strings.Contains(near, "Warning") {
+			t.Errorf("a command that can replace an existing container, with no warning beside it:\n%s\n\nin:\n%s", l, out)
+		}
+	}
+}

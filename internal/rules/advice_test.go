@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"os"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // Beside a docker command a program suggests: what it can delete or replace. Nothing beside one
@@ -57,7 +58,7 @@ func TestRunAdviceKeepsExistingContainer(t *testing.T) {
 	if !strings.Contains(out, "docker compose") {
 		t.Fatalf("no compose advice at all:\n%s", out)
 	}
-	noSilentRecreate(t, out[strings.Index(out, "Why it failed"):]) // before that, it's the program's own output
+	upkit.NoSilentRecreate(t, out[strings.Index(out, "Why it failed"):]) // before that, it's the program's own output
 }
 
 // nodemon's own line about what it starts isn't the program's advice; real advice still is.
@@ -75,7 +76,7 @@ func TestProgramsOwnAdvice(t *testing.T) {
 	testkit.InDir(t, t.TempDir())
 	out := "MongooseServerSelectionError: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(testkit.FreePort(t)) + "\n" +
 		"Is MongoDB running? `docker compose up -d` starts one locally.\n"
-	d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: out})
+	d := Diagnose(&Target{Lang: "node"}, &Result{Exit: 1, Out: out})
 	if !strings.Contains(strings.Join(d.Advice, "\n"), "the program itself suggests: docker compose up -d") {
 		t.Errorf("advice: %q", d.Advice)
 	}

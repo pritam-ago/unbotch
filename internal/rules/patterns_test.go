@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"strconv"
@@ -31,7 +31,7 @@ func TestPatterns(t *testing.T) {
 		{"a real ENOTFOUND", "Error: getaddrinfo ENOTFOUND db.unbotch-patterns.invalid\n", "", "didn't answer"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: c.out})
+			d := Diagnose(&Target{Lang: "node"}, &Result{Exit: 1, Out: c.out})
 			text := d.Cause + "\n" + strings.Join(append(d.Checks, d.Advice...), "\n")
 			if c.want != "" && !strings.Contains(text, c.want) {
 				t.Errorf("want %q in:\n%s", c.want, text)
@@ -47,13 +47,13 @@ func TestPatterns(t *testing.T) {
 func TestRefusedNamesTheExpectedService(t *testing.T) {
 	p := testkit.FreePort(t)
 	testkit.InDir(t, testkit.Setup(t, map[string]string{".env": "MONGODB_URI=mongodb://127.0.0.1:" + strconv.Itoa(p) + "/shop\nAPI_URL=http://localhost:4000\n"}))
-	d := diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: "MongooseServerSelectionError: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(p) + "\n"})
+	d := Diagnose(&Target{Lang: "node"}, &Result{Exit: 1, Out: "MongooseServerSelectionError: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(p) + "\n"})
 	text := d.Cause + "\n" + strings.Join(append(d.Checks, d.Advice...), "\n")
 	if !strings.Contains(text, "MongoDB") || !strings.Contains(text, ".env:1 MONGODB_URI") {
 		t.Errorf("name the service the app expects there:\n%s", text)
 	}
 	q := testkit.FreePort(t)
-	d = diagnose(&Target{Lang: "node"}, &Result{exit: 1, out: "Error: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(q) + "\n"})
+	d = Diagnose(&Target{Lang: "node"}, &Result{Exit: 1, Out: "Error: connect ECONNREFUSED 127.0.0.1:" + strconv.Itoa(q) + "\n"})
 	if strings.Contains(d.Cause, "MongoDB") {
 		t.Errorf("another port: no service named: %s", d.Cause)
 	}

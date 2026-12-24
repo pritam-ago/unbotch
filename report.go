@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -22,7 +23,7 @@ const reportFile, reportHead = "unbotch-report.md", "# unbotch report"
 
 // report runs the program once, diagnoses it without fixing anything, and writes a report
 // the user can share. It never sends it anywhere.
-func report(t *Target, version string) int {
+func report(t *rules.Target, version string) int {
 	if b, err := os.ReadFile(reportFile); err == nil && !bytes.HasPrefix(b, []byte(reportHead)) {
 		term.Say(term.Red("unbotch: ") + reportFile + " is already here and unbotch didn't write it, so I left it alone")
 		return 2
@@ -30,8 +31,8 @@ func report(t *Target, version string) int {
 	term.Say(term.Dim("> " + t.String()))
 	r := run(t)
 	var d *checks.Diagnosis
-	if !r.ok() {
-		d = diagnose(t, r)
+	if !r.Ok() {
+		d = rules.Diagnose(t, r)
 		d.Print(0)
 	}
 	env := map[string]string{}
@@ -49,7 +50,7 @@ func report(t *Target, version string) int {
 		return 2
 	}
 	term.Say(term.Green("\nWrote ") + reportFile + ". Secrets and personal details are taken out, but read it before you share it. Nothing was sent anywhere.")
-	return r.exit
+	return r.Exit
 }
 
 // Tools whose versions matter, per language.
@@ -78,7 +79,7 @@ func toolVersion(tool string) string {
 	return ""
 }
 
-func reportText(t *Target, r *Result, d *checks.Diagnosis, version string) string {
+func reportText(t *rules.Target, r *rules.Result, d *checks.Diagnosis, version string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\nMade by unbotch %s on %s. Secrets and personal details were taken out (counted at the end).\n"+
 		"unbotch never sends this anywhere: share it yourself if you want help.\n\n## System\n\n- %s %s\n",
@@ -95,12 +96,12 @@ func reportText(t *Target, r *Result, d *checks.Diagnosis, version string) strin
 	wd, _ := os.Getwd()
 	fmt.Fprintf(&b, "\n## Command\n\n    %s\n\nin %s\n\n## Result\n\n", t.String(), wd)
 	switch {
-	case r.startErr != nil:
-		fmt.Fprintf(&b, "It couldn't start: %v\n", r.startErr)
-	case r.ok():
+	case r.StartErr != nil:
+		fmt.Fprintf(&b, "It couldn't start: %v\n", r.StartErr)
+	case r.Ok():
 		b.WriteString("It ran and exited with 0, so there's nothing to diagnose.\n")
 	default:
-		fmt.Fprintf(&b, "Exit code %d (%s)\n", r.exit, r.state)
+		fmt.Fprintf(&b, "Exit code %d (%s)\n", r.Exit, r.State)
 	}
 	if d != nil {
 		fmt.Fprintf(&b, "\n## Diagnosis\n\n%s\n", d.Cause)
@@ -109,7 +110,7 @@ func reportText(t *Target, r *Result, d *checks.Diagnosis, version string) strin
 			if rel := checks.RelPath(d.File); rel != "" {
 				name = rel
 			}
-			fmt.Fprintf(&b, "\nAt %s:%d: `%s`\n", filepath.ToSlash(name), d.Line, srcLine(d.File, d.Line))
+			fmt.Fprintf(&b, "\nAt %s:%d: `%s`\n", filepath.ToSlash(name), d.Line, rules.SrcLine(d.File, d.Line))
 		}
 		for _, c := range d.Checks {
 			fmt.Fprintf(&b, "- checked: %s\n", c)
@@ -121,7 +122,7 @@ func reportText(t *Target, r *Result, d *checks.Diagnosis, version string) strin
 			fmt.Fprintf(&b, "- fix unbotch can apply (not applied for this report): %s\n", f.Desc)
 		}
 	}
-	lines := strings.Split(strings.TrimRight(r.out, "\n"), "\n")
+	lines := strings.Split(strings.TrimRight(r.Out, "\n"), "\n")
 	if len(lines) > 80 {
 		lines = lines[len(lines)-80:]
 	}

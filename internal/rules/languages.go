@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"fmt"
@@ -70,7 +70,7 @@ func (t *Target) pipInstall(args ...string) error {
 }
 
 func pythonRules(t *Target, r *Result) *checks.Diagnosis {
-	if m := checks.Find(`partially initialized module '([\w.]+)'`, r.out); m != nil {
+	if m := checks.Find(`partially initialized module '([\w.]+)'`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "circular import: " + m[1] + " is being imported while it's still loading"}
 		if checks.Exists(m[1] + ".py") {
 			d.Check("you have your own %s.py. If you meant the library, your file is hiding it", m[1])
@@ -78,7 +78,7 @@ func pythonRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if m := checks.Find(`(?:ModuleNotFoundError|ImportError): No module named '?([\w.]+)'?`, r.out); m != nil {
+	if m := checks.Find(`(?:ModuleNotFoundError|ImportError): No module named '?([\w.]+)'?`, r.Out); m != nil {
 		top := strings.Split(m[1], ".")[0]
 		d := &checks.Diagnosis{Cause: fmt.Sprintf("Python can't find the module %q", m[1])}
 		if f := checks.FindFile(top + ".py"); f != "" {
@@ -118,14 +118,14 @@ func pythonRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if m := checks.Find(`(?m)^\s*((?:Syntax|Indentation|Tab)Error): (.+)$`, r.out); m != nil {
+	if m := checks.Find(`(?m)^\s*((?:Syntax|Indentation|Tab)Error): (.+)$`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "Python can't read this file: " + m[2]}
 		if strings.Contains(m[2], "Missing parentheses in call to 'print'") {
 			d.Advise("this is Python 2 code. Use print(...)")
 		}
 		return d
 	}
-	ms := regexp.MustCompile(`(?m)^(?:[\w.]+\.)?(\w+(?:Error|Exception|Interrupt|Iteration)): ?(.*)$`).FindAllStringSubmatch(r.out, -1)
+	ms := regexp.MustCompile(`(?m)^(?:[\w.]+\.)?(\w+(?:Error|Exception|Interrupt|Iteration)): ?(.*)$`).FindAllStringSubmatch(r.Out, -1)
 	if ms == nil {
 		return nil
 	}
@@ -146,9 +146,9 @@ func pythonRules(t *Target, r *Result) *checks.Diagnosis {
 	if e := explain[kind]; e != "" {
 		d.Cause = e + " (" + kind + ": " + msg + ")"
 	}
-	if r.py != nil {
-		d.File, d.Line = r.py.File, r.py.Line
-		for _, l := range r.py.Locals {
+	if r.Py != nil {
+		d.File, d.Line = r.Py.File, r.Py.Line
+		for _, l := range r.Py.Locals {
 			d.Check("when it crashed, %s was %s (%s)", l[0], l[2], l[1])
 		}
 	}
@@ -177,7 +177,7 @@ func nodeRules(t *Target, r *Result) *checks.Diagnosis {
 	if p == nil {
 		p = &checks.PkgJSON{}
 	}
-	if m := checks.Find(`Missing script: "?([\w:.\-]+)"?`, r.out); m != nil {
+	if m := checks.Find(`Missing script: "?([\w:.\-]+)"?`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: fmt.Sprintf("package.json has no script called %q", m[1])}
 		var s []string
 		for k := range p.Scripts {
@@ -193,19 +193,19 @@ func nodeRules(t *Target, r *Result) *checks.Diagnosis {
 	}
 	install := checks.Fix{Desc: "install the project's dependencies (" + checks.NpmTool() + " install)", Safe: true,
 		Apply: func() error { return checks.Loud(checks.NpmTool(), "install") }}
-	if m := checks.Find(`(?:sh: \d+: |sh: |^|\n)'?([\w.\-]+)'?(?:: not found|: command not found| is not recognized)`, r.out); m != nil && !checks.Exists("node_modules") && len(p.Dependencies)+len(p.DevDependencies) > 0 {
+	if m := checks.Find(`(?:sh: \d+: |sh: |^|\n)'?([\w.\-]+)'?(?:: not found|: command not found| is not recognized)`, r.Out); m != nil && !checks.Exists("node_modules") && len(p.Dependencies)+len(p.DevDependencies) > 0 {
 		d := &checks.Diagnosis{Cause: m[1] + " isn't available because the project's packages aren't installed"}
 		d.Check("there's a package.json but no node_modules folder")
 		d.Fixes = []checks.Fix{install}
 		return d
 	}
-	if m := checks.Find(`Cannot find (?:module|package) '([^']+)'`, r.out); m != nil {
+	if m := checks.Find(`Cannot find (?:module|package) '([^']+)'`, r.Out); m != nil {
 		name := m[1]
 		d := &checks.Diagnosis{Cause: fmt.Sprintf("Node can't find the module %q", name)}
 		if strings.HasPrefix(name, ".") || filepath.IsAbs(name) || regexp.MustCompile(`^[A-Za-z]:`).MatchString(name) {
 			d.Check("that's a path to a file, and nothing is there")
 			dir := filepath.Dir(name)
-			if f, _ := where(t, r); !filepath.IsAbs(name) && f != "" {
+			if f, _ := Where(t, r); !filepath.IsAbs(name) && f != "" {
 				dir = filepath.Join(filepath.Dir(f), dir)
 			}
 			if n := checks.Closest(filepath.Base(name), checks.FileNames(dir)); n != "" {
@@ -234,29 +234,29 @@ func nodeRules(t *Target, r *Result) *checks.Diagnosis {
 		return d
 	}
 	switch {
-	case strings.Contains(r.out, "Cannot use import statement outside a module"):
+	case strings.Contains(r.Out, "Cannot use import statement outside a module"):
 		return &checks.Diagnosis{Cause: "this file uses import, but Node is treating it as an older CommonJS file",
 			Advice: []string{`add "type": "module" to package.json, or rename the file to .mjs`}}
-	case strings.Contains(r.out, "require is not defined"):
+	case strings.Contains(r.Out, "require is not defined"):
 		return &checks.Diagnosis{Cause: "this file uses require(), but Node is treating it as an ES module",
 			Advice: []string{"use import instead, or rename the file to .cjs"}}
-	case strings.Contains(r.out, "heap out of memory"):
+	case strings.Contains(r.Out, "heap out of memory"):
 		return &checks.Diagnosis{Cause: "Node ran out of memory",
 			Advice: []string{"look for an array or cache that only grows. To buy time: NODE_OPTIONS=--max-old-space-size=4096"}}
 	}
-	if m := checks.Find(`TypeError: Cannot (?:read|set) propert(?:y|ies) (?:of (undefined|null) \((?:reading|setting) '([^']+)'\)|'([^']+)' of (undefined|null))`, r.out); m != nil {
+	if m := checks.Find(`TypeError: Cannot (?:read|set) propert(?:y|ies) (?:of (undefined|null) \((?:reading|setting) '([^']+)'\)|'([^']+)' of (undefined|null))`, r.Out); m != nil {
 		val, prop := m[1]+m[4], m[2]+m[3]
 		d := &checks.Diagnosis{Cause: fmt.Sprintf("something is %s, and the code asked it for .%s", val, prop)}
-		d.File, d.Line = where(t, r)
-		if e := regexp.MustCompile(`([\w$]+(?:\([^()]*\)|\[[^\]]*\]|\.[\w$]+)*)\.` + regexp.QuoteMeta(prop) + `\b`).FindStringSubmatch(srcLine(d.File, d.Line)); e != nil {
+		d.File, d.Line = Where(t, r)
+		if e := regexp.MustCompile(`([\w$]+(?:\([^()]*\)|\[[^\]]*\]|\.[\w$]+)*)\.` + regexp.QuoteMeta(prop) + `\b`).FindStringSubmatch(SrcLine(d.File, d.Line)); e != nil {
 			d.Cause = fmt.Sprintf("%s is %s, and the code asked it for .%s", e[1], val, prop)
 		}
 		d.Advise("check where it gets its value. A missing await is a common reason")
 		return d
 	}
-	if m := checks.Find(`ReferenceError: (\S+) is not defined`, r.out); m != nil {
+	if m := checks.Find(`ReferenceError: (\S+) is not defined`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: m[1] + " was never defined"}
-		d.File, d.Line = where(t, r)
+		d.File, d.Line = Where(t, r)
 		if n := checks.ClosestIdent(m[1], d.File); d.File != "" && n != "" {
 			d.Check("a similar name in this file: %s", n)
 		} else {
@@ -264,12 +264,12 @@ func nodeRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if m := checks.Find(`TypeError: (.+) is not a function`, r.out); m != nil {
+	if m := checks.Find(`TypeError: (.+) is not a function`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: m[1] + " isn't a function, but the code calls it"}
 		d.Advise("check the spelling, and whether the import should have { } around the name")
 		return d
 	}
-	if m := checks.Find(`(?m)^(?:Uncaught )?((?:\w*Error)(?: \[\w+\])?): (.+)$`, r.out); m != nil {
+	if m := checks.Find(`(?m)^(?:Uncaught )?((?:\w*Error)(?: \[\w+\])?): (.+)$`, r.Out); m != nil {
 		if strings.Contains(m[2], "ENOENT") || strings.Contains(m[2], "EACCES") {
 			return nil
 		}
@@ -283,31 +283,31 @@ func nodeRules(t *Target, r *Result) *checks.Diagnosis {
 
 func goRules(t *Target, r *Result) *checks.Diagnosis {
 	tidy := checks.Fix{Desc: "go mod tidy (download what your imports need)", Safe: true, Apply: func() error { return checks.Loud("go", "mod", "tidy") }}
-	if strings.Contains(r.out, "missing go.sum entry") || strings.Contains(r.out, "updates to go.mod needed") {
+	if strings.Contains(r.Out, "missing go.sum entry") || strings.Contains(r.Out, "updates to go.mod needed") {
 		return &checks.Diagnosis{Cause: "go.mod and go.sum are out of step with your code", Fixes: []checks.Fix{tidy}}
 	}
-	if m := checks.Find(`no required module provides package ([^\s;:]+)`, r.out); m != nil {
+	if m := checks.Find(`no required module provides package ([^\s;:]+)`, r.Out); m != nil {
 		tidy.Safe, tidy.Desc = false, "go mod tidy (adds "+m[1]+" to go.mod and downloads it)"
 		d := &checks.Diagnosis{Cause: "your code imports " + m[1] + ", but go.mod doesn't list it", Fixes: []checks.Fix{tidy}}
 		d.Advise("make sure the import path is spelled right before downloading it")
 		return d
 	}
-	if strings.Contains(r.out, "go.mod file not found") || strings.Contains(r.out, "cannot find main module") {
+	if strings.Contains(r.Out, "go.mod file not found") || strings.Contains(r.Out, "cannot find main module") {
 		wd, _ := os.Getwd()
 		return &checks.Diagnosis{Cause: "this folder isn't a Go module", Checks: []string{"no go.mod here or in any parent folder"},
 			Advice: []string{"create one: go mod init " + strings.ToLower(filepath.Base(wd))}}
 	}
-	if m := checks.Find(`package (\S+) is not in std`, r.out); m != nil {
+	if m := checks.Find(`package (\S+) is not in std`, r.Out); m != nil {
 		return &checks.Diagnosis{Cause: "there's no package called " + m[1], Advice: []string{"your own packages need the module name in front, as written in go.mod"}}
 	}
-	if m := regexp.MustCompile(`(?m)^(?:vet: )?((?:[A-Za-z]:)?[^\s:]+\.go):(\d+):\d+: (.+)$`).FindAllStringSubmatch(r.out, -1); m != nil && !strings.Contains(r.out, "goroutine ") {
+	if m := regexp.MustCompile(`(?m)^(?:vet: )?((?:[A-Za-z]:)?[^\s:]+\.go):(\d+):\d+: (.+)$`).FindAllStringSubmatch(r.Out, -1); m != nil && !strings.Contains(r.Out, "goroutine ") {
 		d := &checks.Diagnosis{Cause: "it doesn't compile: " + m[0][3]}
 		if len(m) > 1 {
 			d.Cause += fmt.Sprintf(" (first of %d errors)", len(m))
 		}
-		d.File, d.Line = where(t, r)
+		d.File, d.Line = Where(t, r)
 		if u := checks.Find(`undefined: (\w+)`, m[0][3]); u != nil {
-			if strings.Contains(srcLine(d.File, d.Line), u[1]+".") && goStd[u[1]] != "" {
+			if strings.Contains(SrcLine(d.File, d.Line), u[1]+".") && goStd[u[1]] != "" {
 				d.Advise("add this import: %q", goStd[u[1]])
 			} else if n := checks.ClosestIdent(u[1], d.File); n != "" {
 				d.Check("a similar name in this file: %s", n)
@@ -324,15 +324,15 @@ func goRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if strings.Contains(r.out, "all goroutines are asleep") {
+	if strings.Contains(r.Out, "all goroutines are asleep") {
 		d := &checks.Diagnosis{Cause: "deadlock: every goroutine is waiting and none can continue"}
-		if m := checks.Find(`goroutine \d+ \[([^\]]+)\]`, r.out); m != nil {
+		if m := checks.Find(`goroutine \d+ \[([^\]]+)\]`, r.Out); m != nil {
 			d.Check("the first one is stuck on: %s", m[1])
 		}
 		d.Advise("look for a channel nobody else sends to or reads from, a WaitGroup missing Done, or a lock never released")
 		return d
 	}
-	if m := checks.Find(`fatal error: (concurrent map [\w ]+)`, r.out); m != nil {
+	if m := checks.Find(`fatal error: (concurrent map [\w ]+)`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: m[1] + ": two goroutines used the same map at once"}
 		if len(t.Cmd) > 2 && t.Cmd[1] == "run" {
 			args := append([]string{"run", "-race"}, t.Cmd[2:]...)
@@ -347,7 +347,7 @@ func goRules(t *Target, r *Result) *checks.Diagnosis {
 					k := filepath.Base(f[1]) + ":" + f[2]
 					if checks.UserFile(f[1]) && !seen[k] && len(seen) < 3 {
 						seen[k] = true
-						d.Check("Go's race detector points at %s  %s", k, term.Dim(srcLine(f[1], checks.Atoi(f[2]))))
+						d.Check("Go's race detector points at %s  %s", k, term.Dim(SrcLine(f[1], checks.Atoi(f[2]))))
 					}
 				}
 			} else if strings.Contains(out, "cgo") {
@@ -357,13 +357,13 @@ func goRules(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("guard the map with a sync.Mutex")
 		return d
 	}
-	if strings.Contains(r.out, "exception dispatched below goroutine stack bottom") {
+	if strings.Contains(r.Out, "exception dispatched below goroutine stack bottom") {
 		d := &checks.Diagnosis{Cause: "Go crashed while handling an error, which is usually a nil pointer: a variable that was never given a value"}
 		d.Advise("a bug in Go on Windows hid the line it happened on: https://github.com/golang/go/issues/81238")
 		d.Advise("look for a pointer used right after an ignored error. Running it on Linux or macOS shows the line")
 		return d
 	}
-	if m := checks.Find(`(?m)^panic: (.+)$`, r.out); m != nil {
+	if m := checks.Find(`(?m)^panic: (.+)$`, r.Out); m != nil {
 		msg := m[1]
 		d := &checks.Diagnosis{Cause: "panic: " + msg}
 		switch {
@@ -399,11 +399,11 @@ var javaImport = map[string]string{"List": "java.util.List", "ArrayList": "java.
 	"Files": "java.nio.file.Files", "Path": "java.nio.file.Path", "Collectors": "java.util.stream.Collectors", "LocalDate": "java.time.LocalDate"}
 
 func javaRules(t *Target, r *Result) *checks.Diagnosis {
-	if m := checks.Find(`class file version (\d+)[\s\S]*?up to (\d+)`, r.out); m != nil {
+	if m := checks.Find(`class file version (\d+)[\s\S]*?up to (\d+)`, r.Out); m != nil {
 		return &checks.Diagnosis{Cause: fmt.Sprintf("this was built for Java %d, but you're running Java %d", checks.Atoi(m[1])-44, checks.Atoi(m[2])-44),
 			Advice: []string{fmt.Sprintf("install Java %d or newer, or rebuild it with your version", checks.Atoi(m[1])-44)}}
 	}
-	if m := checks.Find(`Could not find or load main class (\S+)`, r.out); m != nil {
+	if m := checks.Find(`Could not find or load main class (\S+)`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "Java can't find the class " + m[1]}
 		if f := checks.FindFile(m[1][strings.LastIndex(m[1], ".")+1:] + ".java"); f != "" {
 			d.Check("its source is at %s, so it probably isn't compiled", f)
@@ -412,10 +412,10 @@ func javaRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if m := regexp.MustCompile(`(?m)^(?:\[ERROR\] )?((?:[A-Za-z]:)?[^\s:]+\.java):\[?(\d+)[^\n]*?(?:error: |\] )(.+)$`).FindAllStringSubmatch(r.out, -1); m != nil {
+	if m := regexp.MustCompile(`(?m)^(?:\[ERROR\] )?((?:[A-Za-z]:)?[^\s:]+\.java):\[?(\d+)[^\n]*?(?:error: |\] )(.+)$`).FindAllStringSubmatch(r.Out, -1); m != nil {
 		msg := m[0][3]
 		d := &checks.Diagnosis{Cause: "it doesn't compile: " + msg, File: m[0][1], Line: checks.Atoi(m[0][2])}
-		if s := checks.Find(`symbol:\s+(\w+) (\w+)`, r.out); s != nil && msg == "cannot find symbol" {
+		if s := checks.Find(`symbol:\s+(\w+) (\w+)`, r.Out); s != nil && msg == "cannot find symbol" {
 			d.Cause = fmt.Sprintf("it doesn't compile: Java doesn't know the %s %s", s[1], s[2])
 			if imp := javaImport[s[2]]; imp != "" {
 				d.Advise("add this at the top: import %s;", imp)
@@ -425,7 +425,7 @@ func javaRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	ms := regexp.MustCompile(`(?m)^(?:Exception in thread "[^"]*" |Caused by: )?((?:\w+\.)+(\w+(?:Exception|Error)))(?:: (.*))?$`).FindAllStringSubmatch(r.out, -1)
+	ms := regexp.MustCompile(`(?m)^(?:Exception in thread "[^"]*" |Caused by: )?((?:\w+\.)+(\w+(?:Exception|Error)))(?:: (.*))?$`).FindAllStringSubmatch(r.Out, -1)
 	if ms == nil {
 		return nil
 	}
@@ -473,7 +473,7 @@ var linkFlag = map[string]string{"sqrt": "-lm", "pow": "-lm", "sin": "-lm", "cos
 
 func cRules(t *Target, r *Result) *checks.Diagnosis {
 	// GNU ld: undefined reference to `add'. macOS ld: Undefined symbols for architecture arm64: "_add", referenced from:
-	if m := checks.Find("undefined (?:reference to|symbol:?) [`'\"]?_?([\\w:]+)|Undefined symbols for architecture \\w+:\\s+\"_?([\\w:]+)\"", r.out); m != nil {
+	if m := checks.Find("undefined (?:reference to|symbol:?) [`'\"]?_?([\\w:]+)|Undefined symbols for architecture \\w+:\\s+\"_?([\\w:]+)\"", r.Out); m != nil {
 		fn := m[1] + m[2]
 		d := &checks.Diagnosis{Cause: fn + "() is declared but its code wasn't linked in"}
 		if fn == "main" || strings.HasPrefix(fn, "WinMain") {
@@ -514,7 +514,7 @@ func cRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if m := checks.Find(`fatal error: '?([^\s:']+)'?(?:: No such file| file not found)`, r.out); m != nil {
+	if m := checks.Find(`fatal error: '?([^\s:']+)'?(?:: No such file| file not found)`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "the compiler can't find the header " + m[1]}
 		if f := checks.FindFile(filepath.Base(m[1])); f != "" {
 			dir := filepath.Dir(f)
@@ -528,7 +528,7 @@ func cRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if m := regexp.MustCompile(`(?m)^((?:[A-Za-z]:)?[^\s:]+):(\d+):\d+: error: (.+)$`).FindAllStringSubmatch(r.out, -1); m != nil {
+	if m := regexp.MustCompile(`(?m)^((?:[A-Za-z]:)?[^\s:]+):(\d+):\d+: error: (.+)$`).FindAllStringSubmatch(r.Out, -1); m != nil {
 		d := &checks.Diagnosis{Cause: "it doesn't compile: " + m[0][3], File: m[0][1], Line: checks.Atoi(m[0][2])}
 		if len(m) > 1 {
 			d.Cause += fmt.Sprintf(" (first of %d errors)", len(m))
@@ -556,13 +556,13 @@ var memBug = map[string]string{
 func crashed(t *Target, r *Result) *checks.Diagnosis {
 	kind := ""
 	switch {
-	case strings.Contains(r.state, "segmentation fault"), strings.Contains(r.state, "bus error"), r.exit == 139, r.exit == 0xC0000005:
+	case strings.Contains(r.State, "segmentation fault"), strings.Contains(r.State, "bus error"), r.Exit == 139, r.Exit == 0xC0000005:
 		kind = "a bad memory access (segmentation fault)"
-	case strings.Contains(r.state, "floating point"), r.exit == 136, r.exit == 0xC0000094:
+	case strings.Contains(r.State, "floating point"), r.Exit == 136, r.Exit == 0xC0000094:
 		kind = "a whole-number division by zero"
-	case strings.Contains(r.state, "abort"), r.exit == 134, r.exit == 0xC0000374:
+	case strings.Contains(r.State, "abort"), r.Exit == 134, r.Exit == 0xC0000374:
 		kind = "an abort, usually corrupted memory or a failed assert"
-	case r.exit == 0xC00000FD:
+	case r.Exit == 0xC00000FD:
 		kind = "a stack overflow, usually endless recursion"
 	default:
 		return nil
@@ -573,7 +573,7 @@ func crashed(t *Target, r *Result) *checks.Diagnosis {
 		return d
 	}
 	term.Say(term.Dim("  crash with no line number, rebuilding with memory checks..."))
-	if bin, bad := t.compile([]string{"-fsanitize=address,undefined", "-fno-omit-frame-pointer"}); bad == nil {
+	if bin, bad := t.Compile([]string{"-fsanitize=address,undefined", "-fno-omit-frame-pointer"}); bad == nil {
 		out, _ := t.replay(bin)
 		if m := checks.Find(`(?m)^(\S+?):(\d+):\d+: runtime error: (.+)$`, out); m != nil {
 			d.Cause, d.File, d.Line = m[3], m[1], checks.Atoi(m[2])
@@ -602,7 +602,7 @@ func crashed(t *Target, r *Result) *checks.Diagnosis {
 		}
 	}
 	if checks.Has("gdb") { // MinGW on Windows has no sanitizers, but usually ships gdb
-		bin, bad := t.compile([]string{"-O0"})
+		bin, bad := t.Compile([]string{"-O0"})
 		if bad == nil {
 			out, _ := checks.Quiet(20*time.Second, t.Env, "gdb", append([]string{"-batch", "-ex", "run", "-ex", "bt", "-ex", "info locals", "--args", bin}, t.Args...)...)
 			for _, m := range regexp.MustCompile(`(?m)^#\d+ .* at (.+?):(\d+)$`).FindAllStringSubmatch(out, -1) {
@@ -628,10 +628,10 @@ func (t *Target) replay(bin string) (string, error) {
 // ---- Rust ----
 
 func rustRules(t *Target, r *Result) *checks.Diagnosis {
-	if m := checks.Find(`panicked at ([^\s:]+):(\d+):\d+:\n(.+)`, r.out); m != nil {
+	if m := checks.Find(`panicked at ([^\s:]+):(\d+):\d+:\n(.+)`, r.Out); m != nil {
 		return &checks.Diagnosis{Cause: "panic: " + m[3], File: m[1], Line: checks.Atoi(m[2])}
 	}
-	if m := checks.Find(`(?m)^error(?:\[(E\d+)\])?: (.+)$`, r.out); m != nil {
+	if m := checks.Find(`(?m)^error(?:\[(E\d+)\])?: (.+)$`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "it doesn't compile: " + m[2]}
 		if m[1] != "" {
 			d.Advise("for the full explanation: rustc --explain %s", m[1])

@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"fmt"
@@ -13,7 +13,7 @@ import (
 
 // patternRules explain families of problems that tools word in their own ways.
 func patternRules(t *Target, r *Result) *checks.Diagnosis {
-	out := r.out
+	out := r.Out
 	switch {
 	case checks.Find(`P1001: Can't reach database server|buffering timed out after \d+ms|Server selection timed out after \d+ ms|ServerSelectionTimeoutError`, out) != nil:
 		d := &checks.Diagnosis{Cause: "the app can't reach its database"}

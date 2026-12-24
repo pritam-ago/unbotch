@@ -9,6 +9,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/services"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
@@ -82,12 +83,12 @@ func checkPart(p *plan.UpPart, all []*plan.UpPart, taken map[int]string) string 
 
 	// .env: offered from a sample beside it (.env.example, .env.sample, ...), in the part's
 	// folder or a folder it runs, never overwritten.
-	for _, s := range envSamplesNear(p.Dir) {
-		env, example := s.target, s.sample
-		tgt, smp := relSlash(p.Dir, env), relSlash(p.Dir, example)
+	for _, s := range rules.EnvSamplesNear(p.Dir) {
+		env, example := s.Target, s.Sample
+		tgt, smp := rules.RelSlash(p.Dir, env), rules.RelSlash(p.Dir, example)
 		if !checks.Exists(env) {
 			if term.Questions.Confirm(fmt.Sprintf("%s: there's no %s, only %s. Create %s from it?", p.Name, tgt, smp, tgt)) == term.Yes {
-				if err := copyNew(example, env); err != nil {
+				if err := rules.CopyNew(example, env); err != nil {
 					p.Warn(term.Yellow("couldn't create "+tgt+": ") + err.Error())
 				} else {
 					plan.UpSay(p, "check", "created "+tgt+" from "+smp+". Fill in its values if they're placeholders")
@@ -172,7 +173,7 @@ func fixBusyPort(p *plan.UpPart, all []*plan.UpPart, port int, main bool, d *che
 		offers = append(offers, offer{Fix: f})
 	}
 	if main && !strings.Contains(p.Run, "PORT=") {
-		if f, n, _ := plan.GrepIn(p.Dir, ".", 3, srcExts, readsPort); f != "" {
+		if f, n, _ := plan.GrepIn(p.Dir, ".", 3, srcExts, rules.ReadsPort); f != "" {
 			if free := freeFor(port, all, taken); free > 0 {
 				var warnings []string
 				for _, m := range pointsAt(p, all, port) {

@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"context"
@@ -30,7 +30,7 @@ func TestLookupAgainThreeAnswers(t *testing.T) {
 			if c.err != nil {
 				lookupHost = func(context.Context, string) ([]string, error) { return nil, c.err }
 			}
-			d := netRules(&Target{}, &Result{out: "Error: getaddrinfo ENOTFOUND db.example.test\n"})
+			d := netRules(&Target{}, &Result{Out: "Error: getaddrinfo ENOTFOUND db.example.test\n"})
 			s := upkit.DiagText(d)
 			if !strings.Contains(s, c.want) || strings.Contains(s, c.not) {
 				t.Errorf("want %q, not %q:\n%s", c.want, c.not, s)

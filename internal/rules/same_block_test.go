@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"strings"
@@ -33,15 +33,15 @@ npm error   react-redux@"^6.0.0" from the root project
 `
 
 func TestPeerPairFromTheErrorBlock(t *testing.T) {
-	f := installWhy(npmWarnThenError, "npm install")
-	s := strings.Join(f.checks, "\n")
+	f := InstallWhy(npmWarnThenError, "npm install")
+	s := strings.Join(f.Checks, "\n")
 	if !strings.Contains(s, `react-redux@6.0.1 wants react ^16.4.0-0`) || !strings.Contains(s, "the project has react@17.0.2") {
 		t.Errorf("the error block's pair:\n%s", s)
 	}
 	if strings.Contains(s, "jest") {
 		t.Errorf("a detail from the warning:\n%s", s)
 	}
-	d := diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{exit: 1, out: npmWarnThenError})
+	d := Diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{Exit: 1, Out: npmWarnThenError})
 	if c := upkit.DiagText(d); !strings.Contains(c, "react-redux@6.0.1 wants react") || strings.Contains(c, "jest") {
 		t.Errorf("plain unbotch, the same:\n%s", c)
 	}
@@ -50,11 +50,11 @@ func TestPeerPairFromTheErrorBlock(t *testing.T) {
 // Two details that don't fit (the peer is jest, what's found is react): no pair is named.
 func TestPeerPairThatDoesntFit(t *testing.T) {
 	out := "npm error code ERESOLVE\nnpm error Found: react@17.0.2\nnpm error\nnpm error Could not resolve dependency:\nnpm error peer jest@\"^27.0.0\" from jest-watch-typeahead@1.1.0\n"
-	f := installWhy(out, "npm install")
-	if s := strings.Join(f.checks, "\n"); strings.Contains(s, "wants") || strings.Contains(s, "has") {
+	f := InstallWhy(out, "npm install")
+	if s := strings.Join(f.Checks, "\n"); strings.Contains(s, "wants") || strings.Contains(s, "has") {
 		t.Errorf("no pair when they don't fit:\n%s", s)
 	}
-	if c := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{exit: 1, out: out})); strings.Contains(c, "jest-watch-typeahead") {
+	if c := upkit.DiagText(Diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{Exit: 1, Out: out})); strings.Contains(c, "jest-watch-typeahead") {
 		t.Errorf("plain unbotch names a pair that doesn't fit:\n%s", c)
 	}
 }
@@ -65,7 +65,7 @@ func TestNativeModuleFromItsOwnMessage(t *testing.T) {
 	out := "    at Object.<anonymous> (/app/node_modules/express/lib/router/index.js:5:1)\n" +
 		"Error: The module '/app/node_modules/bcrypt/lib/binding/napi-v3/bcrypt_lib.node'\n" +
 		"was compiled against a different Node.js version using\nNODE_MODULE_VERSION 72. This version of Node.js requires\nNODE_MODULE_VERSION 127.\n"
-	c := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{exit: 1, out: out}))
+	c := upkit.DiagText(Diagnose(&Target{Lang: "node", Cmd: []string{"node", "a.js"}}, &Result{Exit: 1, Out: out}))
 	if !strings.Contains(c, "bcrypt was built for Node 12") || strings.Contains(c, "express") {
 		t.Errorf("bcrypt, from Node's message:\n%s", c)
 	}
@@ -74,7 +74,7 @@ func TestNativeModuleFromItsOwnMessage(t *testing.T) {
 func TestRequireESMFromItsOwnLine(t *testing.T) {
 	out := "    at Module._load (/app/node_modules/express/lib/x.js:1:1)\n" +
 		"Error [ERR_REQUIRE_ESM]: require() of ES Module /app/node_modules/node-fetch/src/index.js from /app/server.js not supported.\n"
-	c := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: out}))
+	c := upkit.DiagText(Diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{Exit: 1, Out: out}))
 	if !strings.Contains(c, "node-fetch") || strings.Contains(c, "express") {
 		t.Errorf("node-fetch, from the error's own line:\n%s", c)
 	}
@@ -84,11 +84,11 @@ func TestRequireESMFromItsOwnLine(t *testing.T) {
 func TestWarningIsNotTheCause(t *testing.T) {
 	out := "npm warn ERESOLVE overriding peer dependency\nnpm warn Could not resolve dependency:\nnpm warn peer jest@\"^27.0.0\" from jest-watch-typeahead@1.1.0\n" +
 		"npm error code 1\nnpm error path /app/node_modules/node-sass\nnpm error gyp ERR! build error\n"
-	f := installWhy(out, "npm install")
-	if f == nil || strings.Contains(f.cause, "peer") || !strings.Contains(f.cause, "node-sass") {
+	f := InstallWhy(out, "npm install")
+	if f == nil || strings.Contains(f.Cause, "peer") || !strings.Contains(f.Cause, "node-sass") {
 		t.Errorf("the error's cause, not the warning's: %+v", f)
 	}
-	if c := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{exit: 1, out: out})); strings.Contains(c, "version clash") {
+	if c := upkit.DiagText(Diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{Exit: 1, Out: out})); strings.Contains(c, "version clash") {
 		t.Errorf("plain unbotch takes the warning as the cause:\n%s", c)
 	}
 }

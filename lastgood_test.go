@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -34,7 +35,7 @@ func TestNoRuleShowsWhatChanged(t *testing.T) {
 	git("init", "-q")
 	git("add", ".")
 	git("commit", "-q", "-m", "works")
-	tg := &Target{Lang: "node", Cmd: []string{"node", "app.js"}, seenPorts: []int{3000}}
+	tg := &rules.Target{Lang: "node", Cmd: []string{"node", "app.js"}, SeenPorts: []int{3000}}
 	tools := func() map[string]string { return map[string]string{"node": "v20.11.0", "npm": "10.2.4"} }
 	recordGood(tg, tools)
 
@@ -43,10 +44,10 @@ func TestNoRuleShowsWhatChanged(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "app.js"), []byte("throw new Error('flux capacitor')\n"), 0o644)
 	git("commit", "-q", "-am", "swap the capacitor")
 	tools = func() map[string]string { return map[string]string{"node": "v22.3.0", "npm": "10.2.4"} }
-	tg.seenPorts = nil // a new run: it ended before listening
+	tg.SeenPorts = nil // a new run: it ended before listening
 
 	out := "\n/app/app.js:1\nthrow new Error('flux capacitor')\n^\n\nError: flux capacitor\n    at Object.<anonymous> (" + filepath.Join(dir, "app.js") + ":1:7)\n"
-	d := diagnoseWithChanges(tg, &Result{exit: 1, out: out}, tools)
+	d := diagnoseWithChanges(tg, &rules.Result{Exit: 1, Out: out}, tools)
 	text := strings.Join(append(d.Checks, d.Advice...), "\n")
 	for _, w := range []string{"first error line: Error: flux capacitor", "left-pad 1.0.0 → 1.3.0", "added lodash", "removed chalk",
 		"node v20.11.0 → v22.3.0", ".env: added NEW_NAME", "removed OLD_NAME", "1 commit", "swap the capacitor",
@@ -64,7 +65,7 @@ func TestNoRuleShowsWhatChanged(t *testing.T) {
 
 	// Nothing recorded yet: no list, and no guess either.
 	t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
-	d = diagnoseWithChanges(tg, &Result{exit: 1, out: out}, tools)
+	d = diagnoseWithChanges(tg, &rules.Result{Exit: 1, Out: out}, tools)
 	if text := strings.Join(d.Checks, "\n"); strings.Contains(text, "since the last run") {
 		t.Errorf("no record, nothing to compare:\n%s", text)
 	}

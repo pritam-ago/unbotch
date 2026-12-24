@@ -10,18 +10,19 @@ import (
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/rules"
 )
 
 var assign = regexp.MustCompile(`^[A-Za-z_]\w*=`)
 
-func resolve(args []string) (*Target, error) {
-	t := &Target{}
+func resolve(args []string) (*rules.Target, error) {
+	t := &rules.Target{}
 	for len(args) > 0 && assign.MatchString(args[0]) {
 		t.Env = append(t.Env, args[0])
 		args = args[1:]
 	}
 	if len(args) == 0 {
-		t.auto = true
+		t.Auto = true
 		return t, detectProject(t)
 	}
 	if st, err := os.Stat(args[0]); err == nil && !st.IsDir() {
@@ -40,7 +41,7 @@ func resolve(args []string) (*Target, error) {
 	return t, nil
 }
 
-func fileTarget(t *Target, args []string) bool {
+func fileTarget(t *rules.Target, args []string) bool {
 	f, rest := args[0], args[1:]
 	t.Lang = checks.LangOfExt(f)
 	switch t.Lang {
@@ -72,7 +73,7 @@ func fileTarget(t *Target, args []string) bool {
 	return true
 }
 
-func detectProject(t *Target) error {
+func detectProject(t *rules.Target) error {
 	set := func(lang string, cmd ...string) error { t.Lang, t.Cmd = lang, cmd; return nil }
 	if checks.Exists("go.mod") {
 		if checks.HasMain(".") {

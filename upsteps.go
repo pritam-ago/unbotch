@@ -10,6 +10,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -133,22 +134,22 @@ func preparePart(p *plan.UpPart) bool {
 // installAgain explains a failed install, and asks to take the manager's own way past it, with
 // what it risks. It says whether the part's packages are installed now.
 func installAgain(p *plan.UpPart, out string) bool {
-	f := installWhy(out, p.Install)
+	f := rules.InstallWhy(out, p.Install)
 	if f == nil {
 		return false
 	}
-	p.Found = append(p.Found, f.cause)
-	plan.UpSay(p, "install", term.Yellow("failed: ")+f.cause)
-	for _, c := range f.checks {
+	p.Found = append(p.Found, f.Cause)
+	plan.UpSay(p, "install", term.Yellow("failed: ")+f.Cause)
+	for _, c := range f.Checks {
 		plan.UpSay(p, "install", term.Dim("  "+c))
 	}
-	for _, a := range f.advice {
+	for _, a := range f.Advice {
 		plan.UpSay(p, "install", term.Dim("  "+a))
 	}
-	if f.way == "" || term.Questions.Confirm(fmt.Sprintf("%s: install again with %s? It risks this: %s", p.Name, f.way, f.risk)) != term.Yes {
+	if f.Way == "" || term.Questions.Confirm(fmt.Sprintf("%s: install again with %s? It risks this: %s", p.Name, f.Way, f.Risk)) != term.Yes {
 		return false
 	}
-	plan.UpSay(p, "install", f.way)
-	_, err := stepOutAs(p, "install", f.way)
+	plan.UpSay(p, "install", f.Way)
+	_, err := stepOutAs(p, "install", f.Way)
 	return err == nil
 }

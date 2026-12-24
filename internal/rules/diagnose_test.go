@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"net"
@@ -12,9 +12,9 @@ import (
 )
 
 func TestGoWindowsStackBug(t *testing.T) {
-	r := &Result{exit: 2, out: "Exception 0xc0000005 0x0 0x0 0x7ff6a1b2c3d4\nPC=0x7ff6a1b2c3d4\n\n" +
+	r := &Result{Exit: 2, Out: "Exception 0xc0000005 0x0 0x0 0x7ff6a1b2c3d4\nPC=0x7ff6a1b2c3d4\n\n" +
 		"fatal error: exception dispatched below goroutine stack bottom\n"}
-	d := diagnose(&Target{Lang: "go", Cmd: []string{"go", "run", "."}}, r)
+	d := Diagnose(&Target{Lang: "go", Cmd: []string{"go", "run", "."}}, r)
 	if !strings.Contains(d.Cause, "nil pointer") || !strings.Contains(strings.Join(d.Advice, "\n"), "https://github.com/golang/go/issues/81238") {
 		t.Errorf("%+v", d)
 	}
@@ -22,17 +22,17 @@ func TestGoWindowsStackBug(t *testing.T) {
 
 func TestMacLinkerError(t *testing.T) {
 	mac := func(sym string) *Result {
-		return &Result{exit: 1, building: true, out: "Undefined symbols for architecture arm64:\n  \"_" + sym +
+		return &Result{Exit: 1, building: true, Out: "Undefined symbols for architecture arm64:\n  \"_" + sym +
 			"\", referenced from:\n      _main in m-1a2b3c.o\nld: symbol(s) not found for architecture arm64\n" +
 			"clang: error: linker command failed with exit code 1 (use -v to see invocation)\n"}
 	}
 	dir := testkit.Setup(t, map[string]string{"m.c": "int add(int,int);\nint main(){return add(1,-1);}\n", "add.c": "int add(int a, int b) {\n return a+b;\n}\n"})
 	tg := &Target{Lang: "c", Cmd: []string{"cc"}, Src: []string{filepath.Join(dir, "m.c")}}
-	d := diagnose(tg, mac("add"))
+	d := Diagnose(tg, mac("add"))
 	if !strings.HasPrefix(d.Cause, "add() is declared") || len(d.Fixes) != 1 || !strings.Contains(d.Checks[0], "add.c") {
 		t.Errorf("other file: %+v", d)
 	}
-	d = diagnose(tg, mac("sqrt"))
+	d = Diagnose(tg, mac("sqrt"))
 	if !strings.HasPrefix(d.Cause, "sqrt() is declared") || len(d.Fixes) != 1 || d.Fixes[0].Desc != "build with -lm" {
 		t.Errorf("missing flag: %+v", d)
 	}
@@ -83,7 +83,7 @@ func TestServiceNotRunning(t *testing.T) {
 		t.Errorf("exit %d\n%s", code, out)
 	}
 	// The name comes from the port number alone, whether or not something is running there.
-	d := diagnose(&Target{Lang: "python"}, &Result{exit: 1, out: "connect to localhost:27017 failed: Connection refused\n"})
+	d := Diagnose(&Target{Lang: "python"}, &Result{Exit: 1, Out: "connect to localhost:27017 failed: Connection refused\n"})
 	if !strings.Contains(d.Cause, "localhost:27017 (MongoDB's usual port)") {
 		t.Errorf("%+v", d)
 	}

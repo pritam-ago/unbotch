@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"bytes"
@@ -22,9 +22,9 @@ import (
 // ---- Node ----
 
 func nodeMore(t *Target, r *Result) *checks.Diagnosis {
-	if strings.Contains(r.out, "ERR_OSSL_EVP_UNSUPPORTED") || strings.Contains(r.out, "0308010C:digital envelope routines") {
+	if strings.Contains(r.Out, "ERR_OSSL_EVP_UNSUPPORTED") || strings.Contains(r.Out, "0308010C:digital envelope routines") {
 		d := &checks.Diagnosis{Cause: "an old webpack (often inside react-scripts 4) uses a hash that Node 17 and newer turned off"}
-		if v := nodeVersion(); v != "" {
+		if v := NodeVersion(); v != "" {
 			d.Check("this is Node %s", v)
 		}
 		opts := strings.TrimSpace(os.Getenv("NODE_OPTIONS") + " --openssl-legacy-provider")
@@ -33,9 +33,9 @@ func nodeMore(t *Target, r *Result) *checks.Diagnosis {
 			Apply: func() error { t.setEnv("NODE_OPTIONS", opts); return nil }}}
 		return d
 	}
-	if strings.Contains(npmErrorText(r.out), "ERESOLVE") { // npm also warns with ERESOLVE, and goes on
+	if strings.Contains(npmErrorText(r.Out), "ERESOLVE") { // npm also warns with ERESOLVE, and goes on
 		d := &checks.Diagnosis{Cause: "npm found a version clash between packages"}
-		if wanter, pkg, rng, has, ok := peerPair(r.out); ok && has != "" {
+		if wanter, pkg, rng, has, ok := peerPair(r.Out); ok && has != "" {
 			d.Cause = fmt.Sprintf("npm found a version clash: %s wants %s@\"%s\", but the project has %s", wanter, pkg, rng, has)
 		}
 		d.Advise("the lasting fix: upgrade the package that wants the older version, if a newer one supports yours")
@@ -43,11 +43,11 @@ func nodeMore(t *Target, r *Result) *checks.Diagnosis {
 			Apply: func() error { return checks.Loud("npm", "install", "--legacy-peer-deps") }}}
 		return d
 	}
-	if m := checks.Find(`NODE_MODULE_VERSION (\d+)\. This version of Node\.js requires\s+NODE_MODULE_VERSION (\d+)`, r.out); m != nil {
+	if m := checks.Find(`NODE_MODULE_VERSION (\d+)\. This version of Node\.js requires\s+NODE_MODULE_VERSION (\d+)`, r.Out); m != nil {
 		pkg := "a native package"
 		// Node names the module in the same message; any other node_modules path in the output
 		// (a stack frame, say) may be another package.
-		if p := checks.Find(`The module '[^'\n]*?node_modules[\\/]((?:@[^\\/'\n]+[\\/])?[^\\/'\n]+)`, r.out); p != nil {
+		if p := checks.Find(`The module '[^'\n]*?node_modules[\\/]((?:@[^\\/'\n]+[\\/])?[^\\/'\n]+)`, r.Out); p != nil {
 			pkg = strings.ReplaceAll(p[1], `\`, "/")
 		}
 		d := &checks.Diagnosis{Cause: fmt.Sprintf("%s was built for Node %s, but this is Node %s", pkg, nodeABI(m[1]), nodeABI(m[2]))}
@@ -56,14 +56,14 @@ func nodeMore(t *Target, r *Result) *checks.Diagnosis {
 			Apply: func() error { return checks.Loud("npm", "rebuild") }}}
 		return d
 	}
-	if m := checks.Find(`installed (esbuild) for another platform|Cannot find module (@rollup/rollup-[\w-]+)|Could not load the "(sharp)" module using the`, r.out); m != nil {
+	if m := checks.Find(`installed (esbuild) for another platform|Cannot find module (@rollup/rollup-[\w-]+)|Could not load the "(sharp)" module using the`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: m[1] + m[2] + m[3] + " has native code, and node_modules was installed on another system"}
 		d.Check("node_modules copied from another computer, a synced folder or a Docker volume does this")
 		d.Advise("delete node_modules and run %s install here. I won't delete it for you", checks.NpmTool())
 		return d
 	}
-	yarn := checks.Find(`error (\S+): The engine "node" is incompatible with this module\. Expected version "([^"]+)"\. Got "([^"]+)"`, r.out)
-	if npm := checks.Find(`(?s)ERR! engine Not compatible with your version of node/npm: (\S+).*?Required: \{"node":"([^"]+)"\}.*?"node":"v?([^"]+)"`, r.out); yarn == nil && npm != nil {
+	yarn := checks.Find(`error (\S+): The engine "node" is incompatible with this module\. Expected version "([^"]+)"\. Got "([^"]+)"`, r.Out)
+	if npm := checks.Find(`(?s)ERR! engine Not compatible with your version of node/npm: (\S+).*?Required: \{"node":"([^"]+)"\}.*?"node":"v?([^"]+)"`, r.Out); yarn == nil && npm != nil {
 		yarn = npm
 	}
 	if yarn != nil {
@@ -71,7 +71,7 @@ func nodeMore(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("install a Node version it supports (nvm, fnm or nodejs.org), then open a new terminal")
 		return d
 	}
-	if strings.Contains(r.out, "@prisma/client did not initialize yet") {
+	if strings.Contains(r.Out, "@prisma/client did not initialize yet") {
 		d := &checks.Diagnosis{Cause: "the Prisma client hasn't been generated from your schema yet"}
 		d.Fixes = []checks.Fix{{Desc: "generate it (npx prisma generate)", Safe: true, Keep: "add \"postinstall\": \"prisma generate\" to package.json scripts",
 			Apply: func() error { return checks.Loud("npx", "--no", "prisma", "generate") }}}
@@ -80,7 +80,7 @@ func nodeMore(t *Target, r *Result) *checks.Diagnosis {
 	return nil
 }
 
-func nodeVersion() string {
+func NodeVersion() string {
 	out, err := checks.Quiet(5*time.Second, nil, "node", "--version")
 	if err != nil {
 		return ""
@@ -115,12 +115,12 @@ func outsideModule(out string) (pkg, dir string) {
 // ---- databases, for every language ----
 
 func dbRules(t *Target, r *Result) *checks.Diagnosis {
-	if strings.Contains(r.out, "MongoDB Atlas cluster") && strings.Contains(r.out, "IP") {
+	if strings.Contains(r.Out, "MongoDB Atlas cluster") && strings.Contains(r.Out, "IP") {
 		d := &checks.Diagnosis{Cause: "MongoDB Atlas refused this computer: its IP address isn't on the cluster's access list"}
 		d.Advise("in Atlas: Network Access, Add IP Address, Add Current IP Address. A home IP can change, so this comes back")
 		return d
 	}
-	if m := checks.Find(`password authentication failed for user "([^"]+)"|Access denied for user '([^']+)'@|bad auth|Authentication failed\.|P1000: Authentication failed|SQLSTATE\[28000\]`, r.out); m != nil {
+	if m := checks.Find(`password authentication failed for user "([^"]+)"|Access denied for user '([^']+)'@|bad auth|Authentication failed\.|P1000: Authentication failed|SQLSTATE\[28000\]`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "the database is running, but it refused the user name or password"}
 		if u := m[1] + m[2]; u != "" {
 			d.Cause += " (user " + u + ")"
@@ -131,13 +131,13 @@ func dbRules(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("compare the user and password with the database's own. In a URL, a password with @, # or / must be URL-encoded")
 		return d
 	}
-	if m := checks.Find(`database "([^"]+)" does not exist|Unknown database '([^']+)'`, r.out); m != nil {
+	if m := checks.Find(`database "([^"]+)" does not exist|Unknown database '([^']+)'`, r.Out); m != nil {
 		name := m[1] + m[2]
 		d := &checks.Diagnosis{Cause: "the database server is up, but it has no database called " + name}
 		d.Advise("create it (PostgreSQL: createdb %s, MySQL: CREATE DATABASE %s;), or run the project's setup script if it has one", name, name)
 		return d
 	}
-	if m := checks.Find("relation \"([^\"]+)\" does not exist|no such table: (\\S+)|Table '([^']+)' doesn't exist|The table `([^`]+)` does not exist", r.out); m != nil {
+	if m := checks.Find("relation \"([^\"]+)\" does not exist|no such table: (\\S+)|Table '([^']+)' doesn't exist|The table `([^`]+)` does not exist", r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "the database has no table " + m[1] + m[2] + m[3] + m[4] + " yet, so the migrations probably haven't run"}
 		if cmd := migrateCommand(); cmd != nil {
 			d.Check("this project migrates with: %s", strings.Join(cmd, " "))
@@ -189,7 +189,7 @@ func migrateCommand() []string {
 // ipv6Local: Node 17 and newer try localhost as ::1 first. A server that only listens on
 // 127.0.0.1 then refuses, though it's running. Checked on this machine before saying so.
 func ipv6Local(t *Target, r *Result) *checks.Diagnosis {
-	m := checks.Find(`(?:ECONNREFUSED|refused)[^\n]*?(?:\[::1\]|::1):(\d{2,5})`, r.out)
+	m := checks.Find(`(?:ECONNREFUSED|refused)[^\n]*?(?:\[::1\]|::1):(\d{2,5})`, r.Out)
 	if m == nil || !checks.Listening("127.0.0.1:"+m[1]) || checks.Listening("[::1]:"+m[1]) {
 		return nil
 	}
@@ -202,7 +202,7 @@ func ipv6Local(t *Target, r *Result) *checks.Diagnosis {
 // ---- network ----
 
 func netRules(t *Target, r *Result) *checks.Diagnosis {
-	if host := lookupFailed(r.out); host != "" {
+	if host := lookupFailed(r.Out); host != "" {
 		d := &checks.Diagnosis{Cause: "it couldn't find the address of " + host}
 		switch found, known := lookupAgain(host); {
 		case found:
@@ -218,7 +218,7 @@ func netRules(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("check the spelling, and that you're online (and on the VPN, if it's a company address)")
 		return d
 	}
-	if regexp.MustCompile(`SELF_SIGNED_CERT_IN_CHAIN|self[- ]signed certificate|unable to get local issuer certificate|UNABLE_TO_VERIFY_LEAF_SIGNATURE|CERTIFICATE_VERIFY_FAILED|certificate signed by unknown authority|PKIX path building failed`).MatchString(r.out) {
+	if regexp.MustCompile(`SELF_SIGNED_CERT_IN_CHAIN|self[- ]signed certificate|unable to get local issuer certificate|UNABLE_TO_VERIFY_LEAF_SIGNATURE|CERTIFICATE_VERIFY_FAILED|certificate signed by unknown authority|PKIX path building failed`).MatchString(r.Out) {
 		d := &checks.Diagnosis{Cause: "the server's HTTPS certificate isn't signed by an authority this program trusts"}
 		d.Check("a company proxy or antivirus that inspects HTTPS, or a server with its own certificate, does this")
 		d.Advise("get that root certificate and point the program at it: NODE_EXTRA_CA_CERTS (Node), REQUESTS_CA_BUNDLE or SSL_CERT_FILE (Python), SSL_CERT_FILE (Go on Linux), the JDK truststore (Java)")
@@ -259,7 +259,7 @@ func lookupFailed(out string) string {
 // ---- Docker ----
 
 func dockerRules(t *Target, r *Result) *checks.Diagnosis {
-	if regexp.MustCompile(`Cannot connect to the Docker daemon|pipe[/\\]docker\w*Engine|docker daemon is not running`).MatchString(r.out) {
+	if regexp.MustCompile(`Cannot connect to the Docker daemon|pipe[/\\]docker\w*Engine|docker daemon is not running`).MatchString(r.Out) {
 		why := services.DockerDown()
 		if why == "" {
 			d := &checks.Diagnosis{Cause: "Docker wasn't answering, but it is now: it was probably still starting"}
@@ -278,7 +278,7 @@ func dockerRules(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("start Docker Desktop (on Linux: sudo systemctl start docker), wait until it says it's running, then try again")
 		return d
 	}
-	if strings.Contains(r.out, "\r'") || strings.Contains(r.out, `$'\r'`) {
+	if strings.Contains(r.Out, "\r'") || strings.Contains(r.Out, `$'\r'`) {
 		d := &checks.Diagnosis{Cause: "a shell script has Windows line endings (CRLF), and Linux reads the \\r as part of each line"}
 		if fs := crlfScripts(); len(fs) > 0 {
 			d.Check("these have CRLF endings: %s", strings.Join(fs, ", "))
@@ -305,19 +305,19 @@ func crlfScripts() []string {
 // ---- Go ----
 
 func goMore(t *Target, r *Result) *checks.Diagnosis {
-	if m := checks.Find(`go\.mod requires go >= ([\d.]+) \(running go ([\d.]+)`, r.out); m != nil {
+	if m := checks.Find(`go\.mod requires go >= ([\d.]+) \(running go ([\d.]+)`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: fmt.Sprintf("this module needs Go %s, and this is Go %s", m[1], m[2])}
 		d.Fixes = []checks.Fix{{Desc: "run with GOTOOLCHAIN=auto, so Go downloads Go " + m[1] + " for this project",
 			Keep:  "install Go " + m[1] + " or newer from go.dev/dl",
 			Apply: func() error { t.setEnv("GOTOOLCHAIN", "auto"); return nil }}}
 		return d
 	}
-	if m := checks.Find(`note: module requires Go ([\d.]+)`, r.out); m != nil {
+	if m := checks.Find(`note: module requires Go ([\d.]+)`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "this module needs Go " + m[1] + ", which is newer than the Go installed here"}
 		d.Advise("install Go %s or newer from go.dev/dl", m[1])
 		return d
 	}
-	if m := checks.Find(`cgo: C compiler "([^"]+)" not found|requires cgo to work`, r.out); m != nil {
+	if m := checks.Find(`cgo: C compiler "([^"]+)" not found|requires cgo to work`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "a package here needs cgo, and cgo needs a C compiler"}
 		if m[1] != "" {
 			d.Check("%s isn't on your PATH", m[1])
@@ -326,9 +326,9 @@ func goMore(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("or use a pure Go package instead, like modernc.org/sqlite for SQLite")
 		return d
 	}
-	if strings.Contains(r.out, "terminal prompts disabled") || strings.Contains(r.out, "If this is a private repository") {
+	if strings.Contains(r.Out, "terminal prompts disabled") || strings.Contains(r.Out, "If this is a private repository") {
 		d := &checks.Diagnosis{Cause: "Go couldn't download a module, and it looks private"}
-		if m := checks.Find(`go: ([\w.-]+)/([\w.-]+)/([\w./-]+)@`, r.out); m != nil {
+		if m := checks.Find(`go: ([\w.-]+)/([\w.-]+)/([\w./-]+)@`, r.Out); m != nil {
 			d.Cause = "Go couldn't download " + m[1] + "/" + m[2] + "/" + m[3] + ", and it looks private"
 			d.Advise("tell Go it's private, so it skips the public proxy: go env -w GOPRIVATE=%s/%s/*", m[1], m[2])
 		}
@@ -341,9 +341,9 @@ func goMore(t *Target, r *Result) *checks.Diagnosis {
 // ---- Python ----
 
 func pythonMore(t *Target, r *Result) *checks.Diagnosis {
-	if regexp.MustCompile(`Microsoft Visual C\+\+ [\d.]+ or greater is required|error: command '[\w./-]*(?:gcc|cc|clang)' failed`).MatchString(r.out) {
+	if regexp.MustCompile(`Microsoft Visual C\+\+ [\d.]+ or greater is required|error: command '[\w./-]*(?:gcc|cc|clang)' failed`).MatchString(r.Out) {
 		pkg := "a package"
-		if m := checks.Find(`Failed building wheel for (\S+)|Failed to build (\S+)`, r.out); m != nil {
+		if m := checks.Find(`Failed building wheel for (\S+)|Failed to build (\S+)`, r.Out); m != nil {
 			pkg = m[1] + m[2]
 		}
 		d := &checks.Diagnosis{Cause: "pip had to build " + pkg + " from source, and that needs a C compiler"}
@@ -353,7 +353,7 @@ func pythonMore(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("install a compiler (Windows: Microsoft C++ Build Tools; Linux: build-essential and python3-dev), or use a Python version %s has wheels for", pkg)
 		return d
 	}
-	if m := checks.Find(`You have (\d+) unapplied migration`, r.out); m != nil && checks.Exists("manage.py") {
+	if m := checks.Find(`You have (\d+) unapplied migration`, r.Out); m != nil && checks.Exists("manage.py") {
 		d := &checks.Diagnosis{Cause: m[1] + " migrations haven't been applied to the database"}
 		d.Fixes = []checks.Fix{{Desc: "apply them (python manage.py migrate)",
 			Apply: func() error { return checks.Loud(checks.Python(), "manage.py", "migrate") }}}
@@ -365,7 +365,7 @@ func pythonMore(t *Target, r *Result) *checks.Diagnosis {
 // ---- Java ----
 
 func javaMore(t *Target, r *Result) *checks.Diagnosis {
-	if regexp.MustCompile(`JAVA_HOME is not set|JAVA_HOME environment variable is not defined correctly|JAVA_HOME is set to an invalid directory`).MatchString(r.out) {
+	if regexp.MustCompile(`JAVA_HOME is not set|JAVA_HOME environment variable is not defined correctly|JAVA_HOME is set to an invalid directory`).MatchString(r.Out) {
 		d := &checks.Diagnosis{Cause: "JAVA_HOME doesn't point at a Java installation"}
 		if home := javaHome(); home != "" {
 			d.Check("java on your PATH lives in %s", home)
@@ -378,7 +378,7 @@ func javaMore(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("install a JDK (adoptium.net), then set JAVA_HOME to its folder")
 		return d
 	}
-	if m := checks.Find(`release version (\d+) not supported|invalid (?:target|source) release: (\d+)`, r.out); m != nil {
+	if m := checks.Find(`release version (\d+) not supported|invalid (?:target|source) release: (\d+)`, r.Out); m != nil {
 		want := m[1] + m[2]
 		d := &checks.Diagnosis{Cause: "the build asks for Java " + want + ", and the JDK doing the build is older"}
 		if v, err := checks.Quiet(10*time.Second, nil, "javac", "-version"); err == nil {

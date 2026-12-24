@@ -13,11 +13,12 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // nodeVersionNow is this machine's Node version; tests replace it.
-var nodeVersionNow = nodeVersion
+var nodeVersionNow = rules.NodeVersion
 
 // progressEvery is how often a long step says it's still running.
 var progressEvery = 30 * time.Second
@@ -168,19 +169,19 @@ wait:
 // didn't, it says nothing, and the caller says "failed".
 func stepFailed(p *plan.UpPart, label, out string) bool {
 	cmd := map[string]string{"build": p.Build, "test": p.Test}[label]
-	f := installWhy(out, cmd)
+	f := rules.InstallWhy(out, cmd)
 	switch {
 	case f == nil:
 		return false
-	case checks.Contains(p.Found, f.cause):
-		plan.UpSay(p, label, term.Red("failed: ")+"the same cause the install found: "+f.cause)
+	case checks.Contains(p.Found, f.Cause):
+		plan.UpSay(p, label, term.Red("failed: ")+"the same cause the install found: "+f.Cause)
 	default:
-		p.Found = append(p.Found, f.cause)
-		plan.UpSay(p, label, term.Red("failed: ")+f.cause)
-		for _, c := range f.checks {
+		p.Found = append(p.Found, f.Cause)
+		plan.UpSay(p, label, term.Red("failed: ")+f.Cause)
+		for _, c := range f.Checks {
 			plan.UpSay(p, label, term.Dim("  "+c))
 		}
-		for _, a := range f.advice {
+		for _, a := range f.Advice {
 			plan.UpSay(p, label, term.Dim("  "+a))
 		}
 	}

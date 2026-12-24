@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/rules"
 )
 
 // Dev servers log an error and keep running. These are the lines worth a look while a program
@@ -17,13 +18,13 @@ var liveTrigger = regexp.MustCompile(`(?m)\[nodemon\] app crashed|\[vite\] Inter
 
 // liveDiagnosis explains a problem in the output of a program that is still running, or
 // returns nil when there's nothing to say.
-func liveDiagnosis(t *Target, out string) *checks.Diagnosis {
+func liveDiagnosis(t *rules.Target, out string) *checks.Diagnosis {
 	if !liveTrigger.MatchString(out) {
 		return nil
 	}
 	d := buildFailed(out)
 	if d == nil {
-		d = diagnose(t, &Result{exit: 1, out: out})
+		d = rules.Diagnose(t, &rules.Result{Exit: 1, Out: out})
 	}
 	nodemon := strings.Contains(out, "[nodemon] app crashed")
 	if strings.HasPrefix(d.Cause, "I don't recognise") {
@@ -31,7 +32,7 @@ func liveDiagnosis(t *Target, out string) *checks.Diagnosis {
 			return nil
 		}
 		d = &checks.Diagnosis{Cause: "the app crashed"}
-		d.File, d.Line = where(t, &Result{out: out})
+		d.File, d.Line = rules.Where(t, &rules.Result{Out: out})
 	}
 	if nodemon {
 		d.Check("nodemon stopped the app, and starts it again when you save a file")

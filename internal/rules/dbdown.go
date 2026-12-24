@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"fmt"
@@ -22,8 +22,8 @@ var dbFailures = []struct {
 	{regexp.MustCompile(`(?i)Mongo(?:ose)?ServerSelectionError|MongoNetworkError|buffering timed out after|Can't reach database server|\bP1001\b|Sequelize\w*Connection\w*Error|ECONNREFUSED [^\s]*:(?:27017|5432|3306|6379)\b`), "it can't reach its database"},
 }
 
-// dbWhy says why a line shows the database isn't connected, or "".
-func dbWhy(line string) string {
+// DbWhy says why a line shows the database isn't connected, or "".
+func DbWhy(line string) string {
 	for _, f := range dbFailures {
 		if f.re.MatchString(line) {
 			return f.why
@@ -35,7 +35,7 @@ func dbWhy(line string) string {
 // mongooseUndefinedRule: mongoose.connect was given a setting that isn't set. It names the
 // setting the code passes, and the sample that lists it.
 func mongooseUndefinedRule(t *Target, r *Result) *checks.Diagnosis {
-	if !dbFailures[0].re.MatchString(r.out) {
+	if !dbFailures[0].re.MatchString(r.Out) {
 		return nil
 	}
 	d := &checks.Diagnosis{Cause: "the database address is undefined: mongoose.connect got a setting that isn't set"}
@@ -45,12 +45,12 @@ func mongooseUndefinedRule(t *Target, r *Result) *checks.Diagnosis {
 		return d
 	}
 	d.Check("the code passes %s to it", name)
-	for _, s := range envSamplesNear(".") {
-		if _, ok := checks.ParseEnvFile(s.sample)[name]; !ok {
+	for _, s := range EnvSamplesNear(".") {
+		if _, ok := checks.ParseEnvFile(s.Sample)[name]; !ok {
 			continue
 		}
-		smp, tgt := relSlash(".", s.sample), relSlash(".", s.target)
-		if checks.Exists(s.target) {
+		smp, tgt := RelSlash(".", s.Sample), RelSlash(".", s.Target)
+		if checks.Exists(s.Target) {
 			d.Check("%s lists it, but your %s doesn't have a value", smp, tgt)
 		} else {
 			d.Check("%s lists it, and there's no %s", smp, tgt)
@@ -90,7 +90,7 @@ func connectSetting(dir string) string {
 	return name
 }
 
-// dbNote is what unbotch up says of a part running without its database.
-func dbNote(why, line string) string {
+// DbNote is what unbotch up says of a part running without its database.
+func DbNote(why, line string) string {
 	return term.Yellow("running, but its database isn't connected: ") + why + term.Dim(fmt.Sprintf("  (%s)", strings.TrimSpace(line)))
 }

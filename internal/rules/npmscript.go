@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"fmt"
@@ -27,13 +27,13 @@ var toolPackage = map[string]string{"tsc": "typescript", "ts-node-dev": "ts-node
 // a quote left open in the script.
 func npmScriptRule(t *Target, r *Result) *checks.Diagnosis {
 	script := ""
-	if m := npmScriptLine.FindStringSubmatch(r.out); m != nil {
+	if m := npmScriptLine.FindStringSubmatch(r.Out); m != nil {
 		script = m[1]
 	}
-	if m := shNotFound.FindStringSubmatch(r.out); m != nil {
+	if m := shNotFound.FindStringSubmatch(r.Out); m != nil {
 		return toolMissing(m[1], script)
 	}
-	if shOpenQuote.MatchString(r.out) && script != "" {
+	if shOpenQuote.MatchString(r.Out) && script != "" {
 		d := &checks.Diagnosis{Cause: fmt.Sprintf("the %s script in package.json has a quote that isn't closed", script)}
 		lines := checks.ReadLines("package.json")
 		for i, l := range lines {

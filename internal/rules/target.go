@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"os"
@@ -19,34 +19,34 @@ type Target struct {
 	Src       []string        // sources we compile ourselves (C, C++, Rust)
 	Flags     []string        // extra compiler flags
 	Args      []string        // program arguments for compiled targets
-	auto      bool            // unbotch picked the command itself
-	seenPorts []int           // where the program listened, as the watcher saw
-	yes       bool            // -y: safe fixes found while it runs may stop and restart it
-	tried     map[string]bool // fixes already applied: not worth stopping it again for
+	Auto      bool            // unbotch picked the command itself
+	SeenPorts []int           // where the program listened, as the watcher saw
+	Yes       bool            // -y: safe fixes found while it runs may stop and restart it
+	Tried     map[string]bool // fixes already applied: not worth stopping it again for
 
-	runner func(*Target) *Result // tests replace running the program
+	Runner func(*Target) *Result // tests replace running the program
 	tmp    string
 }
 
 type Result struct {
-	exit        int
-	out         string // tail of the output, colours stripped
-	state       string // e.g. "signal: segmentation fault"
+	Exit        int
+	Out         string // tail of the output, colours stripped
+	State       string // e.g. "signal: segmentation fault"
 	building    bool   // failed while compiling
-	interrupted bool
-	startErr    error
-	py          *pyCrash
-	live        *checks.Diagnosis // a problem with a fix, found while it ran
-	restart     bool              // we stopped it to apply live's fix
+	Interrupted bool
+	StartErr    error
+	Py          *PyCrash
+	Live        *checks.Diagnosis // a problem with a fix, found while it ran
+	Restart     bool              // we stopped it to apply live's fix
 }
 
-type pyCrash struct {
+type PyCrash struct {
 	Type, Msg, File string
 	Line            int
 	Locals          [][3]string
 }
 
-func (r *Result) ok() bool { return r.exit == 0 && r.startErr == nil }
+func (r *Result) Ok() bool { return r.Exit == 0 && r.StartErr == nil }
 
 func (t *Target) String() string {
 	s := strings.Join(t.Cmd, " ")
@@ -67,21 +67,21 @@ func (t *Target) String() string {
 	return s
 }
 
-func (t *Target) tmpDir() string {
+func (t *Target) TmpDir() string {
 	if t.tmp == "" {
 		t.tmp, _ = os.MkdirTemp("", "unbotch")
 	}
 	return t.tmp
 }
 
-func (t *Target) cleanup() {
+func (t *Target) Cleanup() {
 	if t.tmp != "" {
 		os.RemoveAll(t.tmp)
 	}
 }
 
-func (t *Target) compile(extra []string) (string, *Result) {
-	bin := filepath.Join(t.tmpDir(), "app")
+func (t *Target) Compile(extra []string) (string, *Result) {
+	bin := filepath.Join(t.TmpDir(), "app")
 	if len(extra) > 0 {
 		bin += "-check"
 	}
@@ -99,24 +99,24 @@ func (t *Target) compile(extra []string) (string, *Result) {
 			b, _ := buf.Snapshot()
 			os.Stderr.Write(b)
 		}
-		return "", finish(c, err, &buf, true)
+		return "", Finish(c, err, &buf, true)
 	}
 	return bin, nil
 }
 
-func finish(c *exec.Cmd, err error, buf *checks.Tail, building bool) *Result {
+func Finish(c *exec.Cmd, err error, buf *checks.Tail, building bool) *Result {
 	b, _ := buf.Snapshot()
-	r := &Result{out: strings.ReplaceAll(checks.Ansi.ReplaceAllString(string(b), ""), "\r\n", "\n"), building: building}
+	r := &Result{Out: strings.ReplaceAll(checks.Ansi.ReplaceAllString(string(b), ""), "\r\n", "\n"), building: building}
 	if c.ProcessState != nil {
-		r.exit = c.ProcessState.ExitCode()
-		r.state = c.ProcessState.String()
-		if r.exit < 0 { // killed by a signal
-			r.exit = 1
+		r.Exit = c.ProcessState.ExitCode()
+		r.State = c.ProcessState.String()
+		if r.Exit < 0 { // killed by a signal
+			r.Exit = 1
 		}
 		return r
 	}
 	if err != nil {
-		r.exit, r.startErr = 127, err
+		r.Exit, r.StartErr = 127, err
 	}
 	return r
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
@@ -48,13 +49,13 @@ func TestLiveTrigger(t *testing.T) {
 
 func TestLiveDiagnosis(t *testing.T) {
 	for _, c := range liveErrors {
-		d := liveDiagnosis(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, c.out)
+		d := liveDiagnosis(&rules.Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, c.out)
 		if d == nil || !strings.Contains(d.Cause+strings.Join(d.Checks, " "), c.want) {
 			t.Errorf("%s: got %+v, want %q", c.name, d, c.want)
 		}
 	}
 	for _, h := range liveHealthy {
-		if d := liveDiagnosis(&Target{Lang: "node"}, h); d != nil {
+		if d := liveDiagnosis(&rules.Target{Lang: "node"}, h); d != nil {
 			t.Errorf("healthy output diagnosed: %q -> %s", h, d.Cause)
 		}
 	}
@@ -149,13 +150,13 @@ func TestMongooseUndefinedAddress(t *testing.T) {
 	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`,
 		"index.js":            "const mongoose = require('mongoose')\nmongoose.connect(process.env.MONGO_URL)\n",
 		"backend/.env.sample": "MONGO_URL=\n"}))
-	text := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "index.js"}}, &Result{exit: 1, out: testkit.MongooseUndefined + "\n"}))
+	text := upkit.DiagText(rules.Diagnose(&rules.Target{Lang: "node", Cmd: []string{"node", "index.js"}}, &rules.Result{Exit: 1, Out: testkit.MongooseUndefined + "\n"}))
 	for _, w := range []string{"database address is undefined", "MONGO_URL", "backend/.env.sample"} {
 		if !strings.Contains(text, w) {
 			t.Errorf("missing %q:\n%s", w, text)
 		}
 	}
-	if d := liveDiagnosis(&Target{Lang: "node"}, testkit.MongooseUndefined+"\n"); d == nil {
+	if d := liveDiagnosis(&rules.Target{Lang: "node"}, testkit.MongooseUndefined+"\n"); d == nil {
 		t.Errorf("seen while it runs too")
 	}
 }

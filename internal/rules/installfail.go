@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"fmt"
@@ -11,11 +11,11 @@ import (
 // installFailure is why npm, yarn or pnpm couldn't install, and the manager's own way out, if
 // it has one: never taken without asking, since each has a cost.
 type installFailure struct {
-	cause  string
-	checks []string
-	advice []string
-	way    string // the install command again, with the manager's way past it
-	risk   string // what that way risks
+	Cause  string
+	Checks []string
+	Advice []string
+	Way    string // the install command again, with the manager's way past it
+	Risk   string // what that way risks
 }
 
 var (
@@ -118,7 +118,7 @@ func withFlag(cmd, flag string) string {
 	return regexp.MustCompile(`\b((?:npm|yarn|pnpm) (?:install|i|ci|add)\b[^&|;]*?)(\s*(?:&&|\|\||;|$))`).ReplaceAllString(cmd, "${1} "+flag+"${2}")
 }
 
-func installWhy(out, cmd string) *installFailure {
+func InstallWhy(out, cmd string) *installFailure {
 	pm := "npm"
 	switch {
 	case strings.HasPrefix(cmd, "yarn"):
@@ -127,10 +127,10 @@ func installWhy(out, cmd string) *installFailure {
 		pm = "pnpm"
 	}
 	engine := func(want, got, way string) *installFailure {
-		return &installFailure{cause: fmt.Sprintf("the project wants Node %s, and this is Node %s", want, strings.TrimPrefix(got, "v")),
-			checks: []string{`package.json pins it in "engines"`},
-			advice: []string{fmt.Sprintf("or use Node %s for this project (nvm, fnm or volta can switch per project)", want)},
-			way:    way, risk: "the code may really need that Node version, and fail later in ways that are harder to see"}
+		return &installFailure{Cause: fmt.Sprintf("the project wants Node %s, and this is Node %s", want, strings.TrimPrefix(got, "v")),
+			Checks: []string{`package.json pins it in "engines"`},
+			Advice: []string{fmt.Sprintf("or use Node %s for this project (nvm, fnm or volta can switch per project)", want)},
+			Way:    way, Risk: "the code may really need that Node version, and fail later in ways that are harder to see"}
 	}
 	switch {
 	case yarnEngine.MatchString(out):
@@ -152,50 +152,50 @@ func installWhy(out, cmd string) *installFailure {
 		}
 		return engine(want, got, withFlag(cmd, "--config.engine-strict=false"))
 	case strings.Contains(npmErrorText(out), "ERESOLVE"): // npm also warns with ERESOLVE, and goes on
-		f := &installFailure{cause: "two packages want versions of another that don't go together (a peer dependency conflict)",
-			way: withFlag(cmd, "--legacy-peer-deps"), risk: "it installs them anyway: the package that wanted another version may not work"}
+		f := &installFailure{Cause: "two packages want versions of another that don't go together (a peer dependency conflict)",
+			Way: withFlag(cmd, "--legacy-peer-deps"), Risk: "it installs them anyway: the package that wanted another version may not work"}
 		if wanter, pkg, rng, has, ok := peerPair(out); ok {
-			f.checks = append(f.checks, fmt.Sprintf("%s wants %s %s", wanter, pkg, rng))
+			f.Checks = append(f.Checks, fmt.Sprintf("%s wants %s %s", wanter, pkg, rng))
 			if has != "" {
-				f.checks = append(f.checks, "the project has "+has)
+				f.Checks = append(f.Checks, "the project has "+has)
 			}
 		}
-		f.advice = append(f.advice, "or update the package that wants the older version, if a newer one supports yours")
+		f.Advice = append(f.Advice, "or update the package that wants the older version, if a newer one supports yours")
 		return f
 	case strings.Contains(out, "ERR_PNPM_PEER_DEP_ISSUES"):
-		return &installFailure{cause: "some packages' peer dependencies aren't met", way: withFlag(cmd, "--config.strict-peer-dependencies=false"),
-			risk: "it installs them anyway: a package whose peer is missing or the wrong version may not work"}
+		return &installFailure{Cause: "some packages' peer dependencies aren't met", Way: withFlag(cmd, "--config.strict-peer-dependencies=false"),
+			Risk: "it installs them anyway: a package whose peer is missing or the wrong version may not work"}
 	case strings.Contains(out, "can only install packages when your package.json and package-lock.json"):
-		return &installFailure{cause: "package-lock.json doesn't match package.json, and npm ci won't change it",
-			way: strings.Replace(cmd, "npm ci", "npm install", 1), risk: "it updates package-lock.json to match"}
+		return &installFailure{Cause: "package-lock.json doesn't match package.json, and npm ci won't change it",
+			Way: strings.Replace(cmd, "npm ci", "npm install", 1), Risk: "it updates package-lock.json to match"}
 	case strings.Contains(out, "Your lockfile needs to be updated, but yarn was run with `--frozen-lockfile`"):
-		return &installFailure{cause: "yarn.lock doesn't match package.json, and yarn was told not to change it",
-			way: strings.TrimSpace(strings.Replace(cmd, " --frozen-lockfile", "", 1)), risk: "it updates yarn.lock to match"}
+		return &installFailure{Cause: "yarn.lock doesn't match package.json, and yarn was told not to change it",
+			Way: strings.TrimSpace(strings.Replace(cmd, " --frozen-lockfile", "", 1)), Risk: "it updates yarn.lock to match"}
 	case strings.Contains(out, "ERR_PNPM_OUTDATED_LOCKFILE"):
-		return &installFailure{cause: "pnpm-lock.yaml doesn't match package.json, and pnpm was told not to change it",
-			way: withFlag(strings.Replace(cmd, " --frozen-lockfile", "", 1), "--no-frozen-lockfile"), risk: "it updates pnpm-lock.yaml to match"}
+		return &installFailure{Cause: "pnpm-lock.yaml doesn't match package.json, and pnpm was told not to change it",
+			Way: withFlag(strings.Replace(cmd, " --frozen-lockfile", "", 1), "--no-frozen-lockfile"), Risk: "it updates pnpm-lock.yaml to match"}
 	case strings.Contains(out, "gyp ERR!"):
 		pkg := nativePkg(out)
-		f := &installFailure{cause: "a package builds native code, and that build failed",
-			advice: []string{"it needs Python and a C++ compiler (on Windows: Visual Studio Build Tools), or a version of the package that supports this Node"}}
+		f := &installFailure{Cause: "a package builds native code, and that build failed",
+			Advice: []string{"it needs Python and a C++ compiler (on Windows: Visual Studio Build Tools), or a version of the package that supports this Node"}}
 		if pkg != "" {
-			f.cause = pkg + " builds native code, and that build failed"
+			f.Cause = pkg + " builds native code, and that build failed"
 		}
 		if a := nativeInstead[pkg]; a != "" {
-			f.advice = append([]string{a}, f.advice...)
+			f.Advice = append([]string{a}, f.Advice...)
 		}
 		return f
 	case notInRegistry.MatchString(out):
 		name := notInRegistry.FindStringSubmatch(out)[1]
-		return &installFailure{cause: name + " isn't in the npm registry", advice: []string{"check its name in package.json; a private package needs the registry and login it comes from"}}
+		return &installFailure{Cause: name + " isn't in the npm registry", Advice: []string{"check its name in package.json; a private package needs the registry and login it comes from"}}
 	case noVersion.MatchString(out):
 		m := noVersion.FindStringSubmatch(out)
-		return &installFailure{cause: fmt.Sprintf("no version of %s matches %s", m[1], m[2]), advice: []string{"check the version in package.json against the ones published"}}
+		return &installFailure{Cause: fmt.Sprintf("no version of %s matches %s", m[1], m[2]), Advice: []string{"check the version in package.json against the ones published"}}
 	case regexp.MustCompile(`ENOTFOUND registry|EAI_AGAIN|ETIMEDOUT|ECONNRESET|network request to .* failed`).MatchString(out):
-		return &installFailure{cause: pm + " can't reach the package registry", advice: []string{"check the network, and any proxy or registry setting in .npmrc"}}
+		return &installFailure{Cause: pm + " can't reach the package registry", Advice: []string{"check the network, and any proxy or registry setting in .npmrc"}}
 	case strings.Contains(out, "EACCES") || strings.Contains(out, "EPERM"):
-		return &installFailure{cause: pm + " isn't allowed to write where it installs",
-			advice: []string{"don't use sudo for a project's packages; for global ones, set a folder you own: npm config set prefix ~/.npm-global"}}
+		return &installFailure{Cause: pm + " isn't allowed to write where it installs",
+			Advice: []string{"don't use sudo for a project's packages; for global ones, set a folder you own: npm config set prefix ~/.npm-global"}}
 	}
 	return nil
 }
@@ -212,19 +212,19 @@ func installRule(t *Target, r *Result) *checks.Diagnosis {
 	if !installCommand.MatchString(checks.ToolName(t.Cmd[0]) + " " + strings.Join(t.Cmd[1:], " ")) {
 		return nil
 	}
-	f := installWhy(r.out, strings.Join(t.Cmd, " "))
+	f := InstallWhy(r.Out, strings.Join(t.Cmd, " "))
 	if f == nil {
 		return nil
 	}
-	d := &checks.Diagnosis{Cause: f.cause}
-	for _, c := range f.checks {
+	d := &checks.Diagnosis{Cause: f.Cause}
+	for _, c := range f.Checks {
 		d.Check("%s", c)
 	}
-	if f.way != "" {
-		way := strings.Fields(f.way)
-		d.Fixes = []checks.Fix{{Desc: "install again with " + f.way + " (it risks this: " + f.risk + ")", Apply: func() error { t.Cmd = way; return nil }}}
+	if f.Way != "" {
+		way := strings.Fields(f.Way)
+		d.Fixes = []checks.Fix{{Desc: "install again with " + f.Way + " (it risks this: " + f.Risk + ")", Apply: func() error { t.Cmd = way; return nil }}}
 	}
-	for _, a := range f.advice {
+	for _, a := range f.Advice {
 		d.Advise("%s", a)
 	}
 	return d

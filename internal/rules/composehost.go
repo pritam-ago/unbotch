@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"regexp"
@@ -11,7 +11,7 @@ import (
 
 // composeNameRule: a program run on this machine looked up a compose service's name.
 func composeNameRule(t *Target, r *Result) *checks.Diagnosis {
-	host := lookupFailed(r.out)
+	host := lookupFailed(r.Out)
 	file, c, ok := plan.ComposeHost(".", ".", host)
 	if !ok {
 		return nil

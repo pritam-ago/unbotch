@@ -9,19 +9,20 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // results gives a runner that returns rs one after another, then success.
-func results(rs ...*Result) (func(*Target) *Result, *int) {
+func results(rs ...*rules.Result) (func(*rules.Target) *rules.Result, *int) {
 	n := 0
-	return func(*Target) *Result {
+	return func(*rules.Target) *rules.Result {
 		n++
 		if n <= len(rs) {
 			return rs[n-1]
 		}
-		return &Result{}
+		return &rules.Result{}
 	}, &n
 }
 
@@ -48,9 +49,9 @@ func TestAskStopPortOwner(t *testing.T) {
 			}
 			testkit.InDir(t, testkit.Setup(t, map[string]string{"s.js": "require('http').createServer().listen(process.env.PORT || " + strconv.Itoa(p) + ")\n"}))
 			s := upkit.WithInput(t, c.input)
-			busy := &Result{exit: 1, out: "Error: listen EADDRINUSE: address already in use 127.0.0.1:" + strconv.Itoa(p) + "\n"}
+			busy := &rules.Result{Exit: 1, Out: "Error: listen EADDRINUSE: address already in use 127.0.0.1:" + strconv.Itoa(p) + "\n"}
 			run, _ := results(busy)
-			tg := &Target{Lang: "node", Cmd: []string{"node", "s.js"}, runner: run}
+			tg := &rules.Target{Lang: "node", Cmd: []string{"node", "s.js"}, Runner: run}
 			if code := loop(tg, checks.Options{}); code != c.exit {
 				t.Errorf("exit %d, want %d", code, c.exit)
 			}
@@ -83,8 +84,8 @@ func TestAskLiveFixAfterCtrlC(t *testing.T) {
 			applied := false
 			live := &checks.Diagnosis{Cause: "it couldn't connect to 127.0.0.1:5432", Live: true,
 				Fixes: []checks.Fix{{Desc: "run it again now that 127.0.0.1:5432 is up", Safe: true, Apply: func() error { applied = true; return nil }}}}
-			run, n := results(&Result{exit: 130, interrupted: true, live: live})
-			if code := loop(&Target{runner: run}, checks.Options{}); code != c.exit || applied != c.applied {
+			run, n := results(&rules.Result{Exit: 130, Interrupted: true, Live: live})
+			if code := loop(&rules.Target{Runner: run}, checks.Options{}); code != c.exit || applied != c.applied {
 				t.Errorf("exit %d, applied %v; want %d, %v", code, applied, c.exit, c.applied)
 			}
 			if c.applied && *n != 2 {
@@ -114,8 +115,8 @@ func TestAskInstall(t *testing.T) {
 				"i.js": "require('unbotch-test-dep')\n", "dep/package.json": `{"name":"unbotch-test-dep","version":"1.0.0"}`, "dep/index.js": ""})
 			testkit.InDir(t, dir)
 			s := upkit.WithInput(t, c.input)
-			run, _ := results(&Result{exit: 1, out: "Error: Cannot find module 'unbotch-test-dep'\nRequire stack:\n- " + filepath.Join(dir, "i.js") + "\n"})
-			loop(&Target{Lang: "node", Cmd: []string{"npm", "start"}, runner: run}, checks.Options{})
+			run, _ := results(&rules.Result{Exit: 1, Out: "Error: Cannot find module 'unbotch-test-dep'\nRequire stack:\n- " + filepath.Join(dir, "i.js") + "\n"})
+			loop(&rules.Target{Lang: "node", Cmd: []string{"npm", "start"}, Runner: run}, checks.Options{})
 			if len(s.Asked) != 1 || !strings.Contains(s.Asked[0], "Apply it") {
 				t.Errorf("questions: %q", s.Asked)
 			}

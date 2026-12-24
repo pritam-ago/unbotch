@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"strings"
@@ -22,7 +22,7 @@ func TestDiagnoseComposeServiceName(t *testing.T) {
 			"server.js":          "require('mongoose').connect(process.env.MONGO_URI)\n",
 		})
 		testkit.InDir(t, dir)
-		s := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: out}))
+		s := upkit.DiagText(Diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{Exit: 1, Out: out}))
 		for _, w := range []string{"mongo is a service in docker-compose.yml: that name only works inside Docker's network",
 			"MONGO_URI=mongodb://localhost:27018/shop"} {
 			if !strings.Contains(s, w) {

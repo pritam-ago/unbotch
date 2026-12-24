@@ -16,6 +16,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/rules"
 	"github.com/pritam-ago/unbotch/internal/services"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
@@ -312,7 +313,7 @@ func (r *running) pump(rd io.Reader, lab *labels, brk *broker) {
 			r.mu.Unlock()
 		}
 		lab.line(r.Name, line)
-		if why := dbWhy(line); why != "" {
+		if why := rules.DbWhy(line); why != "" {
 			r.mu.Lock()
 			if r.dbLine == "" {
 				r.dbLine, r.dbWhy = line, why
@@ -413,6 +414,6 @@ func (r *running) tellDB() {
 	}
 	r.mu.Unlock()
 	if line != "" && !told {
-		plan.UpSay(r.UpPart, "ready", dbNote(why, line))
+		plan.UpSay(r.UpPart, "ready", rules.DbNote(why, line))
 	}
 }

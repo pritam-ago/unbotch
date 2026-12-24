@@ -1,4 +1,4 @@
-package main
+package rules
 
 import (
 	"strings"
@@ -19,7 +19,7 @@ func TestDBWhy(t *testing.T) {
 		"GET / 200 21 - 2.231 ms":                                            "",
 		"Error: connect ECONNREFUSED 127.0.0.1:8080":                         "",
 	} {
-		if got := dbWhy(line); want == "" && got != "" || want != "" && !strings.Contains(got, want) {
+		if got := DbWhy(line); want == "" && got != "" || want != "" && !strings.Contains(got, want) {
 			t.Errorf("%s: %q, want %q", line, got, want)
 		}
 	}
