@@ -9,6 +9,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/services"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -120,8 +121,8 @@ func checkPart(p *plan.UpPart, all []*plan.UpPart, taken map[int]string) string 
 	if root == "" {
 		root = filepath.Dir(p.Dir)
 	}
-	checkRemote(p, ns)
-	for _, m := range portMismatches(root, p.Folder, ns) {
+	services.CheckRemote(p, ns)
+	for _, m := range services.PortMismatches(root, p.Folder, ns) {
 		p.Warn(term.Yellow("ports differ: ") + m)
 	}
 	for _, n := range ns {
@@ -134,7 +135,7 @@ func checkPart(p *plan.UpPart, all []*plan.UpPart, taken map[int]string) string 
 		if n.Remote || checks.Listening("127.0.0.1:"+port) || checks.Listening("[::1]:"+port) {
 			continue
 		}
-		p.Warn(term.Yellow(notAnswering(n)+". ") + howToStart(p.Dir, n))
+		p.Warn(term.Yellow(notAnswering(n)+". ") + services.HowToStart(p.Dir, n))
 	}
 	return ""
 }

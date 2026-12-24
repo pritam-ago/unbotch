@@ -54,7 +54,7 @@ func TestCheckAdviceKeepsExistingContainer(t *testing.T) {
 
 // Docker can't be asked: the advice can't know, so it warns anyway.
 func TestCheckAdviceWhenDockerCantBeAsked(t *testing.T) {
-	fakeDocker(t)
+	testkit.FakeDocker(t)
 	t.Setenv("FAKE_DOCKER", "") // the fake docker then fails every call, here and in CI
 	have, want := testkit.FreePort(t), testkit.FreePort(t)
 	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})

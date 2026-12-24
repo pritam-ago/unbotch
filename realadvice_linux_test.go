@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/services"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
@@ -18,7 +19,7 @@ func TestRealAdviceKeepsExisting(t *testing.T) {
 	if !testkit.RealDockerAsked() || os.Getenv("UNBOTCH_TEST_DOCKER") != "1" {
 		t.Skip("real containers only in CI: UNBOTCH_TEST_DOCKER=1")
 	}
-	if dockerDown() != "" {
+	if services.DockerDown() != "" {
 		t.Fatal("Docker isn't running on this CI runner")
 	}
 	have, want := testkit.FreePort(t), testkit.FreePort(t)

@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"os"
@@ -16,7 +16,7 @@ func TestComposePortMismatch(t *testing.T) {
 	root := testkit.Gumbo(t, nil)
 	before, _ := os.ReadFile(filepath.Join(root, "docker-compose.yml"))
 	ns := plan.FindNeeds(root, "server", []string{"mongodb"}, []int{3000, 5000})
-	msgs := portMismatches(root, "server", ns)
+	msgs := PortMismatches(root, "server", ns)
 	if len(msgs) != 1 {
 		t.Fatalf("one mismatch, for mongodb: %q", msgs)
 	}
@@ -30,7 +30,7 @@ func TestComposePortMismatch(t *testing.T) {
 	}
 	// The same project with MONGO_PORT set: quiet.
 	os.WriteFile(filepath.Join(root, ".env"), []byte("MONGO_PORT=27018\n"), 0o644)
-	if msgs := portMismatches(root, "server", ns); len(msgs) != 0 {
+	if msgs := PortMismatches(root, "server", ns); len(msgs) != 0 {
 		t.Errorf("ports agree now: %q", msgs)
 	}
 }
@@ -38,10 +38,10 @@ func TestComposePortMismatch(t *testing.T) {
 // What a database that isn't answering gets told: how to start it, nothing started.
 func TestHowToStart(t *testing.T) {
 	dir := testkit.Setup(t, map[string]string{"docker-compose.yml": "services:\n  db:\n    image: postgres:16\n    ports:\n      - \"5432:5432\"\n"})
-	if h := howToStart(dir, plan.Need{Service: "postgres", Port: 5432}); !strings.Contains(h, "docker compose up -d --no-recreate db") {
+	if h := HowToStart(dir, plan.Need{Service: "postgres", Port: 5432}); !strings.Contains(h, "docker compose up -d --no-recreate db") {
 		t.Errorf("with a compose file: %q", h)
 	}
-	if h := howToStart(t.TempDir(), plan.Need{Service: "postgres", Port: 5432}); h == "" || strings.Contains(h, "docker compose") {
+	if h := HowToStart(t.TempDir(), plan.Need{Service: "postgres", Port: 5432}); h == "" || strings.Contains(h, "docker compose") {
 		t.Errorf("without one: %q", h)
 	}
 }

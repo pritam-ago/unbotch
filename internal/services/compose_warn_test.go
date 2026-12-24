@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"path/filepath"
@@ -19,7 +19,7 @@ func TestComposeWarningIsNotAContainer(t *testing.T) {
 	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(have)+"\n",
 		map[string]string{"docker-compose.yml": "version: '3'\n" + testkit.KeepCompose(have)})
 	upkit.Typed(t, upkit.Key("y\n"))
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { StopServices(startServices(parts[0].Root, "shop", parts)) })
 	if strings.Contains(out, "already exists") || !strings.Contains(out, "cache is ready") {
 		t.Errorf("nothing exists, so it starts:\n%s\n%s", out, testkit.DockerCalls(t, state))
 	}
@@ -36,7 +36,7 @@ func TestExistingWithoutPortWording(t *testing.T) {
 	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
 	testkit.FakeExisting(state, filepath.Base(parts[0].Root)+"-cache-1", "exited 0", 0, 0, "kept")
 	upkit.Typed(t, upkit.Key("y\n"))
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { StopServices(startServices(parts[0].Root, "shop", parts)) })
 	if !strings.Contains(out, "cache already exists, but publishes no port, and the app expects it on port "+strconv.Itoa(want)) {
 		t.Errorf("plain wording:\n%s", out)
 	}

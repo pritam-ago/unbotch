@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"context"
@@ -34,12 +34,12 @@ func dialState(err error) string {
 	return "can't reach it"
 }
 
-// remoteLimit is how long a remote host gets to answer, name lookup included.
-const remoteLimit = 3 * time.Second
+// RemoteLimit is how long a remote host gets to answer, name lookup included.
+const RemoteLimit = 3 * time.Second
 
-// remoteState tries host:port once, within remoteLimit, and says what went wrong, or "".
+// remoteState tries host:port once, within RemoteLimit, and says what went wrong, or "".
 func remoteState(host string, port int) string {
-	ctx, cancel := context.WithTimeout(context.Background(), remoteLimit)
+	ctx, cancel := context.WithTimeout(context.Background(), RemoteLimit)
 	defer cancel()
 	c, err := (&net.Dialer{}).DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 	if err == nil {
@@ -48,9 +48,9 @@ func remoteState(host string, port int) string {
 	return dialState(err)
 }
 
-// checkRemote tries the remote services a part uses, all at once, and warns about each that
+// CheckRemote tries the remote services a part uses, all at once, and warns about each that
 // doesn't answer. It never stops the part: the network may just be slow.
-func checkRemote(p *plan.UpPart, ns []plan.Need) {
+func CheckRemote(p *plan.UpPart, ns []plan.Need) {
 	var remote []plan.Need
 	for _, n := range ns {
 		switch {

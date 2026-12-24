@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/services"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -27,8 +28,8 @@ func TestUsualPortSaidAsUsual(t *testing.T) {
 	}
 	f := filepath.Join(root, "docker-compose.yml")
 	var out []string
-	out = append(out, unreachableNote(root, f, plan.ReadCompose(f)[0], ns[0]), notAnswering(ns[0]))
-	out = append(out, portMismatches(root, "api", ns)...)
+	out = append(out, services.UnreachableNote(root, f, plan.ReadCompose(f)[0], ns[0]), notAnswering(ns[0]))
+	out = append(out, services.PortMismatches(root, "api", ns)...)
 	s := strings.Join(out, "\n")
 	if strings.Contains(s, "expects MongoDB on port 27017") || strings.Contains(s, "expects 27017") || strings.Contains(s, "(RUN.md)") {
 		t.Errorf("a guess said as a fact:\n%s", s)

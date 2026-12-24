@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"context"
@@ -55,7 +55,7 @@ type svcRun struct {
 	cancel  context.CancelFunc
 }
 
-func newSvcRun() *svcRun {
+func NewSvcRun() *svcRun {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &svcRun{done: make(chan struct{}), ctx: ctx, cancel: cancel}
 }
@@ -88,7 +88,7 @@ func (r *svcRun) stopping() <-chan struct{} {
 	return r.done
 }
 
-func (r *svcRun) isStopping() bool {
+func (r *svcRun) IsStopping() bool {
 	select {
 	case <-r.stopping():
 		return true
@@ -104,16 +104,16 @@ func (r *svcRun) context() context.Context {
 	return r.ctx
 }
 
-func (r *svcRun) recorded() []startedSvc {
+func (r *svcRun) Recorded() []startedSvc {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]startedSvc(nil), r.started...)
 }
 
-// interrupt is Ctrl+C. A start under way gets Ctrl+C too and is waited for; if it hasn't ended
+// Interrupt is Ctrl+C. A start under way gets Ctrl+C too and is waited for; if it hasn't ended
 // within 30 seconds (or at once, when the signal didn't come from the terminal) its docker
 // command is ended. Then what this run started is stopped.
-func (r *svcRun) interrupt(now bool) {
+func (r *svcRun) Interrupt(now bool) {
 	r.once.Do(func() { close(r.done) })
 	if now {
 		r.cancel()
@@ -125,7 +125,7 @@ func (r *svcRun) interrupt(now bool) {
 	r.closed = true
 	started := append([]startedSvc(nil), r.started...)
 	r.mu.Unlock()
-	stopServices(started)
+	StopServices(started)
 }
 
 // docker runs docker with args and extra environment, and gives its output.
@@ -157,8 +157,8 @@ func dockerLogs(id string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// dockerDown says why Docker isn't answering, plainly, or "" when it is.
-func dockerDown() string {
+// DockerDown says why Docker isn't answering, plainly, or "" when it is.
+func DockerDown() string {
 	if !checks.Has("docker") {
 		return "Docker isn't installed, or isn't on your PATH"
 	}
@@ -173,14 +173,14 @@ func dockerDown() string {
 	case strings.Contains(strings.ToLower(out), "permission denied"):
 		return dockerNotAllowed
 	case regexp.MustCompile(`(?i)cannot connect to the docker daemon|is the docker daemon running|error during connect|connection refused|no such file or directory`).MatchString(out):
-		return dockerNotRunning
+		return DockerNotRunning
 	}
 	// Docker answered, with something else: say what, rather than guess it isn't running.
 	return "I couldn't ask Docker: " + lastLines(strings.TrimSpace(out), 1)
 }
 
 const (
-	dockerNotRunning = "Docker isn't running"
+	DockerNotRunning = "Docker isn't running"
 	dockerNotAllowed = "Docker is there, but this user isn't allowed to use Docker (permission denied on its socket): add yourself to the docker group, then log in again"
 )
 
@@ -188,7 +188,7 @@ const (
 // gives up at once.
 func waitForDocker() bool {
 	for {
-		why := dockerDown()
+		why := DockerDown()
 		if why == "" {
 			return true
 		}
@@ -208,15 +208,15 @@ func waitForDocker() bool {
 	}
 }
 
-// startServices finds the local services the parts need that aren't answering, and offers to
+// StartServices finds the local services the parts need that aren't answering, and offers to
 // start them: always asked, even with -y. It returns what it started, to stop at the end.
 func startServices(root, project string, parts []*plan.UpPart) []startedSvc {
-	r := newSvcRun()
-	r.startServices(root, project, parts)
-	return r.recorded()
+	r := NewSvcRun()
+	r.StartServices(root, project, parts)
+	return r.Recorded()
 }
 
-func (r *svcRun) startServices(root, project string, parts []*plan.UpPart) {
+func (r *svcRun) StartServices(root, project string, parts []*plan.UpPart) {
 	var missing []plan.Need
 	var dirs []string
 	seen := map[string]bool{}
@@ -235,7 +235,7 @@ func (r *svcRun) startServices(root, project string, parts []*plan.UpPart) {
 		return
 	}
 	for _, s := range planStarts(root, project, dirs, missing, winServiceLookup) {
-		if r.isStopping() {
+		if r.IsStopping() {
 			return
 		}
 		s.run = r
@@ -252,7 +252,7 @@ func (r *svcRun) startServices(root, project string, parts []*plan.UpPart) {
 		case "compose", "container":
 			// What exists is looked at before asking, so the question names what will really
 			// start. If Docker isn't running yet, that waits until it is.
-			checked := s.kind == "compose" && dockerDown() == ""
+			checked := s.kind == "compose" && DockerDown() == ""
 			if checked && !s.keepExisting(root) {
 				continue
 			}
@@ -436,13 +436,13 @@ func (s svcStart) startCompose(root string) {
 	out, err := dockerCtx(s.run.context(), s.env, s.composeArgs()...)
 	s.run.end()
 	if err != nil {
-		if !s.run.isStopping() {
+		if !s.run.IsStopping() {
 			term.Say(term.Red("services: docker compose failed: ") + lastLines(failText(out, err), 15))
 		}
 		return
 	}
 	for _, name := range s.names {
-		if s.run.isStopping() {
+		if s.run.IsStopping() {
 			return
 		}
 		id := s.composeID(name)
@@ -727,9 +727,9 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 	term.Say(term.Green("services: ") + ready)
 }
 
-// stopServices stops what this run started, by container id, and nothing else: not what was
+// StopServices stops what this run started, by container id, and nothing else: not what was
 // running before, and not what depends on it. It never removes a container or a volume.
-func stopServices(started []startedSvc) {
+func StopServices(started []startedSvc) {
 	for _, st := range started {
 		names, ids := []string{st.container}, []string{st.container}
 		if st.container == "" {

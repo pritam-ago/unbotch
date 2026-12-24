@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
+	"github.com/pritam-ago/unbotch/internal/services"
 )
 
 // More rules, grouped by what they explain. Each was written from real error text,
@@ -233,7 +234,7 @@ var lookupHost = net.DefaultResolver.LookupHost
 // lookupAgain looks host up here. found: it resolves; known false: the lookup itself got no
 // answer, so whether the name exists is unknown.
 func lookupAgain(host string) (found, known bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), remoteLimit)
+	ctx, cancel := context.WithTimeout(context.Background(), services.RemoteLimit)
 	defer cancel()
 	_, err := lookupHost(ctx, host)
 	var dns *net.DNSError
@@ -259,14 +260,14 @@ func lookupFailed(out string) string {
 
 func dockerRules(t *Target, r *Result) *checks.Diagnosis {
 	if regexp.MustCompile(`Cannot connect to the Docker daemon|pipe[/\\]docker\w*Engine|docker daemon is not running`).MatchString(r.out) {
-		why := dockerDown()
+		why := services.DockerDown()
 		if why == "" {
 			d := &checks.Diagnosis{Cause: "Docker wasn't answering, but it is now: it was probably still starting"}
 			d.Check("docker info works now")
 			d.Fixes = []checks.Fix{{Desc: "run it again", Safe: true, Apply: func() error { return nil }}}
 			return d
 		}
-		if why != dockerNotRunning && !strings.Contains(why, "isn't running") {
+		if why != services.DockerNotRunning && !strings.Contains(why, "isn't running") {
 			// docker info failed another way: that, not a guess.
 			d := &checks.Diagnosis{Cause: "the program couldn't reach Docker"}
 			d.Check("I asked too: %s", why)

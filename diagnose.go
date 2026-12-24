@@ -291,7 +291,7 @@ func envRule(t *Target, r *Result) *checks.Diagnosis {
 	return d
 }
 
-var services = map[string]string{"5432": "PostgreSQL", "3306": "MySQL", "6379": "Redis", "27017": "MongoDB",
+var portServices = map[string]string{"5432": "PostgreSQL", "3306": "MySQL", "6379": "Redis", "27017": "MongoDB",
 	"5672": "RabbitMQ", "9092": "Kafka", "9200": "Elasticsearch", "11434": "Ollama", "2375": "Docker"}
 
 func refused(t *Target, r *Result) *checks.Diagnosis {
@@ -306,7 +306,7 @@ func refused(t *Target, r *Result) *checks.Diagnosis {
 	addr := m[1] + ":" + m[2]
 	what := "nothing"
 	d := &checks.Diagnosis{Cause: "it couldn't connect to " + addr}
-	if s := services[m[2]]; s != "" {
+	if s := portServices[m[2]]; s != "" {
 		d.Cause += " (" + s + "'s usual port)"
 		what = s
 	}

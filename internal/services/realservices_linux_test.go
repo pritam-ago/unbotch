@@ -1,4 +1,4 @@
-package main
+package services
 
 // Real databases in real containers. Only in CI on Linux, where the runner has Docker:
 // UNBOTCH_TEST_DOCKER=1 and CI must both be set, so this never runs on someone's own machine.
@@ -43,7 +43,7 @@ func realDocker(t *testing.T) {
 	if os.Getenv("UNBOTCH_TEST_DOCKER") != "1" || os.Getenv("CI") == "" {
 		t.Skip("real containers only in CI: UNBOTCH_TEST_DOCKER=1")
 	}
-	if dockerDown() != "" {
+	if DockerDown() != "" {
 		t.Fatal("Docker isn't running on this CI runner")
 	}
 	old := winServiceLookup
@@ -104,7 +104,7 @@ func TestRealServices(t *testing.T) {
 			inContainer(t, container, db.write)
 
 			// Stop: stopped, not removed; the volume stays.
-			stopServices(started)
+			StopServices(started)
 			if st := inspectState(container); !strings.HasPrefix(st, "exited") {
 				t.Errorf("stopped, not removed: %q", st)
 			}
@@ -121,7 +121,7 @@ func TestRealServices(t *testing.T) {
 			if v := inContainer(t, container, db.read); !strings.Contains(v, "42") {
 				t.Errorf("data kept: %q", v)
 			}
-			stopServices(started)
+			StopServices(started)
 
 			// Wrong password: the volume keeps the first one; explained, nothing removed.
 			env := filepath.Join(root, "api", ".env")
@@ -132,7 +132,7 @@ func TestRealServices(t *testing.T) {
 			if !strings.Contains(out, "refuses the login details") {
 				t.Errorf("wrong password:\n%s", out)
 			}
-			stopServices(started)
+			StopServices(started)
 		})
 	}
 }
@@ -350,7 +350,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	// The app expects another port: nothing starts, nothing is replaced, and it says what to do.
 	expect(want)
 	upkit.Typed(t, upkit.Key("y\n"))
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
+	out := testkit.CaptureStderr(t, func() { StopServices(startServices(root, filepath.Base(root), parts)) })
 	t.Logf("other port:\n%s", out)
 	kept("other port")
 	if state(cache) != "exited" || state(helper) != "exited" {
@@ -375,7 +375,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	if state(cache) != "running" || state(helper) != "running" || !checks.Listening("127.0.0.1:"+strconv.Itoa(have)) {
 		t.Errorf("same port: both run: cache %s, helperdb %s", state(cache), state(helper))
 	}
-	stopServices(started)
+	StopServices(started)
 	if state(cache) != "exited" || state(helper) != "exited" {
 		t.Errorf("same port: both stopped after, since this run started both: cache %s, helperdb %s", state(cache), state(helper))
 	}
@@ -384,7 +384,7 @@ func TestRealComposeKeepsExisting(t *testing.T) {
 	dc("start", "helperdb")
 	upkit.Typed(t, upkit.Key("y\n"))
 	out = testkit.CaptureStderr(t, func() { started = startServices(root, filepath.Base(root), parts) })
-	stopServices(started)
+	StopServices(started)
 	kept("helperdb running before")
 	if state(cache) != "exited" || state(helper) != "running" {
 		t.Errorf("helperdb running before: cache %s (want exited), helperdb %s (want running):\n%s", state(cache), state(helper), out)
@@ -469,7 +469,7 @@ func TestRealReadyOnTheContainersOwnPort(t *testing.T) {
 	root := parts[0].Root
 	upkit.Typed(t, upkit.Key("y\n"))
 	start := time.Now()
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
+	out := testkit.CaptureStderr(t, func() { StopServices(startServices(root, filepath.Base(root), parts)) })
 	t.Logf("after %s:\n%s", time.Since(start).Round(time.Second), out)
 	if time.Since(start) > 45*time.Second || !strings.Contains(out, "cache is ready") || strings.Contains(out, "isn't ready") {
 		t.Errorf("cache should be ready quickly, asked on 7000, with helperdb not waited on")
@@ -484,7 +484,7 @@ func TestRealComposeVersionLine(t *testing.T) {
 	_, parts, dc := upkit.RealCompose(t, "version", "version: '3'\n"+testkit.KeepCompose(app), app)
 	root := parts[0].Root
 	upkit.Typed(t, upkit.Key("y\n"))
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(root, filepath.Base(root), parts)) })
+	out := testkit.CaptureStderr(t, func() { StopServices(startServices(root, filepath.Base(root), parts)) })
 	t.Logf("%s", out)
 	if strings.Contains(out, "already exists") || !strings.Contains(out, "cache is ready") {
 		t.Errorf("nothing existed, so cache should start")

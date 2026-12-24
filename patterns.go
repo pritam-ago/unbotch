@@ -8,6 +8,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/services"
 )
 
 // patternRules explain families of problems that tools word in their own ways.
@@ -116,7 +117,7 @@ func unreachableDB(d *checks.Diagnosis, out string) {
 		} else {
 			d.Check("%s isn't answering on port %d, where the app expects it (%s)", plan.ServiceLabel(n.Service), n.Port, n.From)
 		}
-		d.Advise("%s. Or run unbotch up, which offers to start it", howToStart(".", n))
+		d.Advise("%s. Or run unbotch up, which offers to start it", services.HowToStart(".", n))
 		return
 	}
 	d.Advise("check that the database is running, and the address in your settings")

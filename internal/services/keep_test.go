@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"os"
@@ -24,7 +24,7 @@ func TestComposeKeepsExistingOnOtherPort(t *testing.T) {
 	testkit.FakeExisting(state, cache, "exited 0", have, 6379, "kept")
 	testkit.FakeExisting(state, helper, "exited 0", 0, 0, "")
 	upkit.Typed(t, upkit.Key("y\n"))
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { StopServices(startServices(parts[0].Root, "shop", parts)) })
 	calls := testkit.DockerCalls(t, state)
 	if strings.Contains(calls, "RECREATE") || testkit.FakeRead(state, cache+".data") != "kept" || testkit.FakeRead(state, cache+".id") != "id-"+cache {
 		t.Errorf("the existing container was replaced, and its data lost:\n%s\n%s", calls, out)
@@ -71,7 +71,7 @@ func TestComposeStartsWithDependencies(t *testing.T) {
 			if testkit.FakeRead(state, cache) != "running 0" || testkit.FakeRead(state, helper) != "running 0" {
 				t.Errorf("both run:\n%s", calls)
 			}
-			stopServices(started)
+			StopServices(started)
 			if testkit.FakeRead(state, cache) != "exited 0" {
 				t.Errorf("cache, started by this run, is stopped:\n%s", testkit.DockerCalls(t, state))
 			}
@@ -111,7 +111,7 @@ func TestComposeKeepsExistingWhenDockerStartsLate(t *testing.T) {
 	down := filepath.Join(state, "down")
 	os.WriteFile(down, nil, 0o644)
 	q := upkit.Typed(t, upkit.Key("y\n"), func() string { os.Remove(down); return "\n" })
-	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
+	out := testkit.CaptureStderr(t, func() { StopServices(startServices(parts[0].Root, "shop", parts)) })
 	calls := testkit.DockerCalls(t, state)
 	if len(q.Asked) != 1 || !strings.Contains(q.Asked[0], "helperdb starts because cache depends on it") {
 		t.Errorf("asked, naming both: %q", q.Asked)

@@ -1,4 +1,4 @@
-package main
+package services
 
 import (
 	"fmt"
@@ -11,10 +11,10 @@ import (
 	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
-// portMismatches says where the app and a compose file disagree on a service's port, naming
+// PortMismatches says where the app and a compose file disagree on a service's port, naming
 // both files and lines. When a variable sets the compose port, it gives the .env line to add.
 // It never edits a file.
-func portMismatches(root, dir string, ns []plan.Need) []string {
+func PortMismatches(root, dir string, ns []plan.Need) []string {
 	var out []string
 	files := plan.ComposeFiles(root, dir)
 	for _, n := range ns {
@@ -81,11 +81,11 @@ func replacedByPortChange(file, name string, p plan.ComposePort, n plan.Need) st
 		name, on, keptOnRecreate(name, id), keep)
 }
 
-// howToStart says how to start a service a part needs. unbotch doesn't start it. A compose
+// HowToStart says how to start a service a part needs. unbotch doesn't start it. A compose
 // command it gives never replaces a container that exists: --no-recreate starts it as it is.
 // One that exists on another port than the app expects can't help as it is: that's said, with
 // the ways on, and the warning beside the one that loses data.
-func howToStart(dir string, n plan.Need) string {
+func HowToStart(dir string, n plan.Need) string {
 	service := n.Service
 	for d := dir; ; d = filepath.Dir(d) {
 		for _, f := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {

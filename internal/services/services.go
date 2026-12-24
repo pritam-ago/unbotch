@@ -1,4 +1,6 @@
-package main
+// Package services starts the databases a project needs, says when they are ready, and stops the ones it
+// started: compose, containers of its own, and Windows services. It never replaces or deletes one.
+package services
 
 import (
 	"fmt"
@@ -86,7 +88,7 @@ func planStarts(root, project string, dirs []string, missing []plan.Need, winSer
 			}
 			if c, ok := composeFor(s.svcs, n); ok {
 				covered[n.Service] = true
-				if note := unreachableNote(root, f, c, n); note != "" {
+				if note := UnreachableNote(root, f, c, n); note != "" {
 					out = append(out, svcStart{kind: "unreachable", needs: []plan.Need{n}, file: f, note: note})
 					continue
 				}
@@ -123,10 +125,10 @@ func planStarts(root, project string, dirs []string, missing []plan.Need, winSer
 	return out
 }
 
-// unreachableNote says why the app couldn't reach c if it were started: it publishes no port,
+// UnreachableNote says why the app couldn't reach c if it were started: it publishes no port,
 // or a port written in the file that isn't the one the app expects. A port set by a variable
 // isn't a problem: unbotch sets the variable to the app's port. "" when the app can reach it.
-func unreachableNote(root, f string, c plan.ComposeSvc, n plan.Need) string {
+func UnreachableNote(root, f string, c plan.ComposeSvc, n plan.Need) string {
 	cf := filepath.ToSlash(plan.RelTo(root, f))
 	p, ok := c.PortFor(n.Service)
 	if !ok || p.Published == 0 {

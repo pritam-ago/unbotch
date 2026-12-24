@@ -16,6 +16,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/services"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -104,14 +105,14 @@ func startParts(parts []*plan.UpPart, o checks.Options) int {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(sig)
-	svc := newSvcRun()
-	defer func() { stopServices(svc.recorded()) }()
+	svc := services.NewSvcRun()
+	defer func() { services.StopServices(svc.Recorded()) }()
 	setupDone, handedOver := make(chan struct{}), make(chan struct{})
 	go func() {
 		select {
 		case s := <-sig:
 			term.Say(term.Bold("\nunbotch up: ") + "stopping")
-			svc.interrupt(s != os.Interrupt)
+			svc.Interrupt(s != os.Interrupt)
 			term.Say(term.Bold("unbotch up: ") + "everything stopped")
 			os.Exit(0)
 		case <-setupDone:
@@ -120,10 +121,10 @@ func startParts(parts []*plan.UpPart, o checks.Options) int {
 	}()
 	if len(parts) > 0 && parts[0].Root != "" {
 		root := parts[0].Root
-		svc.startServices(root, filepath.Base(root), parts)
+		svc.StartServices(root, filepath.Base(root), parts)
 	}
 	for _, r := range order {
-		if svc.isStopping() {
+		if svc.IsStopping() {
 			break
 		}
 		if !r.isStopped() && !preparePart(r.UpPart) {
