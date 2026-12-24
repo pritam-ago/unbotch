@@ -1,6 +1,8 @@
 name: release
 # On a version tag (v0.4.0), build unbotch for Windows, Linux and macOS, and publish the
 # archives with a SHA256SUMS file as a GitHub release. The tag must match `version` in main.go.
+# A tag with a pre-release part (v0.6.0-beta.1) is published as a pre-release, never as latest
+# (ci/release-flags.sh). docs/releases/<tag>.md, if there is one, goes into the notes.
 on:
   push:
     tags: ["v*.*.*"]
@@ -46,6 +48,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
           name: dist
@@ -68,6 +71,7 @@ jobs:
           It's a terminal tool, so don't double-click it. Unpack the download, open a terminal in that folder and run \`.\\unbotch -v\` on Windows, or \`./unbotch -v\` on Mac and Linux. If macOS blocks it, go to System Settings › Privacy & Security, click Open Anyway, then run it again. Full steps, and how to put it on your PATH: [Install](https://pritam-ago.github.io/unbotch/#install).
 
           EOF
+          if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then cat "docs/releases/$GITHUB_REF_NAME.md" >> notes.md; echo >> notes.md; fi
           for f in windows-amd64.zip windows-arm64.zip darwin-arm64.tar.gz darwin-amd64.tar.gz linux-amd64.tar.gz linux-arm64.tar.gz; do
             [ -f "dist/unbotch-$GITHUB_REF_NAME-$f" ] || { echo "notes link to a missing file: $f"; exit 1; }
           done
@@ -75,4 +79,7 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "unbotch $GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+        run: |
+          flags=$(bash ci/release-flags.sh "$GITHUB_REF_NAME")
+          echo "flags: $flags"
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "unbotch $GITHUB_REF_NAME" --notes-file notes.md --generate-notes $flags
