@@ -56,7 +56,17 @@ type themeT struct {
 	name    string
 	depth   depth
 	unicode bool // ✓ and ✕ show; else plain letters
+	bg      string
 }
+
+// paletteFor is the role colours for a background.
+func paletteFor(bg string) map[role]rgb { return themeColours }
+
+// partPaletteFor is the part label colours for a background.
+func partPaletteFor(bg string) []rgb { return partColours }
+
+// nearest256For is the 256-colour index shown for c.
+func nearest256For(c rgb, on []rgb) int { return nearest256(c) }
 
 var theme = themeFor(os.Getenv, isTTY(os.Stderr) && coloursWork(os.Stderr), runtime.GOOS)
 
