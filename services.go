@@ -14,7 +14,7 @@ import (
 // svcStart is one way to start missing services: the project's compose file, an installed
 // Windows service, or a new container.
 type svcStart struct {
-	kind  string  // "compose", "winservice" or "container"
+	kind  string  // "compose", "winservice", "container", or "unreachable": not started, note says why
 	needs []need  // what it starts
 	run   *svcRun // the unbotch up run it belongs to: Ctrl+C ends its waits
 
@@ -28,6 +28,9 @@ type svcStart struct {
 
 	// winservice
 	winName string
+
+	// unreachable
+	note string
 
 	// container
 	container, volume, image, dataDir string
@@ -80,6 +83,10 @@ func planStarts(root, project string, dirs []string, missing []need, winService 
 			}
 			if c, ok := composeFor(s.svcs, n); ok {
 				covered[n.Service] = true
+				if note := unreachableNote(root, f, c, n); note != "" {
+					out = append(out, svcStart{kind: "unreachable", needs: []need{n}, file: f, note: note})
+					continue
+				}
 				s.wanted[c.Name] = n
 				s.needs = append(s.needs, n)
 			}
@@ -111,6 +118,37 @@ func planStarts(root, project string, dirs []string, missing []need, winService 
 		out = append(out, s)
 	}
 	return out
+}
+
+// unreachableNote says why the app couldn't reach c if it were started: it publishes no port,
+// or a port written in the file that isn't the one the app expects. A port set by a variable
+// isn't a problem: unbotch sets the variable to the app's port. "" when the app can reach it.
+func unreachableNote(root, f string, c composeSvc, n need) string {
+	cf := filepath.ToSlash(relTo(root, f))
+	why := fmt.Sprintf(" (%s)", n.From)
+	if n.From == "" || n.From == "package" {
+		why = ""
+	}
+	p, ok := c.portFor(n.Service)
+	if !ok || p.Published == 0 {
+		target, _ := strconv.Atoi(servicePort[n.Service])
+		if ok && p.Target > 0 {
+			target = p.Target
+		}
+		return fmt.Sprintf("%s publishes no port in %s: the app expects %s on port %d%s, and couldn't reach it from outside Docker, so unbotch won't start it. "+
+			"To use it, publish it in %s (under %s, ports: - \"%d:%d\").", c.Name, cf, serviceLabel(n.Service), n.Port, why, cf, c.Name, n.Port, target)
+	}
+	if p.Var != "" || p.Published == n.Port {
+		return ""
+	}
+	msg := fmt.Sprintf("%s publishes port %d, but the app expects %d%s. Started like that, the app couldn't reach it, so unbotch won't start it.",
+		c.Name, p.Published, n.Port, why)
+	if line := envLinePort(root, n.From, n.Port, p.Published); line != "" {
+		msg += fmt.Sprintf(" To use it as it is, change that line to: %s.", line)
+	} else {
+		msg += fmt.Sprintf(" To use it as it is, use port %d in the app.", p.Published)
+	}
+	return msg + fmt.Sprintf(" Or publish it on %d in %s:%d: \"%d:%d\".", n.Port, cf, p.Line, n.Port, p.Target)
 }
 
 func allIn(names []string, set map[string]bool) bool {

@@ -264,6 +264,9 @@ func (r *svcRun) startServices(root, project string, parts []*upPart) {
 				say(yellow("services: ") + s.labels() + " still isn't answering on its port")
 			}
 			continue
+		case "unreachable":
+			say(yellow("services: ") + s.note)
+			continue
 		case "compose", "container":
 			// What exists is looked at before asking, so the question names what will really
 			// start. If Docker isn't running yet, that waits until it is.

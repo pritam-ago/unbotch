@@ -87,6 +87,23 @@ func envLineWith(root, from, host, newHost string, port int) string {
 	return strings.TrimSpace(k) + "=" + v
 }
 
+// envLinePort is the .env line from names, with port oldPort changed to newPort, any password
+// shown as ****; "" when from isn't one line of a file, or the line has no such port.
+func envLinePort(root, from string, oldPort, newPort int) string {
+	m := fromLine.FindStringSubmatch(from)
+	if m == nil {
+		return ""
+	}
+	v := envValue(root, m[1], m[2])
+	re := regexp.MustCompile(`:` + strconv.Itoa(oldPort) + `\b`)
+	if !re.MatchString(v) {
+		return ""
+	}
+	v = re.ReplaceAllString(v, ":"+strconv.Itoa(newPort))
+	v = regexp.MustCompile(`(//[^:@/]+:)[^@/]+@`).ReplaceAllString(v, "${1}****@")
+	return m[3] + "=" + v
+}
+
 // composeNameNote says that host, a compose service, only works inside Docker's network, and
 // what to use outside it: the .env line with localhost and the port the service publishes.
 func composeNameNote(root, dir, file string, c composeSvc, host string, port int, from string) string {
