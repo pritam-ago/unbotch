@@ -119,7 +119,7 @@ func TestDockerDownOnlyWhenItIs(t *testing.T) {
 func TestLookupAgainThreeAnswers(t *testing.T) {
 	old := lookupHost
 	defer func() { lookupHost = old }()
-	t.Chdir(t.TempDir())
+	inDir(t, t.TempDir())
 	for _, c := range []struct {
 		name string
 		err  error
