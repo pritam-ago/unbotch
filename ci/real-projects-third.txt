@@ -1,0 +1,25 @@
+# Ten new public projects for the third real-run score: repository, commit.
+#
+# The same rule as ci/real-projects-new.txt, run again on 2026-12-24 before any of these was tried:
+# - Three GitHub repository searches, each sorted by stars, most first:
+#     A. topic:mern                  fork:false archived:false pushed:>=2025-06-01   -> take 4
+#     B. topic:nextjs topic:mongodb  fork:false archived:false pushed:>=2025-06-01   -> take 3
+#     C. topic:express topic:mongodb fork:false archived:false pushed:>=2025-06-01   -> take 3
+# - Take results in order, skipping any that:
+#     - is in ci/real-projects.txt or ci/real-projects-new.txt, or already taken by an earlier search;
+#     - has a primary language other than JavaScript or TypeScript;
+#     - has template, boilerplate, starter, awesome, course or tutorial in its name or description;
+#     - is over 200 MB.
+# - Pin each to its default branch's latest commit at the time of the search.
+# - Only repository metadata is read to choose: no code is opened or run before the score.
+# Run only in the manual real-projects workflow, with no secrets.
+orifmilod/iCinema b0391fcd2b47d1ad24d2bbe6bf122bdec1219b5b
+shamahoque/mern-mediastream bd167b515d9814c22456da0d847eca4f0d93739f
+SamiurRahmanMukul/Hotel-Room-Booking-System c73a810dbfcff37338e754ec2ea4301e58455ddc
+aelassas/movinin 53657e3fdfdfc7a2ff0bdd730953755793a00d9d
+mohammed-bahumaish/prisma-editor fdd40d489403b8662ac75dcf30b208c35d606d38
+mongodb-labs/full-stack-fastapi-mongodb 6f9a20fcdd2086832f6df0d60b08fa3822ce4995
+unilei/kerkerker 18f097253a7b0af267bbd84aab0113852982784e
+DavideViolante/Angular-Full-Stack 40e63f44affcf0d0368429768a085b90b3c5e23e
+madlabsinc/mevn-cli f8830218b5d70d068cca19a45df261a8cf19f30d
+misa-j/social-network d99ef7b3c56599e95db7b3d14bbcda76ec3e6714
