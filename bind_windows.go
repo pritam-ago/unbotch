@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"net"
+	"strconv"
 	"syscall"
 	"time"
 )
@@ -22,6 +24,11 @@ func systemListeners() listeners {
 func (l listeners) bindErr(port int) error {
 	if pid, ok := l[port]; ok {
 		return fmt.Errorf("port %d is in use: PID %d is listening on it", port, pid)
+	}
+	// Without netstat's list (nil), a bind can succeed on a port a program holds on 127.0.0.1
+	// only: whether something answers there is still known.
+	if l == nil && listening(net.JoinHostPort("127.0.0.1", strconv.Itoa(port))) {
+		return fmt.Errorf("port %d is in use: something answers on it", port)
 	}
 	// Binding without listen finds ranges Windows reserved, and ports held for exclusive use.
 	for _, a := range []struct {

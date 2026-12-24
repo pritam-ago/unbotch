@@ -38,7 +38,7 @@ func patternRules(t *Target, r *Result) *Diagnosis {
 	case find(`getaddrinfo EAI_AGAIN ([\w.-]+)`, out) != nil:
 		host := find(`getaddrinfo EAI_AGAIN ([\w.-]+)`, out)[1]
 		d := &Diagnosis{Cause: "the DNS server didn't answer when it looked up " + host + " (EAI_AGAIN): a failure for now, not a wrong name"}
-		if _, err := net.LookupHost(host); err == nil {
+		if found, _ := lookupAgain(host); found {
 			d.check("%s resolves now", host)
 			d.Fixes = []Fix{{Desc: "run it again", Safe: true, Apply: func() error { return nil }}}
 			return d

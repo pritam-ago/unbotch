@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -209,9 +211,14 @@ func netRules(t *Target, r *Result) *Diagnosis {
 	}
 	if host := lookupFailed(r.out); host != "" {
 		d := &Diagnosis{Cause: "it couldn't find the address of " + host}
-		if _, err := net.LookupHost(host); err == nil {
+		switch found, known := lookupAgain(host); {
+		case found:
 			d.check("%s resolves now, so the network or DNS was down for a moment", host)
 			d.Fixes = []Fix{{Desc: "run it again", Safe: true, Apply: func() error { return nil }}}
+			return d
+		case !known:
+			d.check("I couldn't look it up here either: this machine's DNS didn't answer")
+			d.advise("check that you're online (and on the VPN, if it's a company address), then run it again")
 			return d
 		}
 		d.check("I looked it up too: %s doesn't resolve on this machine either", host)
@@ -226,6 +233,25 @@ func netRules(t *Target, r *Result) *Diagnosis {
 		return d
 	}
 	return nil
+}
+
+// lookupHost looks a name up on this machine; tests replace it.
+var lookupHost = net.DefaultResolver.LookupHost
+
+// lookupAgain looks host up here. found: it resolves; known false: the lookup itself got no
+// answer, so whether the name exists is unknown.
+func lookupAgain(host string) (found, known bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), remoteLimit)
+	defer cancel()
+	_, err := lookupHost(ctx, host)
+	var dns *net.DNSError
+	switch {
+	case err == nil:
+		return true, true
+	case errors.As(err, &dns) && dns.IsNotFound:
+		return false, true
+	}
+	return false, false
 }
 
 // lookupFailed finds the host name a failed DNS lookup was for.
@@ -259,10 +285,17 @@ func composeService(name string) (file, port string) {
 
 func dockerRules(t *Target, r *Result) *Diagnosis {
 	if regexp.MustCompile(`Cannot connect to the Docker daemon|pipe[/\\]docker\w*Engine|docker daemon is not running`).MatchString(r.out) {
-		if _, err := quiet(10*time.Second, nil, "docker", "info"); err == nil {
+		why := dockerDown()
+		if why == "" {
 			d := &Diagnosis{Cause: "Docker wasn't answering, but it is now: it was probably still starting"}
 			d.check("docker info works now")
 			d.Fixes = []Fix{{Desc: "run it again", Safe: true, Apply: func() error { return nil }}}
+			return d
+		}
+		if why != dockerNotRunning && !strings.Contains(why, "isn't running") {
+			// docker info failed another way: that, not a guess.
+			d := &Diagnosis{Cause: "the program couldn't reach Docker"}
+			d.check("I asked too: %s", why)
 			return d
 		}
 		d := &Diagnosis{Cause: "Docker isn't running"}
