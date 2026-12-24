@@ -158,3 +158,6 @@ wait:
 	}
 	return out, err
 }
+
+// stepFailed says a later step of p failed.
+func stepFailed(p *upPart, label, out string) { upSay(p, label, "failed") }
