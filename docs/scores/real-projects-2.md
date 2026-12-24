@@ -1,7 +1,7 @@
 # Real projects: the second run
 
 After the fixes for what the first run showed, `unbotch up` ran once more, on branch `cra-tests-nodemon` at 7c5ce42. It ran on two lists:
-- **The new ten:** chosen by a rule written down before any search, and committed before any was tried ([ci/real-projects-new.txt](../ci/real-projects-new.txt)). Run [51425796959](https://github.com/pritam-ago/unbotch/actions/runs/51425796959).
+- **The new ten:** chosen by a rule written down before any search, and committed before any was tried ([ci/real-projects-new.txt](../../ci/real-projects-new.txt)). Run [51425796959](https://github.com/pritam-ago/unbotch/actions/runs/51425796959).
 - **The old ten**, from the first run. Run [51425826686](https://github.com/pritam-ago/unbotch/actions/runs/51425826686).
 
 Only the new ten count. Each run used Linux runners, answered "y" to every question, and had no secrets. I read every log and judged it by hand. Nothing was fixed after seeing the scores.

@@ -1,6 +1,6 @@
 # Real projects: the first run
 
-`unbotch up` ran on 10 public MERN and Next.js projects, chosen and committed before any was tried ([ci/real-projects.txt](../ci/real-projects.txt)). The run was [51407843833](https://github.com/pritam-ago/unbotch/actions/runs/51407843833), on main at 5e5e85b, on Linux runners. It answered "y" to every question, with no secrets or .env values added.
+`unbotch up` ran on 10 public MERN and Next.js projects, chosen and committed before any was tried ([ci/real-projects.txt](../../ci/real-projects.txt)). The run was [51407843833](https://github.com/pritam-ago/unbotch/actions/runs/51407843833), on main at 5e5e85b, on Linux runners. It answered "y" to every question, with no secrets or .env values added.
 
 A project counts as **runs** when every port in unbotch's plan answers within 15 minutes. Nothing in unbotch was changed to make a project pass. The scores are as they came out.
 
