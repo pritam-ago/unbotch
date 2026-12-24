@@ -121,3 +121,13 @@ func TestLongInstallShowsProgress(t *testing.T) {
 		t.Errorf("progress with the latest line:\n%s", out)
 	}
 }
+
+// Plain unbotch on a failed npm install: the same right pair.
+func TestPlainPeerConflictNamesTheRightPair(t *testing.T) {
+	out := "npm ERR! code ERESOLVE\nnpm ERR! Found: react@18.2.0\nnpm ERR!   peer react@\">=16.8.0\" from @emotion/react@11.11.1\nnpm ERR!\n" +
+		"npm ERR! Could not resolve dependency:\nnpm ERR! peer react@\"^16.8.0 || ^17.0.0\" from @material-ui/core@4.12.4\n"
+	s := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "start"}}, &Result{exit: 1, out: out}))
+	if !strings.Contains(s, "@material-ui/core@4.12.4 wants react") || strings.Contains(s, "@emotion/react") {
+		t.Errorf("the conflicting pair:\n%s", s)
+	}
+}
