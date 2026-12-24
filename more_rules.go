@@ -30,11 +30,10 @@ func nodeMore(t *Target, r *Result) *Diagnosis {
 			Apply: func() error { t.setEnv("NODE_OPTIONS", opts); return nil }}}
 		return d
 	}
-	if strings.Contains(r.out, "ERESOLVE") {
+	if strings.Contains(npmErrorText(r.out), "ERESOLVE") { // npm also warns with ERESOLVE, and goes on
 		d := &Diagnosis{Cause: "npm found a version clash between packages"}
-		found, peer := foundPkg.FindStringSubmatch(npmText(r.out)), conflictingPeer(r.out)
-		if found != nil && peer != nil {
-			d.Cause = fmt.Sprintf("npm found a version clash: %s wants %s@\"%s\", but the project has %s", peer[3], peer[1], peer[2], found[1])
+		if wanter, pkg, rng, has, ok := peerPair(r.out); ok && has != "" {
+			d.Cause = fmt.Sprintf("npm found a version clash: %s wants %s@\"%s\", but the project has %s", wanter, pkg, rng, has)
 		}
 		d.advise("the lasting fix: upgrade the package that wants the older version, if a newer one supports yours")
 		d.Fixes = []Fix{{Desc: "install anyway with npm install --legacy-peer-deps (the clash may still break at runtime)",
@@ -43,7 +42,9 @@ func nodeMore(t *Target, r *Result) *Diagnosis {
 	}
 	if m := find(`NODE_MODULE_VERSION (\d+)\. This version of Node\.js requires\s+NODE_MODULE_VERSION (\d+)`, r.out); m != nil {
 		pkg := "a native package"
-		if p := find(`node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)`, r.out); p != nil {
+		// Node names the module in the same message; any other node_modules path in the output
+		// (a stack frame, say) may be another package.
+		if p := find(`The module '[^'\n]*?node_modules[\\/]((?:@[^\\/'\n]+[\\/])?[^\\/'\n]+)`, r.out); p != nil {
 			pkg = strings.ReplaceAll(p[1], `\`, "/")
 		}
 		d := &Diagnosis{Cause: fmt.Sprintf("%s was built for Node %s, but this is Node %s", pkg, nodeABI(m[1]), nodeABI(m[2]))}

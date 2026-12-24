@@ -347,7 +347,11 @@ func refused(t *Target, r *Result) *Diagnosis {
 			for _, n := range findNeeds(".", ".", nil, nil) {
 				if !n.Remote && n.Port == p {
 					what = serviceLabel(n.Service)
-					d.Cause += fmt.Sprintf(", where the app expects %s (%s)", what, n.From)
+					if n.Usual {
+						d.Cause += fmt.Sprintf(", %s's usual port: the app uses %s, and nothing in its settings names a port", what, what)
+					} else {
+						d.Cause += fmt.Sprintf(", where the app expects %s (%s)", what, n.From)
+					}
 					break
 				}
 			}

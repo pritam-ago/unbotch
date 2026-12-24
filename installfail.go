@@ -35,22 +35,59 @@ func npmText(out string) string {
 
 var foundPkg = regexp.MustCompile(`(?m)^Found: (\S+)`)
 
-// conflictingPeer is the peer requirement npm couldn't meet: the one under "Could not resolve
-// dependency:", or under "Conflicting peer dependency:". The peer lines under "Found:" are
-// what's fine with the installed version, so the first peer line can be the wrong pair.
-func conflictingPeer(out string) []string {
-	text := npmText(out)
+// npmErrorText is npm's error lines only ("npm error ...", "npm ERR! ..."), without the prefix.
+// npm prints warning blocks with the same headings ("Found:", "Could not resolve dependency:")
+// before the error, so details are read from the error lines alone. Output with no npm error
+// lines (yarn, pnpm) is kept as it is.
+func npmErrorText(out string) string {
+	ms := regexp.MustCompile(`(?m)^npm (?:ERR!|error) ?(.*?)\r?$`).FindAllStringSubmatch(out, -1)
+	if len(ms) == 0 {
+		return out
+	}
+	lines := make([]string, len(ms))
+	for i, m := range ms {
+		lines[i] = m[1]
+	}
+	return strings.Join(lines, "\n")
+}
+
+// pkgName is "react" from "react@17.0.2", "@x/y" from "@x/y@1.0.0".
+func pkgName(spec string) string {
+	if i := strings.LastIndex(spec, "@"); i > 0 {
+		return spec[:i]
+	}
+	return spec
+}
+
+// peerPair is the peer requirement npm couldn't meet, from its error block: who wants which
+// package in which range, and the version the project has ("" if npm didn't say). ok is false
+// unless the details fit together: the peer is the package npm found, or the one named in
+// "Conflicting peer dependency:". Otherwise no pair is named.
+func peerPair(out string) (wanter, pkg, rng, has string, ok bool) {
+	text := npmErrorText(out)
+	found := ""
+	if m := foundPkg.FindStringSubmatch(text); m != nil {
+		found = m[1]
+	}
 	for _, head := range []string{"Could not resolve dependency:", "Conflicting peer dependency:"} {
-		if i := strings.Index(text, head); i >= 0 {
-			if m := peerFrom.FindStringSubmatch(text[i:]); m != nil {
-				return m
+		i := strings.Index(text, head)
+		if i < 0 {
+			continue
+		}
+		m := peerFrom.FindStringSubmatch(text[i:])
+		if m == nil {
+			continue
+		}
+		switch {
+		case found != "" && pkgName(found) == m[1]:
+			return m[3], m[1], m[2], found, true
+		case found == "" && head == "Conflicting peer dependency:":
+			if h := regexp.MustCompile(`Conflicting peer dependency: (\S+)`).FindStringSubmatch(text[i:]); h != nil && pkgName(h[1]) == m[1] {
+				return m[3], m[1], m[2], "", true
 			}
 		}
 	}
-	if strings.Contains(text, "Found:") {
-		return nil // only peers that are fine: naming one would be wrong
-	}
-	return peerFrom.FindStringSubmatch(text)
+	return "", "", "", "", false
 }
 
 // nativePkg finds the package whose native build failed, as npm, yarn or pnpm name it.
@@ -97,12 +134,12 @@ func installWhy(out, cmd string) *installFailure {
 	case yarnEngine.MatchString(out):
 		m := yarnEngine.FindStringSubmatch(out)
 		return engine(m[1], m[2], withFlag(cmd, "--ignore-engines"))
-	case strings.Contains(out, "EBADENGINE") && npmEngineReq.MatchString(out):
+	case strings.Contains(npmErrorText(out), "EBADENGINE") && npmEngineReq.MatchString(npmErrorText(out)):
 		got := "another version"
-		if m := npmEngineGot.FindStringSubmatch(out); m != nil {
+		if m := npmEngineGot.FindStringSubmatch(npmErrorText(out)); m != nil {
 			got = m[1]
 		}
-		return engine(npmEngineReq.FindStringSubmatch(out)[1], got, withFlag(cmd, "--engine-strict=false"))
+		return engine(npmEngineReq.FindStringSubmatch(npmErrorText(out))[1], got, withFlag(cmd, "--engine-strict=false"))
 	case strings.Contains(out, "ERR_PNPM_UNSUPPORTED_ENGINE"):
 		want, got := "another version", "another version"
 		if m := pnpmEngineReq.FindStringSubmatch(out); m != nil {
@@ -112,14 +149,14 @@ func installWhy(out, cmd string) *installFailure {
 			got = m[1]
 		}
 		return engine(want, got, withFlag(cmd, "--config.engine-strict=false"))
-	case strings.Contains(out, "ERESOLVE"):
+	case strings.Contains(npmErrorText(out), "ERESOLVE"): // npm also warns with ERESOLVE, and goes on
 		f := &installFailure{cause: "two packages want versions of another that don't go together (a peer dependency conflict)",
 			way: withFlag(cmd, "--legacy-peer-deps"), risk: "it installs them anyway: the package that wanted another version may not work"}
-		if m := conflictingPeer(out); m != nil {
-			f.checks = append(f.checks, fmt.Sprintf("%s wants %s %s", m[3], m[1], m[2]))
-		}
-		if m := foundPkg.FindStringSubmatch(npmText(out)); m != nil {
-			f.checks = append(f.checks, "the project has "+m[1])
+		if wanter, pkg, rng, has, ok := peerPair(out); ok {
+			f.checks = append(f.checks, fmt.Sprintf("%s wants %s %s", wanter, pkg, rng))
+			if has != "" {
+				f.checks = append(f.checks, "the project has "+has)
+			}
 		}
 		f.advice = append(f.advice, "or update the package that wants the older version, if a newer one supports yours")
 		return f
