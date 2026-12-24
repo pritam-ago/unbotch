@@ -379,7 +379,7 @@ worker  up
             <li><a class="link" data-dl="linux-amd64" href="https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-linux-amd64.tar.gz">Linux</a> <span>most PCs</span></li>
             <li><a class="link" data-dl="linux-arm64" href="https://github.com/pritam-ago/unbotch/releases/download/v0.4.0/unbotch-v0.4.0-linux-arm64.tar.gz">Linux on ARM</a></li>
           </ul>
-          <p class="dl-sums">Version 0.4.0. <a class="link" href="https://github.com/pritam-ago/unbotch/releases/tag/v0.4.0">Release notes and checksums</a></p>
+          <p class="dl-sums">Version 0.4.0. <a class="link" href="https://github.com/pritam-ago/unbotch/releases/tag/v0.4.0">Release notes and checksums</a> · <a class="link" href="https://github.com/pritam-ago/unbotch/releases/tag/v0.6.0-beta.1">Try the 0.6.0 beta</a></p>
         </details>
         <p class="dl-note">It's a terminal tool, so don't double-click it. Run it from a terminal, like this:</p>
       </div>
@@ -392,6 +392,10 @@ worker  up
         </div>
         <div class="os" id="os-win" role="tabpanel" aria-labelledby="ot-win">
           <h4 class="os-h">Windows</h4>
+          <p class="path"><b>With <a class="link" href="https://scoop.sh">Scoop</a></b>, the easiest way: it puts unbotch on your PATH and checks the download. In a terminal:</p>
+          <pre class="cmd"><code>scoop bucket add unbotch https://github.com/pritam-ago/scoop-unbotch
+scoop install unbotch/unbotch</code></pre>
+          <p class="path">Then run <code>unbotch -v</code>. It answers <code>unbotch 0.4.0</code>. Or, with the .zip from Download:</p>
           <ol class="steps">
             <li>Right-click the .zip and choose <b>Extract All</b>.</li>
             <li>Open the new folder, right-click an empty spot and choose <b>Open in Terminal</b>.</li>
