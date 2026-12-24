@@ -1,4 +1,4 @@
-package main
+package term
 
 import (
 	"os"
@@ -25,7 +25,7 @@ func TestNotATerminal(t *testing.T) {
 	}
 	defer f.Close()
 	for name, file := range map[string]*os.File{"the null device": null, "a pipe's read end": r, "a pipe's write end": w, "a file": f} {
-		if isTTY(file) {
+		if IsTTY(file) {
 			t.Errorf("%s isn't a terminal", name)
 		}
 	}

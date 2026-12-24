@@ -1,11 +1,11 @@
 //go:build !windows
 
-package main
+package term
 
 import "os"
 
-// isTTY says whether f is a terminal.
-func isTTY(f *os.File) bool {
+// IsTTY says whether f is a terminal.
+func IsTTY(f *os.File) bool {
 	st, err := f.Stat()
 	if err != nil || st.Mode()&os.ModeCharDevice == 0 {
 		return false

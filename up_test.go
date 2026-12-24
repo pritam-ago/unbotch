@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -228,10 +229,10 @@ func TestUpEmptyEnvValues(t *testing.T) {
 		os.WriteFile(filepath.Join(dir, "api", ".env"), []byte("API_KEY=sk-typed-in\nDEBUG=1\nSECRET=\n"), 0o600)
 		return "\n"
 	}}
-	q := &counting{term: &terminal{in: &in, tty: true}}
-	old := questions
-	questions = q
-	defer func() { questions = old }()
+	q := &counting{term: &term.Terminal{In: &in, Tty: true}}
+	old := term.Questions
+	term.Questions = q
+	defer func() { term.Questions = old }()
 	out := testkit.CaptureStderr(t, func() { checkPart(part("api"), nil, map[int]string{}) })
 	if len(q.waited) != 1 || !strings.Contains(q.waited[0], "API_KEY, SECRET") || !strings.Contains(q.waited[0], "Enter") {
 		t.Errorf("wait for the user to fill in API_KEY and SECRET: %q\n%s", q.waited, out)
@@ -244,15 +245,15 @@ func TestUpEmptyEnvValues(t *testing.T) {
 	}
 
 	// .env exists: only names empty in both files. Without a terminal: list them, carry on.
-	questions = &counting{term: &terminal{in: strings.NewReader(""), tty: false}}
+	term.Questions = &counting{term: &term.Terminal{In: strings.NewReader(""), Tty: false}}
 	var why string
 	out = testkit.CaptureStderr(t, func() { why = checkPart(part("web"), nil, map[int]string{}) })
 	if why != "" || !strings.Contains(out, "TOKEN") || strings.Contains(out, "LOCAL_ONLY") {
 		t.Errorf("list TOKEN and carry on (%q):\n%s", why, out)
 	}
 
-	q = &counting{term: &terminal{in: strings.NewReader(""), tty: true}}
-	questions = q
+	q = &counting{term: &term.Terminal{In: strings.NewReader(""), Tty: true}}
+	term.Questions = q
 	testkit.CaptureStderr(t, func() { checkPart(part("ok"), nil, map[int]string{}) })
 	if len(q.waited) != 0 {
 		t.Errorf("nothing empty, nothing to wait for: %q", q.waited)

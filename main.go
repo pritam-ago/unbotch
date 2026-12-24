@@ -8,6 +8,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 const version = "0.6.0-beta.1"
@@ -40,14 +42,14 @@ func main() {
 		case "-n", "--dry-run":
 			o.dry = true
 		case "-v", "--version":
-			if styledOut() {
-				fmt.Print(caddy(theme))
+			if term.StyledOut() {
+				fmt.Print(term.Caddy(term.Theme))
 			}
 			fmt.Println("unbotch", version)
 			return
 		case "-h", "--help":
-			if styledOut() {
-				fmt.Print(caddy(theme) + "\n")
+			if term.StyledOut() {
+				fmt.Print(term.Caddy(term.Theme) + "\n")
 			}
 			fmt.Print(usage)
 			return
@@ -73,10 +75,10 @@ func main() {
 		}
 		if f := chooseFix(d, map[string]bool{}, options{}); f != nil {
 			if err := f.Apply(); err != nil {
-				say(red("That fix failed: ") + err.Error())
+				term.Say(term.Red("That fix failed: ") + err.Error())
 				os.Exit(1)
 			}
-			say(green("\nOK: ") + fmt.Sprintf("port %d is free now", p))
+			term.Say(term.Green("\nOK: ") + fmt.Sprintf("port %d is free now", p))
 			return
 		}
 		os.Exit(1)
@@ -90,7 +92,7 @@ func main() {
 	if len(args) > 0 && args[0] == "report" {
 		t, err := resolve(args[1:])
 		if err != nil {
-			fmt.Fprintln(os.Stderr, red("unbotch: ")+err.Error())
+			fmt.Fprintln(os.Stderr, term.Red("unbotch: ")+err.Error())
 			os.Exit(2)
 		}
 		code := report(t, version)
@@ -99,7 +101,7 @@ func main() {
 	}
 	t, err := resolve(args)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, red("unbotch: ")+err.Error())
+		fmt.Fprintln(os.Stderr, term.Red("unbotch: ")+err.Error())
 		os.Exit(2)
 	}
 	code := loop(t, o)

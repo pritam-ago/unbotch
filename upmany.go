@@ -13,6 +13,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // waitLimit is how long a part waits for the parts it comes after. UNBOTCH_WAIT_LIMIT changes
@@ -62,23 +64,23 @@ type labels struct {
 func (l *labels) line(name, s string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	say(partLabel(name, l.width) + dim(" | ") + s) // the program's own line, never recoloured
+	term.Say(term.PartLabel(name, l.width) + term.Dim(" | ") + s) // the program's own line, never recoloured
 }
 
 // broker asks the user one question at a time, naming the part that asks.
 type broker struct{ mu sync.Mutex }
 
-func (b *broker) ask(part, q string) answer {
+func (b *broker) ask(part, q string) term.Answer {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return questions.confirm(part + ": " + q)
+	return term.Questions.Confirm(part + ": " + q)
 }
 
 // startParts checks and prepares every part, then runs them, each after the parts it waits
 // for. One part failing doesn't stop the others. Ctrl+C stops them all.
 func startParts(parts []*upPart, o options) int {
 	if err := stopWithMe(); err != nil {
-		say(yellow("unbotch up: ") + "if unbotch is killed, its programs may keep running: " + err.Error())
+		term.Say(term.Yellow("unbotch up: ") + "if unbotch is killed, its programs may keep running: " + err.Error())
 	}
 	runs := map[string]*running{}
 	taken := map[int]string{}
@@ -89,7 +91,7 @@ func startParts(parts []*upPart, o options) int {
 		runs[p.Name], order = r, append(order, r)
 		lab.width = max(lab.width, len(p.Name))
 		if why := checkPart(p, parts, taken); why != "" {
-			upSay(p, "check", red(why))
+			upSay(p, "check", term.Red(why))
 			r.fail(1)
 			continue
 		}
@@ -106,9 +108,9 @@ func startParts(parts []*upPart, o options) int {
 	go func() {
 		select {
 		case s := <-sig:
-			say(bold("\nunbotch up: ") + "stopping")
+			term.Say(term.Bold("\nunbotch up: ") + "stopping")
 			svc.interrupt(s != os.Interrupt)
-			say(bold("unbotch up: ") + "everything stopped")
+			term.Say(term.Bold("unbotch up: ") + "everything stopped")
 			os.Exit(0)
 		case <-setupDone:
 			close(handedOver)
@@ -147,7 +149,7 @@ func startParts(parts []*upPart, o options) int {
 	case <-all:
 	case s := <-sig:
 		close(quit)
-		say(bold("\nunbotch up: ") + "stopping every part")
+		term.Say(term.Bold("\nunbotch up: ") + "stopping every part")
 		var wg sync.WaitGroup
 		for _, r := range order {
 			if r.c != nil && r.c.Process != nil {
@@ -157,7 +159,7 @@ func startParts(parts []*upPart, o options) int {
 		}
 		wg.Wait()
 		<-all
-		say(bold("unbotch up: ") + "everything stopped")
+		term.Say(term.Bold("unbotch up: ") + "everything stopped")
 		return 0
 	}
 	code := 0
@@ -192,7 +194,7 @@ func (r *running) start(runs map[string]*running, o options, lab *labels, brk *b
 		}
 		if !dep.isReadyOrWait(r, quit) {
 			if !isClosed(quit) {
-				upSay(r.upPart, "skipped", red(a+" stopped, so "+r.Name+" isn't started"))
+				upSay(r.upPart, "skipped", term.Red(a+" stopped, so "+r.Name+" isn't started"))
 			}
 			r.fail(1)
 			return
@@ -210,7 +212,7 @@ func (r *running) start(runs map[string]*running, o options, lab *labels, brk *b
 	stderr, _ := c.StderrPipe()
 	started := watchParent(c)
 	if err := c.Start(); err != nil {
-		upSay(r.upPart, "run", red("couldn't start: ")+err.Error())
+		upSay(r.upPart, "run", term.Red("couldn't start: ")+err.Error())
 		r.fail(1)
 		return
 	}
@@ -227,9 +229,9 @@ func (r *running) start(runs map[string]*running, o options, lab *labels, brk *b
 	if !isClosed(quit) {
 		msg := fmt.Sprintf("exit %d", r.code)
 		if r.code != 0 && r.othersGoOn(runs) {
-			msg = red(msg + ". The other parts keep running")
+			msg = term.Red(msg + ". The other parts keep running")
 		} else if r.code != 0 {
-			msg = red(msg)
+			msg = term.Red(msg)
 		}
 		upSay(r.upPart, "stopped", msg)
 	}
@@ -275,7 +277,7 @@ func (r *running) isReadyOrWait(waiter *running, quit <-chan struct{}) bool {
 	case <-quit:
 		return false
 	case <-time.After(waitLimit):
-		upSay(waiter.upPart, "wait", yellow(fmt.Sprintf("%s still isn't ready after %s (port %d doesn't answer). Starting %s anyway",
+		upSay(waiter.upPart, "wait", term.Yellow(fmt.Sprintf("%s still isn't ready after %s (port %d doesn't answer). Starting %s anyway",
 			r.Name, waitLimit, r.Port, waiter.Name)))
 		return true
 	}
@@ -296,8 +298,8 @@ func (r *running) pump(rd io.Reader, lab *labels, brk *broker) {
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
 		line := strings.TrimRight(sc.Text(), "\r")
-		if q, ok := strings.CutPrefix(line, askMark); ok {
-			reply := map[answer]string{yes: "y", no: "n", noOne: "-"}[brk.ask(r.Name, q)]
+		if q, ok := strings.CutPrefix(line, term.AskMark); ok {
+			reply := map[term.Answer]string{term.Yes: "y", term.No: "n", term.NoOne: "-"}[brk.ask(r.Name, q)]
 			fmt.Fprintln(r.stdin, reply)
 			continue
 		}
@@ -357,10 +359,10 @@ func (r *running) watchReady() {
 			if last != "" {
 				msg = "last error: " + last
 			}
-			upSay(r.upPart, "wait", yellow(fmt.Sprintf("port %d hasn't opened after %s of running; ", r.Port, slowPort))+msg)
+			upSay(r.upPart, "wait", term.Yellow(fmt.Sprintf("port %d hasn't opened after %s of running; ", r.Port, slowPort))+msg)
 		}
 		if listening(fmt.Sprintf("127.0.0.1:%d", r.Port)) || listening(fmt.Sprintf("[::1]:%d", r.Port)) {
-			upSay(r.upPart, "ready", green(fmt.Sprintf("http://localhost:%d", r.Port)))
+			upSay(r.upPart, "ready", term.Green(fmt.Sprintf("http://localhost:%d", r.Port)))
 			close(r.ready)
 			r.tellDB() // the port answering isn't enough
 			return

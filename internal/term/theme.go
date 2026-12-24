@@ -1,4 +1,6 @@
-package main
+// Package term is what unbotch shows and asks in a terminal: the colour theme, yes/no questions,
+// and what a Windows console needs.
+package term
 
 import (
 	"fmt"
@@ -40,7 +42,7 @@ var partClassic = []string{"36", "35", "34", "96", "95"}
 type depth int
 
 const (
-	depthNone depth = iota
+	DepthNone depth = iota
 	depth16
 	depth256
 	depthTrue
@@ -48,7 +50,7 @@ const (
 
 type themeT struct {
 	name    string
-	depth   depth
+	Depth   depth
 	unicode bool // ✓ and ✕ show; else plain letters
 	bg      string
 }
@@ -198,7 +200,7 @@ func nearest256For(c rgb, on []rgb) int {
 	return best
 }
 
-var theme = themeFor(os.Getenv, isTTY(os.Stderr) && coloursWork(os.Stderr), runtime.GOOS)
+var Theme = themeFor(os.Getenv, IsTTY(os.Stderr) && coloursWork(os.Stderr), runtime.GOOS)
 
 // themeFor works out the theme from the environment, whether stderr is a terminal that shows
 // colours, and the system.
@@ -209,21 +211,21 @@ func themeFor(env func(string) string, tty bool, goos string) themeT {
 	}
 	switch {
 	case !tty, env("NO_COLOR") != "", env("CI") != "", env("TERM") == "dumb", th.name == "none":
-		th.depth = depthNone
+		th.Depth = DepthNone
 	case th.name == "basic":
-		th.depth = depth16
+		th.Depth = depth16
 	case env("COLORTERM") == "truecolor" || env("COLORTERM") == "24bit" || env("WT_SESSION") != "":
-		th.depth = depthTrue
+		th.Depth = depthTrue
 	case env("TERM_PROGRAM") == "Apple_Terminal":
-		th.depth = depth256
+		th.Depth = depth256
 	case env("TERM_PROGRAM") == "iTerm.app" || env("TERM_PROGRAM") == "vscode" || env("TERM_PROGRAM") == "WezTerm":
-		th.depth = depthTrue
+		th.Depth = depthTrue
 	case goos == "windows": // the Windows 10 and 11 console shows 24-bit colour once escape codes are on
-		th.depth = depthTrue
+		th.Depth = depthTrue
 	case strings.Contains(env("TERM"), "256color"):
-		th.depth = depth256
+		th.Depth = depth256
 	default:
-		th.depth = depth16
+		th.Depth = depth16
 	}
 	return th
 }
@@ -248,7 +250,7 @@ func (th themeT) code(r role) string {
 }
 
 func (th themeT) colourCode(c rgb, basic string) string {
-	switch th.depth {
+	switch th.Depth {
 	case depthTrue:
 		return fmt.Sprintf("38;2;%d;%d;%d", c.r, c.g, c.b)
 	case depth256:
@@ -262,7 +264,7 @@ func (th themeT) colourCode(c rgb, basic string) string {
 func (th themeT) paint(r role, s string) string { return th.wrap(th.code(r), s) }
 
 func (th themeT) wrap(code, s string) string {
-	if th.depth == depthNone || code == "" || s == "" {
+	if th.Depth == DepthNone || code == "" || s == "" {
 		return s
 	}
 	return "\x1b[" + code + "m" + s + "\x1b[0m"
@@ -321,29 +323,29 @@ var partSeen = struct {
 	m map[string]int
 }{m: map[string]int{}}
 
-// partLabel is a part's name padded to width, in its colour.
-func partLabel(name string, width int) string {
+// PartLabel is a part's name padded to width, in its colour.
+func PartLabel(name string, width int) string {
 	i := partColour(name)
-	return theme.wrap(theme.colourCode(partPaletteFor(theme.bg)[i], partClassic[i]), fmt.Sprintf("%-*s", width, name))
+	return Theme.wrap(Theme.colourCode(partPaletteFor(Theme.bg)[i], partClassic[i]), fmt.Sprintf("%-*s", width, name))
 }
 
 // marks: never colour alone. Plain letters where ✓ and ✕ can't show.
-func markOK() string {
-	if theme.unicode {
-		return theme.paint(roleOK, "✓")
+func MarkOK() string {
+	if Theme.unicode {
+		return Theme.paint(roleOK, "✓")
 	}
-	return theme.paint(roleOK, "+")
+	return Theme.paint(roleOK, "+")
 }
 
-func markBad() string {
-	if theme.unicode {
-		return theme.paint(roleBad, "✕")
+func MarkBad() string {
+	if Theme.unicode {
+		return Theme.paint(roleBad, "✕")
 	}
-	return theme.paint(roleBad, "x")
+	return Theme.paint(roleBad, "x")
 }
 
-// caddy is Caddy, unbotch's small repair robot from the website, in text: at most 6 lines.
-func caddy(th themeT) string {
+// Caddy is Caddy, unbotch's small repair robot from the website, in text: at most 6 lines.
+func Caddy(th themeT) string {
 	o, d := func(s string) string { return th.paint(roleAccent, s) }, func(s string) string { return th.paint(roleDim, s) }
 	return d("    .----.") + "\n" +
 		d("   [ ") + o("o") + d("  ") + o("O") + d(" ]--") + o("o") + "\n" +
@@ -351,6 +353,6 @@ func caddy(th themeT) string {
 		d("      (o)  \\_") + "\n"
 }
 
-// styledOut says whether stdout is a terminal with colour on: only then do -v and -h show Caddy.
+// StyledOut says whether stdout is a terminal with colour on: only then do -v and -h show Caddy.
 // Piped, they print what they always have.
-func styledOut() bool { return theme.depth != depthNone && isTTY(os.Stdout) }
+func StyledOut() bool { return Theme.Depth != DepthNone && IsTTY(os.Stdout) }

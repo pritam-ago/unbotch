@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // unbotch up starts a project: it reads RUN.md (or scans the folder), checks, installs,
@@ -83,9 +85,9 @@ func upCommand(args []string, o options) int {
 	root, _ := os.Getwd()
 	pl, text, source, errs := loadPlan(root)
 	if len(errs) > 0 {
-		say(red("unbotch up: ") + "RUN.md has mistakes, so nothing runs:")
+		term.Say(term.Red("unbotch up: ") + "RUN.md has mistakes, so nothing runs:")
 		for _, e := range errs {
-			say("  RUN.md " + e.Error())
+			term.Say("  RUN.md " + e.Error())
 		}
 		return 2
 	}
@@ -99,7 +101,7 @@ func upCommand(args []string, o options) int {
 		if k := partKind(p); k != "" {
 			parts = append(parts, &upPart{Part: p, kind: k, dir: filepath.Join(root, p.Folder), root: root})
 		} else {
-			say(dim(p.Name + ": skipped, unbotch up runs Node and Go parts only"))
+			term.Say(term.Dim(p.Name + ": skipped, unbotch up runs Node and Go parts only"))
 		}
 	}
 	for _, n := range only {
@@ -108,17 +110,17 @@ func upCommand(args []string, o options) int {
 			if c := closestWithin(n, names, 2); c != "" { // part names are short: "wbe" is two slips from web
 				msg += ". Did you mean " + c + "?"
 			}
-			say(red("unbotch up: ") + msg)
+			term.Say(term.Red("unbotch up: ") + msg)
 			return 2
 		}
 	}
 	if len(parts) == 0 {
-		say(red("unbotch up: ") + "nothing to run here. unbotch plan shows what I found")
+		term.Say(term.Red("unbotch up: ") + "nothing to run here. unbotch plan shows what I found")
 		return 2
 	}
 	parts, err := upOrder(parts)
 	if err != nil {
-		say(red("unbotch up: ") + err.Error())
+		term.Say(term.Red("unbotch up: ") + err.Error())
 		return 2
 	}
 	if o.dry {
@@ -133,13 +135,13 @@ func upCommand(args []string, o options) int {
 
 // printSteps is unbotch up -n: what would happen, in order. Nothing runs.
 func printSteps(parts []*upPart, source string) {
-	say(bold("unbotch up -n") + ": the steps from " + source + ". Nothing will run.")
+	term.Say(term.Bold("unbotch up -n") + ": the steps from " + source + ". Nothing will run.")
 	for _, p := range parts {
-		say("\n" + bold(p.Name) + dim("  ("+p.Folder+")"))
+		term.Say("\n" + term.Bold(p.Name) + term.Dim("  ("+p.Folder+")"))
 		n := 0
 		step := func(f string, a ...any) {
 			n++
-			say(fmt.Sprintf("  %d. %s", n, fmt.Sprintf(f, a...)))
+			term.Say(fmt.Sprintf("  %d. %s", n, fmt.Sprintf(f, a...)))
 		}
 		step("check the tools, ports, .env and databases it needs")
 		if p.Install != "" {

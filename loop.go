@@ -2,6 +2,8 @@ package main
 
 import (
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // loop is run -> diagnose -> fix -> run again, until it works or we are stuck.
@@ -11,7 +13,7 @@ func loop(t *Target, o options) int {
 	last := ""
 	t.yes, t.tried = o.yes && !o.dry, tried
 	for round := 0; ; round++ {
-		say(dim("> " + t.String()))
+		term.Say(term.Dim("> " + t.String()))
 		r := runOnce(t)
 		var d *Diagnosis
 		if r.live != nil && (r.restart || r.interrupted) {
@@ -21,11 +23,11 @@ func loop(t *Target, o options) int {
 				recordGood(t, toolVersions(t.Lang))
 			}
 			if len(applied) > 0 {
-				say(green("\nWorking. What fixed it:"))
+				term.Say(term.Green("\nWorking. What fixed it:"))
 				for _, f := range applied {
-					say("  - " + f.Desc)
+					term.Say("  - " + f.Desc)
 					if f.Keep != "" {
-						say(dim("    to make it permanent: " + f.Keep))
+						term.Say(term.Dim("    to make it permanent: " + f.Keep))
 					}
 				}
 			}
@@ -35,7 +37,7 @@ func loop(t *Target, o options) int {
 			start := time.Now()
 			d = diagnoseWithChanges(t, r, toolVersions(t.Lang))
 			if d.Cause == last {
-				say(yellow("\nThat fix didn't solve it."))
+				term.Say(term.Yellow("\nThat fix didn't solve it."))
 			}
 			last = d.Cause
 			d.print(time.Since(start))
@@ -48,12 +50,12 @@ func loop(t *Target, o options) int {
 			return r.exit
 		}
 		tried[fix.Desc] = true
-		say(bold("\nFixing: ") + fix.Desc)
+		term.Say(term.Bold("\nFixing: ") + fix.Desc)
 		if err := fix.Apply(); err != nil {
-			say(red("That fix failed: ") + err.Error())
+			term.Say(term.Red("That fix failed: ") + err.Error())
 			return r.exit
 		}
 		applied = append(applied, *fix)
-		say("")
+		term.Say("")
 	}
 }

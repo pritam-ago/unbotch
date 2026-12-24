@@ -1,11 +1,11 @@
-package main
+package term
 
 import (
 	"os"
 	"syscall"
 )
 
-var setConsoleMode = kernel32.NewProc("SetConsoleMode")
+var setConsoleMode = Kernel32.NewProc("SetConsoleMode")
 
 const vtProcessing = 0x4 // ENABLE_VIRTUAL_TERMINAL_PROCESSING
 
@@ -38,7 +38,7 @@ func coloursFor(get func() (uint32, error), set func(uint32) error) bool {
 	return set(mode|vtProcessing) == nil
 }
 
-var getConsoleOutputCP = kernel32.NewProc("GetConsoleOutputCP")
+var getConsoleOutputCP = Kernel32.NewProc("GetConsoleOutputCP")
 
 // consoleUTF8 says whether the console shows UTF-8 (code page 65001): then ✓ and ✕ show.
 func consoleUTF8() bool {
@@ -47,10 +47,10 @@ func consoleUTF8() bool {
 }
 
 var (
-	kernel32       = syscall.NewLazyDLL("kernel32.dll")
-	createJob      = kernel32.NewProc("CreateJobObjectW")
-	setJobInfo     = kernel32.NewProc("SetInformationJobObject")
-	assignJob      = kernel32.NewProc("AssignProcessToJobObject")
-	jobHandle      uintptr // kept open for the life of the process, on purpose
-	killOnJobClose uint32  = 0x2000
+	Kernel32       = syscall.NewLazyDLL("kernel32.dll")
+	CreateJob      = Kernel32.NewProc("CreateJobObjectW")
+	SetJobInfo     = Kernel32.NewProc("SetInformationJobObject")
+	AssignJob      = Kernel32.NewProc("AssignProcessToJobObject")
+	JobHandle      uintptr // kept open for the life of the process, on purpose
+	KillOnJobClose uint32  = 0x2000
 )

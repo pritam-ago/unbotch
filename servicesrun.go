@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // serviceWait is how long a started service gets to accept commands. UNBOTCH_SERVICE_WAIT
@@ -188,16 +190,16 @@ func waitForDocker() bool {
 		if why == "" {
 			return true
 		}
-		say(yellow("services: ") + why + ".")
+		term.Say(term.Yellow("services: ") + why + ".")
 		wait := "services: start Docker Desktop (on Linux: sudo systemctl start docker), wait until it says it's running, then press Enter"
 		if strings.HasPrefix(why, "I couldn't ask Docker") {
 			wait = "services: once Docker answers, press Enter"
 		}
-		if why == "Docker isn't installed, or isn't on your PATH" || why == dockerNotAllowed || !questions.wait(wait) {
+		if why == "Docker isn't installed, or isn't on your PATH" || why == dockerNotAllowed || !term.Questions.Wait(wait) {
 			if strings.HasPrefix(why, "Docker") && strings.Contains(why, "isn't running") {
-				say(dim("services: not started, since Docker isn't running"))
+				term.Say(term.Dim("services: not started, since Docker isn't running"))
 			} else {
-				say(dim("services: not started, since I can't use Docker"))
+				term.Say(term.Dim("services: not started, since I can't use Docker"))
 			}
 			return false
 		}
@@ -237,13 +239,13 @@ func (r *svcRun) startServices(root, project string, parts []*upPart) {
 		s.run = r
 		switch s.kind {
 		case "winservice":
-			say(yellow("services: ") + s.adminHint())
-			if questions.wait("services: press Enter once it's started") && !s.answering() {
-				say(yellow("services: ") + s.labels() + " still isn't answering on its port")
+			term.Say(term.Yellow("services: ") + s.adminHint())
+			if term.Questions.Wait("services: press Enter once it's started") && !s.answering() {
+				term.Say(term.Yellow("services: ") + s.labels() + " still isn't answering on its port")
 			}
 			continue
 		case "unreachable":
-			say(yellow("services: ") + s.note)
+			term.Say(term.Yellow("services: ") + s.note)
 			continue
 		case "compose", "container":
 			// What exists is looked at before asking, so the question names what will really
@@ -252,7 +254,7 @@ func (r *svcRun) startServices(root, project string, parts []*upPart) {
 			if checked && !s.keepExisting(root) {
 				continue
 			}
-			if questions.confirm("services: "+s.question()) != yes || !waitForDocker() {
+			if term.Questions.Confirm("services: "+s.question()) != term.Yes || !waitForDocker() {
 				continue
 			}
 			if s.kind == "compose" && !checked && !s.keepExisting(root) {
@@ -293,7 +295,7 @@ func (s *svcStart) keepExisting(root string) bool {
 		}
 		id, known := composeIDKnown(s.file, c.Name)
 		if !known {
-			say(dim("services: I couldn't check whether " + c.Name + " already has a container; compose won't replace one that does"))
+			term.Say(term.Dim("services: I couldn't check whether " + c.Name + " already has a container; compose won't replace one that does"))
 		}
 		if id == "" {
 			continue
@@ -303,9 +305,9 @@ func (s *svcStart) keepExisting(root string) bool {
 			continue
 		}
 		if known {
-			say(yellow("services: ") + s.cantUse(root, c, p, n, id, ports))
+			term.Say(term.Yellow("services: ") + s.cantUse(root, c, p, n, id, ports))
 		} else {
-			say(yellow("services: ") + fmt.Sprintf("%s already has a container, and I couldn't check which port it publishes (docker inspect failed), so it's left as it is. The app expects it on port %d.", c.Name, n.Port))
+			term.Say(term.Yellow("services: ") + fmt.Sprintf("%s already has a container, and I couldn't check which port it publishes (docker inspect failed), so it's left as it is. The app expects it on port %d.", c.Name, n.Port))
 		}
 		delete(s.wanted, c.Name)
 		var left []need
@@ -414,12 +416,12 @@ func (s svcStart) startCompose(root string) {
 		switch {
 		case !known:
 			running[n] = true
-			say(dim("services: I couldn't check whether " + n + " was already running, so unbotch won't stop it at the end"))
+			term.Say(term.Dim("services: I couldn't check whether " + n + " was already running, so unbotch won't stop it at the end"))
 		case id == "":
 		default:
 			if st := inspectState(id); st == "" {
 				running[n] = true
-				say(dim("services: I couldn't check whether " + n + " was already running, so unbotch won't stop it at the end"))
+				term.Say(term.Dim("services: I couldn't check whether " + n + " was already running, so unbotch won't stop it at the end"))
 			} else if strings.HasPrefix(st, "running") {
 				running[n] = true
 			}
@@ -428,12 +430,12 @@ func (s svcStart) startCompose(root string) {
 	if !s.run.begin(startedSvc{file: s.file, names: s.names, before: running}) {
 		return
 	}
-	say(dim("services: docker " + strings.Join(s.composeArgs(), " ")))
+	term.Say(term.Dim("services: docker " + strings.Join(s.composeArgs(), " ")))
 	out, err := dockerCtx(s.run.context(), s.env, s.composeArgs()...)
 	s.run.end()
 	if err != nil {
 		if !s.run.isStopping() {
-			say(red("services: docker compose failed: ") + lastLines(failText(out, err), 15))
+			term.Say(term.Red("services: docker compose failed: ") + lastLines(failText(out, err), 15))
 		}
 		return
 	}
@@ -457,9 +459,9 @@ func (s svcStart) startCompose(root string) {
 			// asks for, so unbotch only says if it stopped.
 			if st := strings.Fields(inspectState(id) + " - -"); st[0] == "exited" || st[0] == "dead" {
 				out := dockerLogs(id)
-				say(red("services: ") + name + " stopped with exit " + st[1] + ":\n" + out)
+				term.Say(term.Red("services: ") + name + " stopped with exit " + st[1] + ":\n" + out)
 			} else {
-				say(dim("services: " + name + " is " + st[0] + " (" + strings.Join(s.dependents(name), " and ") + " needs it; the app doesn't use it directly)"))
+				term.Say(term.Dim("services: " + name + " is " + st[0] + " (" + strings.Join(s.dependents(name), " and ") + " needs it; the app doesn't use it directly)"))
 			}
 		default:
 			s.waitReady(name, id, c.Service, -1, 0, nil) // a one-time helper, like a job that makes a bucket: wait for it to finish
@@ -493,16 +495,16 @@ func (s svcStart) startContainer(root string) {
 	case strings.TrimSpace(out) == s.container:
 		l, err := docker(nil, "inspect", "-f", `{{index .Config.Labels "made-by"}}`, s.container)
 		if err != nil {
-			say(yellow("services: ") + fmt.Sprintf("a container named %s already exists, and I couldn't check who made it (docker inspect failed): it's left alone. Start %s yourself, on port %d.", s.container, s.labels(), s.port))
+			term.Say(term.Yellow("services: ") + fmt.Sprintf("a container named %s already exists, and I couldn't check who made it (docker inspect failed): it's left alone. Start %s yourself, on port %d.", s.container, s.labels(), s.port))
 			return
 		}
 		if strings.TrimSpace(l) != "unbotch" {
-			say(yellow("services: ") + fmt.Sprintf("a container named %s already exists, and unbotch didn't make it: it's left alone. Start %s yourself, on port %d.", s.container, s.labels(), s.port))
+			term.Say(term.Yellow("services: ") + fmt.Sprintf("a container named %s already exists, and unbotch didn't make it: it's left alone. Start %s yourself, on port %d.", s.container, s.labels(), s.port))
 			return
 		}
 		ports, known := hostPortsKnown(s.container, s.target)
 		if !known {
-			say(yellow("services: ") + fmt.Sprintf("I couldn't check which port %s publishes (docker inspect failed): it's left as it is. The app expects port %d.", s.container, s.port))
+			term.Say(term.Yellow("services: ") + fmt.Sprintf("I couldn't check which port %s publishes (docker inspect failed): it's left as it is. The app expects port %d.", s.container, s.port))
 			return
 		}
 		if !containsInt(ports, s.port) {
@@ -512,43 +514,43 @@ func (s svcStart) startContainer(root string) {
 				has = "is on port " + strconv.Itoa(ports[0])
 				back = fmt.Sprintf("use port %d in the app again, or recreate it on %d: docker rm %s, then unbotch up", ports[0], s.port, s.container)
 			}
-			say(yellow("services: ") + fmt.Sprintf("%s (made by unbotch before) %s, but the app now expects %d. It's left as it is. Either %s. "+
+			term.Say(term.Yellow("services: ") + fmt.Sprintf("%s (made by unbotch before) %s, but the app now expects %d. It's left as it is. Either %s. "+
 				"Its data is in the volume %s, which docker rm doesn't touch.", s.container, has, s.port, back, s.volume))
 			return
 		}
 		if strings.HasPrefix(inspectState(s.container), "running") {
-			say(dim("services: " + s.container + " is already running"))
+			term.Say(term.Dim("services: " + s.container + " is already running"))
 			s.waitReady(s.container, s.container, s.needs[0].Service, s.port, s.target, s.secretEnv)
 			return
 		}
 		if !s.run.begin(startedSvc{container: s.container}) {
 			return
 		}
-		say(dim("services: docker start " + s.container + "  (made by unbotch before; its data is kept)"))
+		term.Say(term.Dim("services: docker start " + s.container + "  (made by unbotch before; its data is kept)"))
 		out, err := dockerCtx(s.run.context(), nil, "start", s.container)
 		s.run.end()
 		if err != nil {
-			say(red("services: docker start failed: ") + lastLines(failText(out, err), 15))
+			term.Say(term.Red("services: docker start failed: ") + lastLines(failText(out, err), 15))
 			return
 		}
 	default:
 		if l, err := docker(nil, "volume", "inspect", "-f", `{{index .Labels "made-by"}}`, s.volume); err == nil && strings.TrimSpace(l) != "unbotch" {
-			say(yellow("services: ") + fmt.Sprintf("a volume named %s already exists, and unbotch didn't make it: unbotch won't put a database in it. Start %s yourself, on port %d.", s.volume, s.labels(), s.port))
+			term.Say(term.Yellow("services: ") + fmt.Sprintf("a volume named %s already exists, and unbotch didn't make it: unbotch won't put a database in it. Start %s yourself, on port %d.", s.volume, s.labels(), s.port))
 			return
 		} else if err != nil {
 			if out, err := docker(nil, "volume", "create", "--label", "made-by=unbotch", s.volume); err != nil {
-				say(red("services: docker volume create failed: ") + lastLines(failText(out, err), 15))
+				term.Say(term.Red("services: docker volume create failed: ") + lastLines(failText(out, err), 15))
 				return
 			}
 		}
 		if !s.run.begin(startedSvc{container: s.container}) {
 			return
 		}
-		say(dim("services: docker " + strings.Join(s.runArgs(), " ")))
+		term.Say(term.Dim("services: docker " + strings.Join(s.runArgs(), " ")))
 		out, err := dockerCtx(s.run.context(), s.secretEnv, s.runArgs()...)
 		s.run.end()
 		if err != nil {
-			say(red("services: docker run failed: ") + lastLines(scrub(failText(out, err), s.secretEnv), 15))
+			term.Say(term.Red("services: docker run failed: ") + lastLines(scrub(failText(out, err), s.secretEnv), 15))
 			return
 		}
 	}
@@ -638,11 +640,11 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 		ok := false
 		switch {
 		case state == "exited" && code == "0":
-			say(green("services: ") + label + " ran and finished (exit 0): done")
+			term.Say(term.Green("services: ") + label + " ran and finished (exit 0): done")
 			return
 		case state == "exited" || state == "dead":
 			out := dockerLogs(id)
-			say(red("services: ") + label + " stopped with exit " + code + ":\n" + scrub(out, login))
+			term.Say(term.Red("services: ") + label + " stopped with exit " + code + ":\n" + scrub(out, login))
 			return
 		case health == "healthy":
 			ok = true
@@ -654,7 +656,7 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 				continue // the port, then, at once
 			}
 		case state == "running" && noTool != "" && port == 0:
-			say(yellow("services: ") + fmt.Sprintf("%s is running, but I couldn't check that it's ready: its image has no %s, and I don't know its port", label, noTool))
+			term.Say(term.Yellow("services: ") + fmt.Sprintf("%s is running, but I couldn't check that it's ready: its image has no %s, and I don't know its port", label, noTool))
 			return
 		case state == "running" && port < 0:
 		case state == "running":
@@ -665,19 +667,19 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 		}
 		if time.Now().After(deadline) {
 			if port < 0 {
-				say(yellow("services: ") + fmt.Sprintf("%s is still running after %s; if it's a one-time job, it hasn't finished", label, serviceWait))
+				term.Say(term.Yellow("services: ") + fmt.Sprintf("%s is still running after %s; if it's a one-time job, it hasn't finished", label, serviceWait))
 				return
 			}
 			if noTool != "" {
-				say(yellow("services: ") + fmt.Sprintf("%s doesn't answer on port %d after %s, and its image has no %s to ask it more; the app may fail to connect", label, port, serviceWait, noTool))
+				term.Say(term.Yellow("services: ") + fmt.Sprintf("%s doesn't answer on port %d after %s, and its image has no %s to ask it more; the app may fail to connect", label, port, serviceWait, noTool))
 				return
 			}
-			say(yellow("services: ") + fmt.Sprintf("%s still isn't ready after %s; the app may fail to connect", label, serviceWait))
+			term.Say(term.Yellow("services: ") + fmt.Sprintf("%s still isn't ready after %s; the app may fail to connect", label, serviceWait))
 			return
 		}
 		if !said && time.Until(deadline) < serviceWait-5*time.Second {
 			said = true
-			say(dim("services: waiting for " + label + " to accept commands..."))
+			term.Say(term.Dim("services: waiting for " + label + " to accept commands..."))
 		}
 		select {
 		case <-s.run.stopping():
@@ -705,7 +707,7 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 		}
 		switch {
 		case !known:
-			say(yellow("services: ") + ready + fmt.Sprintf("; I couldn't check the login details: its image has no %s", toolNames(cmds)))
+			term.Say(term.Yellow("services: ") + ready + fmt.Sprintf("; I couldn't check the login details: its image has no %s", toolNames(cmds)))
 			return
 		case !ok && loginRefused.MatchString(said):
 			msg := fmt.Sprintf("%s is up, but refuses the login details the app uses (from its .env).", label)
@@ -713,14 +715,14 @@ func (s svcStart) waitReady(label, id, kind string, port, inPort int, login []st
 				msg += fmt.Sprintf(" The container was first set up with other details, and its volume %s keeps them."+
 					" Use those in .env, or start over (this deletes its data): docker rm -f %s, then docker volume rm %s", s.volume, s.container, s.volume)
 			}
-			say(yellow("services: ") + msg)
+			term.Say(term.Yellow("services: ") + msg)
 			return
 		case !ok:
-			say(yellow("services: ") + ready + "; I couldn't check the login details: " + lastLines(scrub(said, login), 1))
+			term.Say(term.Yellow("services: ") + ready + "; I couldn't check the login details: " + lastLines(scrub(said, login), 1))
 			return
 		}
 	}
-	say(green("services: ") + ready)
+	term.Say(term.Green("services: ") + ready)
 }
 
 // stopServices stops what this run started, by container id, and nothing else: not what was
@@ -739,7 +741,7 @@ func stopServices(started []startedSvc) {
 		if len(ids) == 0 {
 			continue
 		}
-		say(dim("services: stopping " + strings.Join(names, ", ") + ": docker stop " + strings.Join(ids, " ")))
+		term.Say(term.Dim("services: stopping " + strings.Join(names, ", ") + ": docker stop " + strings.Join(ids, " ")))
 		docker(nil, append([]string{"stop"}, ids...)...)
 	}
 }

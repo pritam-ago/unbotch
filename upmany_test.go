@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -84,7 +85,7 @@ func TestUpQuestionNamesThePart(t *testing.T) {
 	q := withInput(t, "y\nn\n")
 	var answers strings.Builder
 	r := &running{upPart: &upPart{Part: &Part{Name: "api"}}, stdin: nopCloser{&answers}}
-	r.pump(strings.NewReader("starting\n"+askMark+"Apply it and run again?\n"+askMark+"Stop it?\n"), &labels{width: 3}, &broker{})
+	r.pump(strings.NewReader("starting\n"+term.AskMark+"Apply it and run again?\n"+term.AskMark+"Stop it?\n"), &labels{width: 3}, &broker{})
 	if len(q.asked) != 2 || q.asked[0] != "api: Apply it and run again?" || answers.String() != "y\nn\n" {
 		t.Errorf("asked %q, answered %q", q.asked, answers.String())
 	}

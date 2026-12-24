@@ -1,4 +1,4 @@
-package main
+package term
 
 import (
 	"strings"
@@ -15,11 +15,11 @@ func TestThemeDepth(t *testing.T) {
 		goos string
 		want depth
 	}{
-		{"a pipe or a file", nil, false, "linux", depthNone},
-		{"NO_COLOR", map[string]string{"NO_COLOR": "1", "COLORTERM": "truecolor"}, true, "linux", depthNone},
-		{"CI", map[string]string{"CI": "true", "COLORTERM": "truecolor"}, true, "linux", depthNone},
-		{"TERM=dumb", map[string]string{"TERM": "dumb"}, true, "linux", depthNone},
-		{"UNBOTCH_THEME=none", map[string]string{"UNBOTCH_THEME": "none", "COLORTERM": "truecolor"}, true, "linux", depthNone},
+		{"a pipe or a file", nil, false, "linux", DepthNone},
+		{"NO_COLOR", map[string]string{"NO_COLOR": "1", "COLORTERM": "truecolor"}, true, "linux", DepthNone},
+		{"CI", map[string]string{"CI": "true", "COLORTERM": "truecolor"}, true, "linux", DepthNone},
+		{"TERM=dumb", map[string]string{"TERM": "dumb"}, true, "linux", DepthNone},
+		{"UNBOTCH_THEME=none", map[string]string{"UNBOTCH_THEME": "none", "COLORTERM": "truecolor"}, true, "linux", DepthNone},
 		{"full colour", map[string]string{"COLORTERM": "truecolor"}, true, "linux", depthTrue},
 		{"Windows Terminal", map[string]string{"WT_SESSION": "x"}, true, "windows", depthTrue},
 		{"a Windows console", nil, true, "windows", depthTrue},
@@ -29,7 +29,7 @@ func TestThemeDepth(t *testing.T) {
 		{"basic", map[string]string{"UNBOTCH_THEME": "basic", "COLORTERM": "truecolor"}, true, "linux", depth16},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := themeFor(func(k string) string { return c.env[k] }, c.tty, c.goos).depth; got != c.want {
+			if got := themeFor(func(k string) string { return c.env[k] }, c.tty, c.goos).Depth; got != c.want {
 				t.Errorf("depth %v, want %v", got, c.want)
 			}
 		})
@@ -38,21 +38,21 @@ func TestThemeDepth(t *testing.T) {
 
 // Each role at each depth: 24-bit, the nearest of 256, a classic colour, or nothing.
 func TestThemeCodes(t *testing.T) {
-	th := themeT{name: "caddy", depth: depthTrue, bg: "dark"} // the website orange, on a dark background
+	th := themeT{name: "caddy", Depth: depthTrue, bg: "dark"} // the website orange, on a dark background
 	if got := th.code(roleAccent); got != "38;2;255;143;63" {
 		t.Errorf("accent in full colour: %q", got)
 	}
-	th.depth = depth256
+	th.Depth = depth256
 	if got := th.code(roleAccent); got != "38;5;209" {
 		t.Errorf("accent in 256 colours: %q", got)
 	}
-	th.depth = depth16
+	th.Depth = depth16
 	for r, want := range map[role]string{roleAccent: "33", roleOK: "32", roleBad: "31", roleWarn: "33", roleDim: "2"} {
 		if got := th.code(r); got != want {
 			t.Errorf("role %v in 16 colours: %q, want %q", r, got, want)
 		}
 	}
-	th.depth = depthNone
+	th.Depth = DepthNone
 	if got := th.paint(roleBad, "x"); got != "x" {
 		t.Errorf("no colour: %q", got)
 	}
@@ -78,14 +78,14 @@ func TestPartColourSteady(t *testing.T) {
 
 // Caddy is at most 6 lines, plain letters, and colour only where colour is on.
 func TestCaddy(t *testing.T) {
-	plain := caddy(themeT{depth: depthNone})
+	plain := Caddy(themeT{Depth: DepthNone})
 	if n := strings.Count(strings.TrimRight(plain, "\n"), "\n") + 1; n > 6 {
 		t.Errorf("%d lines:\n%s", n, plain)
 	}
 	if strings.Contains(plain, "\x1b") {
 		t.Errorf("codes without colour:\n%q", plain)
 	}
-	if !strings.Contains(caddy(themeT{depth: depthTrue}), "\x1b[") {
+	if !strings.Contains(Caddy(themeT{Depth: depthTrue}), "\x1b[") {
 		t.Errorf("no colour in a colour terminal")
 	}
 }

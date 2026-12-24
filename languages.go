@@ -8,6 +8,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // ---- Python ----
@@ -344,7 +346,7 @@ func goRules(t *Target, r *Result) *Diagnosis {
 					k := filepath.Base(f[1]) + ":" + f[2]
 					if userFile(f[1]) && !seen[k] && len(seen) < 3 {
 						seen[k] = true
-						d.check("Go's race detector points at %s  %s", k, dim(srcLine(f[1], atoi(f[2]))))
+						d.check("Go's race detector points at %s  %s", k, term.Dim(srcLine(f[1], atoi(f[2]))))
 					}
 				}
 			} else if strings.Contains(out, "cgo") {
@@ -569,7 +571,7 @@ func crashed(t *Target, r *Result) *Diagnosis {
 		d.advise("give me the source and I can find the line: unbotch main.c")
 		return d
 	}
-	say(dim("  crash with no line number, rebuilding with memory checks..."))
+	term.Say(term.Dim("  crash with no line number, rebuilding with memory checks..."))
 	if bin, bad := t.compile([]string{"-fsanitize=address,undefined", "-fno-omit-frame-pointer"}); bad == nil {
 		out, _ := t.replay(bin)
 		if m := find(`(?m)^(\S+?):(\d+):\d+: runtime error: (.+)$`, out); m != nil {

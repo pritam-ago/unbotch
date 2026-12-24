@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // unbotch up runs a project's own commands, so a new or changed plan is shown and asked about
@@ -74,23 +76,23 @@ func askTrust(pl *Plan, folder, text, source string) bool {
 	if trusted(folder, hash) {
 		return true
 	}
-	say(bold("\nunbotch up will run these commands") + " (from " + source + ", new or changed since you last said yes):")
+	term.Say(term.Bold("\nunbotch up will run these commands") + " (from " + source + ", new or changed since you last said yes):")
 	for _, p := range pl.Parts {
 		for _, f := range p.fields() {
 			switch f[0] {
 			case "install", "setup", "build", "test", "run":
-				say(fmt.Sprintf("  %-10s %-8s %s", p.Name, f[0], f[1]))
+				term.Say(fmt.Sprintf("  %-10s %-8s %s", p.Name, f[0], f[1]))
 			}
 		}
 	}
-	switch questions.confirm("Run them?") {
-	case yes:
+	switch term.Questions.Confirm("Run them?") {
+	case term.Yes:
 		if err := trust(folder, hash); err != nil {
-			say(yellow("couldn't save that answer: ") + err.Error())
+			term.Say(term.Yellow("couldn't save that answer: ") + err.Error())
 		}
 		return true
-	case noOne:
-		say(dim("Not run: answer this once in a terminal. -y doesn't answer it."))
+	case term.NoOne:
+		term.Say(term.Dim("Not run: answer this once in a terminal. -y doesn't answer it."))
 	}
 	return false
 }

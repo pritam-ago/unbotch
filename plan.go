@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // A Plan says how to run a project: its parts, and what to do when they fail.
@@ -234,18 +236,18 @@ func (pl *Plan) Explain() string {
 		fmt.Fprintf(&b, "%s\n", pl.Text)
 	}
 	for _, p := range pl.Parts {
-		fmt.Fprintf(&b, "\n%s\n", bold(p.Name))
+		fmt.Fprintf(&b, "\n%s\n", term.Bold(p.Name))
 		for _, f := range p.fields() {
 			line := fmt.Sprintf("  %-8s %s", f[0], f[1])
 			if why := p.Why[f[0]]; why != "" {
-				line = fmt.Sprintf("%-40s %s", line, dim("from "+why))
+				line = fmt.Sprintf("%-40s %s", line, term.Dim("from "+why))
 			}
 			b.WriteString(line + "\n")
 		}
 	}
 	for _, p := range pl.Parts {
 		if len(p.Setup) > 0 {
-			b.WriteString(dim("\nsetup lines are one-time steps: unbotch asks before running them.") + "\n")
+			b.WriteString(term.Dim("\nsetup lines are one-time steps: unbotch asks before running them.") + "\n")
 			break
 		}
 	}
@@ -269,7 +271,7 @@ func planCommand(cmd string, args []string) int {
 		dir = args[0]
 	}
 	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
-		say(red("unbotch: ") + "no folder called " + dir)
+		term.Say(term.Red("unbotch: ") + "no folder called " + dir)
 		return 2
 	}
 	abs, _ := filepath.Abs(dir)
@@ -280,20 +282,20 @@ func planCommand(cmd string, args []string) int {
 		if b, err := os.ReadFile(runmd); err == nil {
 			_, errs := parseRunMD(string(b))
 			if len(errs) == 0 {
-				say(dim("\nRUN.md is here and reads fine."))
+				term.Say(term.Dim("\nRUN.md is here and reads fine."))
 				return 0
 			}
-			say(yellow("\nRUN.md has mistakes:"))
+			term.Say(term.Yellow("\nRUN.md has mistakes:"))
 			for _, e := range errs {
-				say("  RUN.md " + e.Error())
+				term.Say("  RUN.md " + e.Error())
 			}
 			return 1
 		}
-		say(dim("\nunbotch init writes this as RUN.md."))
+		term.Say(term.Dim("\nunbotch init writes this as RUN.md."))
 		return 0
 	}
 	if _, err := os.Stat(runmd); err == nil {
-		say(red("unbotch: ") + "RUN.md is already here, and I never overwrite it. unbotch plan shows what I'd write")
+		term.Say(term.Red("unbotch: ") + "RUN.md is already here, and I never overwrite it. unbotch plan shows what I'd write")
 		return 1
 	}
 	text := "How to run this project. unbotch init wrote it by reading the project's files; nothing was run.\n" +
@@ -303,10 +305,10 @@ func planCommand(cmd string, args []string) int {
 	}
 	pl.Text = text
 	if err := os.WriteFile(runmd, []byte(pl.RunMD()), 0o644); err != nil {
-		say(red("unbotch: ") + err.Error())
+		term.Say(term.Red("unbotch: ") + err.Error())
 		return 2
 	}
-	say(green("Wrote RUN.md") + fmt.Sprintf(" with %d parts. unbotch plan shows where each guess came from.", len(pl.Parts)))
+	term.Say(term.Green("Wrote RUN.md") + fmt.Sprintf(" with %d parts. unbotch plan shows where each guess came from.", len(pl.Parts)))
 	return 0
 }
 

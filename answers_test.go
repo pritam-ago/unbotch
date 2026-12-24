@@ -6,43 +6,44 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 // counting answers through a real terminal reading input, and counts the questions.
 type counting struct {
-	term   *terminal
+	term   *term.Terminal
 	asked  []string
 	waited []string
 }
 
-func (c *counting) confirm(q string) answer {
+func (c *counting) Confirm(q string) term.Answer {
 	c.asked = append(c.asked, q)
-	return c.term.confirm(q)
+	return c.term.Confirm(q)
 }
 
-func (c *counting) wait(msg string) bool {
+func (c *counting) Wait(msg string) bool {
 	c.waited = append(c.waited, msg)
-	return c.term.wait(msg)
+	return c.term.Wait(msg)
 }
 
 // withInput answers this test's questions from input, as typed at a terminal.
 // "" is the end of input: nobody is there to answer.
 func withInput(t *testing.T, input string) *counting {
-	c := &counting{term: &terminal{in: strings.NewReader(input), tty: true}}
-	old := questions
-	questions = c
-	t.Cleanup(func() { questions = old })
+	c := &counting{term: &term.Terminal{In: strings.NewReader(input), Tty: true}}
+	old := term.Questions
+	term.Questions = c
+	t.Cleanup(func() { term.Questions = old })
 	return c
 }
 
 // typed is someone at a terminal, one action per read.
 func typed(t *testing.T, steps ...func() string) *counting {
 	in := typing(steps)
-	q := &counting{term: &terminal{in: &in, tty: true}}
-	old := questions
-	questions = q
-	t.Cleanup(func() { questions = old })
+	q := &counting{term: &term.Terminal{In: &in, Tty: true}}
+	old := term.Questions
+	term.Questions = q
+	t.Cleanup(func() { term.Questions = old })
 	return q
 }
 

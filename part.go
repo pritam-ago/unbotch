@@ -3,15 +3,17 @@ package main
 import (
 	"fmt"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // upSay prints one short line for a part's step.
 func upSay(p *upPart, step, msg string) {
 	mark := ""
-	if theme.depth != depthNone { // marks come with colour, so a verdict never rests on colour alone
+	if term.Theme.Depth != term.DepthNone { // marks come with colour, so a verdict never rests on colour alone
 		mark = stepMark(step, msg)
 	}
-	say(partLabel(p.Name, 10) + " " + dim(fmt.Sprintf("%-8s", step)) + " " + mark + msg)
+	term.Say(term.PartLabel(p.Name, 10) + " " + term.Dim(fmt.Sprintf("%-8s", step)) + " " + mark + msg)
 }
 
 // stepMark is a check mark or a cross, and a space, for the steps that end well or badly.
@@ -20,10 +22,10 @@ func stepMark(step, msg string) string {
 	switch {
 	case step == "ready" && !strings.Contains(plain, "isn't connected"), step == "check" && plain == "ok",
 		strings.HasPrefix(plain, "passed"):
-		return markOK() + " "
+		return term.MarkOK() + " "
 	case step == "skipped", step == "stopped" && !strings.HasPrefix(plain, "exit 0"),
 		strings.Contains(plain, "failed"), strings.Contains(plain, "isn't connected"):
-		return markBad() + " "
+		return term.MarkBad() + " "
 	}
 	return ""
 }

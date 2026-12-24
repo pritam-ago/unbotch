@@ -12,6 +12,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // dialState says why a connection failed, in words: "" when it didn't.
@@ -57,7 +59,7 @@ func checkRemote(p *upPart, ns []need) {
 				root = filepath.Dir(p.dir)
 			}
 			if file, c, ok := composeHost(root, p.Folder, n.Host); ok {
-				p.warn(yellow(serviceLabel(n.Service)+" at "+n.Host+":"+strconv.Itoa(n.Port)) + ": " + composeNameNote(root, p.Folder, file, c, n.Host, n.Port, n.From))
+				p.warn(term.Yellow(serviceLabel(n.Service)+" at "+n.Host+":"+strconv.Itoa(n.Port)) + ": " + composeNameNote(root, p.Folder, file, c, n.Host, n.Port, n.From))
 			}
 		case n.Remote:
 			remote = append(remote, n)
@@ -72,7 +74,7 @@ func checkRemote(p *upPart, ns []need) {
 	wg.Wait()
 	for i, n := range remote {
 		if states[i] != "" {
-			p.warn(yellow(fmt.Sprintf("%s at %s:%d: %s", serviceLabel(n.Service), n.Host, n.Port, states[i])) +
+			p.warn(term.Yellow(fmt.Sprintf("%s at %s:%d: %s", serviceLabel(n.Service), n.Host, n.Port, states[i])) +
 				". It's on another machine, so I can't start it: check the address in .env, and your network")
 		}
 	}

@@ -1,4 +1,4 @@
-package main
+package term
 
 import (
 	"fmt"
@@ -92,7 +92,7 @@ func TestBackgroundFromEnv(t *testing.T) {
 			t.Errorf("%v: %q, want %q", c.env, got, c.want)
 		}
 	}
-	th := themeT{name: "caddy", depth: depthTrue, bg: "light"}
+	th := themeT{name: "caddy", Depth: depthTrue, bg: "light"}
 	l := paletteFor("light")[roleAccent]
 	if got, want := th.code(roleAccent), fmt.Sprintf("38;2;%d;%d;%d", l.r, l.g, l.b); got != want {
 		t.Errorf("a light background uses the light palette: %q, want %q", got, want)

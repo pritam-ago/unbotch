@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // nodeVersionNow is this machine's Node version; tests replace it.
@@ -142,7 +144,7 @@ wait:
 				if l := buf.lastLine(); l != "" {
 					msg += ": " + l
 				}
-				upSay(p, label, dim(msg))
+				upSay(p, label, term.Dim(msg))
 			}
 		}
 	}
@@ -153,7 +155,7 @@ wait:
 			lines = lines[len(lines)-15:]
 		}
 		for _, l := range lines {
-			say(dim(p.Name+" | ") + l)
+			term.Say(term.Dim(p.Name+" | ") + l)
 		}
 	}
 	return out, err
@@ -169,15 +171,15 @@ func stepFailed(p *upPart, label, out string) bool {
 	case f == nil:
 		return false
 	case contains(p.found, f.cause):
-		upSay(p, label, red("failed: ")+"the same cause the install found: "+f.cause)
+		upSay(p, label, term.Red("failed: ")+"the same cause the install found: "+f.cause)
 	default:
 		p.found = append(p.found, f.cause)
-		upSay(p, label, red("failed: ")+f.cause)
+		upSay(p, label, term.Red("failed: ")+f.cause)
 		for _, c := range f.checks {
-			upSay(p, label, dim("  "+c))
+			upSay(p, label, term.Dim("  "+c))
 		}
 		for _, a := range f.advice {
-			upSay(p, label, dim("  "+a))
+			upSay(p, label, term.Dim("  "+a))
 		}
 	}
 	return true

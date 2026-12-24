@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 type options struct{ yes, dry bool }
@@ -35,31 +37,31 @@ func (d *Diagnosis) advise(f string, a ...any) {
 }
 
 func (d *Diagnosis) print(took time.Duration) {
-	head := red("\nWhy it failed: ")
+	head := term.Red("\nWhy it failed: ")
 	if d.ok {
-		head = green("\nOK: ")
+		head = term.Green("\nOK: ")
 	} else if d.live {
-		head = yellow("\nWhile it runs: ")
+		head = term.Yellow("\nWhile it runs: ")
 	}
-	say(head + d.Cause)
+	term.Say(head + d.Cause)
 	if d.File != "" {
-		say(snippet(d.File, d.Line))
+		term.Say(snippet(d.File, d.Line))
 	}
 	// What was checked in mint, what to do in orange, details dim: the cause stands out first.
 	for _, c := range d.Checks {
-		say("  " + bold(mint("checked")) + "  " + mint(c))
+		term.Say("  " + term.Bold(term.Mint("checked")) + "  " + term.Mint(c))
 	}
 	for _, a := range d.Advice {
-		say("  " + bold(accent("try")) + "      " + accent(a))
+		term.Say("  " + term.Bold(term.Accent("try")) + "      " + term.Accent(a))
 	}
 	if !d.ok && len(d.Fixes) == 0 && !d.echo && !strings.HasPrefix(d.Cause, "I don't recognise") {
-		say(dim("  I can only explain this one: the change is yours to make"))
+		term.Say(term.Dim("  I can only explain this one: the change is yours to make"))
 	}
 	if took > 0 {
 		if took < time.Millisecond {
-			say(dim("  diagnosed in under 1ms"))
+			term.Say(term.Dim("  diagnosed in under 1ms"))
 		} else {
-			say(dim(fmt.Sprintf("  diagnosed in %s", took.Round(time.Millisecond))))
+			term.Say(term.Dim(fmt.Sprintf("  diagnosed in %s", took.Round(time.Millisecond))))
 		}
 	}
 }
@@ -78,28 +80,28 @@ func snippet(file string, line int) string {
 		}
 		s := fmt.Sprintf("%5d | %s", i, strings.ReplaceAll(lines[i-1], "\t", "    "))
 		if i == line {
-			b.WriteString("\n" + yellow("  >"+s))
+			b.WriteString("\n" + term.Yellow("  >"+s))
 		} else {
-			b.WriteString("\n   " + dim(s))
+			b.WriteString("\n   " + term.Dim(s))
 		}
 	}
 	return b.String()
 }
 
 // askFix offers one fix. Without anyone to answer, it says how to get it applied.
-func askFix(f Fix) answer {
+func askFix(f Fix) term.Answer {
 	note := ""
 	if !f.Safe {
-		note = yellow(" (check this one first)")
+		note = term.Yellow(" (check this one first)")
 	}
-	say("\n" + bold("Fix: ") + f.Desc + note)
-	a := questions.confirm("Apply it and run again?")
-	if a == noOne {
+	term.Say("\n" + term.Bold("Fix: ") + f.Desc + note)
+	a := term.Questions.Confirm("Apply it and run again?")
+	if a == term.NoOne {
 		how := ", or use -y for safe fixes"
 		if !f.Safe {
 			how = ": this one always asks first"
 		}
-		say(dim("Not applied. Run it in a terminal" + how + "."))
+		term.Say(term.Dim("Not applied. Run it in a terminal" + how + "."))
 	}
 	return a
 }
@@ -117,9 +119,9 @@ func chooseFix(d *Diagnosis, tried map[string]bool, o options) *Fix {
 			return f
 		}
 		switch askFix(*f) {
-		case yes:
+		case term.Yes:
 			return f
-		case noOne:
+		case term.NoOne:
 			return nil
 		}
 		tried[f.Desc] = true

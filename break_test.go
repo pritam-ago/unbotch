@@ -25,6 +25,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
@@ -247,7 +248,7 @@ func runBreak(t *testing.T, c breakCase) breakResult {
 		for sc.Scan() {
 			line := sc.Text()
 			out.Write([]byte(line + "\n"))
-			if q, ok := strings.CutPrefix(line, askMark); ok {
+			if q, ok := strings.CutPrefix(line, term.AskMark); ok {
 				answer := "y"
 				if regexp.MustCompile(`(?i)\bstop\b|\bkill\b|taskkill`).MatchString(q) {
 					answer = "n"

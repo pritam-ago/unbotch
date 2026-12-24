@@ -14,16 +14,17 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
 var (
-	createPseudoConsole       = kernel32.NewProc("CreatePseudoConsole")
-	closePseudoConsole        = kernel32.NewProc("ClosePseudoConsole")
-	initProcThreadAttrList    = kernel32.NewProc("InitializeProcThreadAttributeList")
-	updateProcThreadAttribute = kernel32.NewProc("UpdateProcThreadAttribute")
-	deleteProcThreadAttrList  = kernel32.NewProc("DeleteProcThreadAttributeList")
-	setConsoleCtrlHandler     = kernel32.NewProc("SetConsoleCtrlHandler")
+	createPseudoConsole       = term.Kernel32.NewProc("CreatePseudoConsole")
+	closePseudoConsole        = term.Kernel32.NewProc("ClosePseudoConsole")
+	initProcThreadAttrList    = term.Kernel32.NewProc("InitializeProcThreadAttributeList")
+	updateProcThreadAttribute = term.Kernel32.NewProc("UpdateProcThreadAttribute")
+	deleteProcThreadAttrList  = term.Kernel32.NewProc("DeleteProcThreadAttributeList")
+	setConsoleCtrlHandler     = term.Kernel32.NewProc("SetConsoleCtrlHandler")
 )
 
 const (

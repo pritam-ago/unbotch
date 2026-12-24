@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // watch reports on a program while it runs, and returns once done is closed.
@@ -40,7 +42,7 @@ func watch(t *Target, pid int, buf *tail, done <-chan struct{}, w io.Writer, sta
 			if !hinted && len(env) > 0 {
 				if h := envHint(t, string(b[from:]), env); h != "" {
 					hinted = true
-					fmt.Fprintln(w, yellow("hint: ")+h)
+					fmt.Fprintln(w, term.Yellow("hint: ")+h)
 				}
 			}
 			// Each new error line on its own, so a second error doesn't hide behind the first.
@@ -52,11 +54,11 @@ func watch(t *Target, pid int, buf *tail, done <-chan struct{}, w io.Writer, sta
 					if len(d.Fixes) > 0 && !t.tried[d.Fixes[0].Desc] {
 						live = d
 						if f := d.Fixes[0]; t.yes && f.Safe {
-							say(bold("\nStopping it to fix: ") + f.Desc)
+							term.Say(term.Bold("\nStopping it to fix: ") + f.Desc)
 							stopTree(pid)
 							return d, true
 						}
-						say(dim("  fix: " + d.Fixes[0].Desc + ". Stop the program (Ctrl+C) and I'll ask before doing it"))
+						term.Say(term.Dim("  fix: " + d.Fixes[0].Desc + ". Stop the program (Ctrl+C) and I'll ask before doing it"))
 					}
 				}
 			}
@@ -73,10 +75,10 @@ func watch(t *Target, pid int, buf *tail, done <-chan struct{}, w io.Writer, sta
 		if len(ports) > 0 {
 			running = true
 			t.seenPorts = ports
-			fmt.Fprintln(w, dim(fmt.Sprintf("running: http://localhost:%d", ports[0])))
+			fmt.Fprintln(w, term.Dim(fmt.Sprintf("running: http://localhost:%d", ports[0])))
 		} else if !quietSaid && seen == 0 && time.Since(start) >= slow {
 			quietSaid = true
-			fmt.Fprintln(w, dim(fmt.Sprintf("still starting (%ds, no output yet)", int(slow.Seconds()))))
+			fmt.Fprintln(w, term.Dim(fmt.Sprintf("still starting (%ds, no output yet)", int(slow.Seconds()))))
 		}
 	}
 }

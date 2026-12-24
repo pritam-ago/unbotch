@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // tail keeps the last part of the output; errors are nearly always at the end.
@@ -62,7 +64,7 @@ func quiet(limit time.Duration, env []string, name string, args ...string) (stri
 
 // loud runs a fix command with its output visible.
 func loud(name string, args ...string) error {
-	say(dim("> " + name + " " + strings.Join(args, " ")))
+	term.Say(term.Dim("> " + name + " " + strings.Join(args, " ")))
 	c := exec.Command(name, args...)
 	c.Stdout, c.Stderr, c.Stdin = os.Stderr, os.Stderr, os.Stdin
 	return c.Run()

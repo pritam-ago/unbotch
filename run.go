@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 //go:embed hook.py
@@ -45,7 +47,7 @@ func endBatchQuestion(pid int, done <-chan struct{}) {
 		}
 		if onlyBatchLeft(pid) {
 			stopTree(pid)
-			say(dim("\n(the program had stopped, so I ended the batch file that was asking about it: nothing to answer)"))
+			term.Say(term.Dim("\n(the program had stopped, so I ended the batch file that was asking about it: nothing to answer)"))
 			return
 		}
 	}
@@ -93,7 +95,7 @@ func execProgram(t *Target, cmd []string, tee bool) *Result {
 	c.Env = append(os.Environ(), t.Env...)
 	var buf tail
 	c.Stdin = os.Stdin
-	if askParent {
+	if term.AskParent {
 		c.Stdin = nil // run by unbotch up: stdin carries its answers, not the program's input
 	}
 	if st, err := os.Stdin.Stat(); err == nil && st.Mode().IsRegular() {
@@ -139,7 +141,7 @@ func execProgram(t *Target, cmd []string, tee bool) *Result {
 	var live *Diagnosis
 	var restart bool
 	go func() {
-		live, restart = watch(t, c.Process.Pid, &buf, done, os.Stderr, t.auto && isTTY(os.Stderr), 15*time.Second)
+		live, restart = watch(t, c.Process.Pid, &buf, done, os.Stderr, t.auto && term.IsTTY(os.Stderr), 15*time.Second)
 		close(watched)
 	}()
 	go func() {

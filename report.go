@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 const reportFile, reportHead = "unbotch-report.md", "# unbotch report"
@@ -21,10 +23,10 @@ const reportFile, reportHead = "unbotch-report.md", "# unbotch report"
 // the user can share. It never sends it anywhere.
 func report(t *Target, version string) int {
 	if b, err := os.ReadFile(reportFile); err == nil && !bytes.HasPrefix(b, []byte(reportHead)) {
-		say(red("unbotch: ") + reportFile + " is already here and unbotch didn't write it, so I left it alone")
+		term.Say(term.Red("unbotch: ") + reportFile + " is already here and unbotch didn't write it, so I left it alone")
 		return 2
 	}
-	say(dim("> " + t.String()))
+	term.Say(term.Dim("> " + t.String()))
 	r := run(t)
 	var d *Diagnosis
 	if !r.ok() {
@@ -42,10 +44,10 @@ func report(t *Target, version string) int {
 	text += fmt.Sprintf("\n## Removed\n\n- %d values from .env files and secret environment variables\n- %d passwords in URLs\n"+
 		"- %d tokens, keys and other secrets\n- %d names, emails and home folders\n", n.env, n.urls, n.secrets, n.names)
 	if err := os.WriteFile(reportFile, []byte(text), 0o644); err != nil {
-		say(red("unbotch: ") + err.Error())
+		term.Say(term.Red("unbotch: ") + err.Error())
 		return 2
 	}
-	say(green("\nWrote ") + reportFile + ". Secrets and personal details are taken out, but read it before you share it. Nothing was sent anywhere.")
+	term.Say(term.Green("\nWrote ") + reportFile + ". Secrets and personal details are taken out, but read it before you share it. Nothing was sent anywhere.")
 	return r.exit
 }
 

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // shellCmd runs a RUN.md command line, which may use && and quotes, through the system's shell.
@@ -73,11 +75,11 @@ func needsInstall(p *upPart) (bool, string) {
 func preparePart(p *upPart) bool {
 	if p.Install != "" {
 		if need, why := needsInstall(p); !need {
-			upSay(p, "install", dim(why))
+			upSay(p, "install", term.Dim(why))
 		} else {
-			upSay(p, "install", p.Install+dim("  ("+why+")"))
+			upSay(p, "install", p.Install+term.Dim("  ("+why+")"))
 			if out, err := stepOutAs(p, "install", p.Install); err != nil && !installAgain(p, out) {
-				upSay(p, "install", red("failed, so it won't run"))
+				upSay(p, "install", term.Red("failed, so it won't run"))
 				return false
 			}
 			mark(p, "install")
@@ -87,15 +89,15 @@ func preparePart(p *upPart) bool {
 		if exists(marker(p, "setup "+s)) {
 			continue
 		}
-		if questions.confirm(p.Name+": run the one-time setup step "+s+"?") != yes {
-			upSay(p, "setup", yellow("skipped: ")+s)
+		if term.Questions.Confirm(p.Name+": run the one-time setup step "+s+"?") != term.Yes {
+			upSay(p, "setup", term.Yellow("skipped: ")+s)
 			continue
 		}
 		upSay(p, "setup", s)
 		if stepCmd(p, s) != nil {
 			// A one-time step is asked, and may be skipped: failing, it doesn't stop the part
 			// either. It's asked again next time.
-			upSay(p, "setup", yellow("failed")+": it runs anyway; this step is asked again next time")
+			upSay(p, "setup", term.Yellow("failed")+": it runs anyway; this step is asked again next time")
 			continue
 		}
 		mark(p, "setup "+s)
@@ -104,9 +106,9 @@ func preparePart(p *upPart) bool {
 		upSay(p, "build", p.Build)
 		if out, err := stepOutAs(p, "build", p.Build); err != nil {
 			if stepFailed(p, "build", out) {
-				upSay(p, "build", red("so it won't run"))
+				upSay(p, "build", term.Red("so it won't run"))
 			} else {
-				upSay(p, "build", red("failed, so it won't run"))
+				upSay(p, "build", term.Red("failed, so it won't run"))
 			}
 			return false
 		}
@@ -115,12 +117,12 @@ func preparePart(p *upPart) bool {
 		start := time.Now()
 		if out, err := stepOutAs(p, "test", p.Test); err != nil {
 			if stepFailed(p, "test", out) {
-				upSay(p, "test", yellow("it runs anyway"))
+				upSay(p, "test", term.Yellow("it runs anyway"))
 			} else {
-				upSay(p, "test", yellow("failed")+": it runs anyway")
+				upSay(p, "test", term.Yellow("failed")+": it runs anyway")
 			}
 		} else {
-			upSay(p, "test", "passed"+dim("  ("+time.Since(start).Round(100*time.Millisecond).String()+")"))
+			upSay(p, "test", "passed"+term.Dim("  ("+time.Since(start).Round(100*time.Millisecond).String()+")"))
 		}
 	}
 	return true
@@ -134,14 +136,14 @@ func installAgain(p *upPart, out string) bool {
 		return false
 	}
 	p.found = append(p.found, f.cause)
-	upSay(p, "install", yellow("failed: ")+f.cause)
+	upSay(p, "install", term.Yellow("failed: ")+f.cause)
 	for _, c := range f.checks {
-		upSay(p, "install", dim("  "+c))
+		upSay(p, "install", term.Dim("  "+c))
 	}
 	for _, a := range f.advice {
-		upSay(p, "install", dim("  "+a))
+		upSay(p, "install", term.Dim("  "+a))
 	}
-	if f.way == "" || questions.confirm(fmt.Sprintf("%s: install again with %s? It risks this: %s", p.Name, f.way, f.risk)) != yes {
+	if f.way == "" || term.Questions.Confirm(fmt.Sprintf("%s: install again with %s? It risks this: %s", p.Name, f.way, f.risk)) != term.Yes {
 		return false
 	}
 	upSay(p, "install", f.way)

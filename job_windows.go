@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os/exec"
 	"unsafe"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // On Windows, unbotch up puts itself in a job object that kills every process in it when its
@@ -25,18 +27,18 @@ type jobLimits struct {
 
 // stopWithMe makes the processes unbotch up starts stop when it does, however it ends.
 func stopWithMe() error {
-	h, _, err := createJob.Call(0, 0)
+	h, _, err := term.CreateJob.Call(0, 0)
 	if h == 0 {
 		return fmt.Errorf("CreateJobObject: %v", err)
 	}
-	info := jobLimits{LimitFlags: killOnJobClose}
-	if r, _, err := setJobInfo.Call(h, 9, uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info)); r == 0 {
+	info := jobLimits{LimitFlags: term.KillOnJobClose}
+	if r, _, err := term.SetJobInfo.Call(h, 9, uintptr(unsafe.Pointer(&info)), unsafe.Sizeof(info)); r == 0 {
 		return fmt.Errorf("SetInformationJobObject: %v", err)
 	}
-	if r, _, err := assignJob.Call(h, ^uintptr(0)); r == 0 { // ^0 is GetCurrentProcess()
+	if r, _, err := term.AssignJob.Call(h, ^uintptr(0)); r == 0 { // ^0 is GetCurrentProcess()
 		return fmt.Errorf("AssignProcessToJobObject: %v", err)
 	}
-	jobHandle = h
+	term.JobHandle = h
 	return nil
 }
 

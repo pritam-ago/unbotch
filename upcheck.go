@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // checkSummary is the check line after the checks: ok, or how many warnings.
@@ -14,9 +16,9 @@ func checkSummary(warnings int) string {
 	case 0:
 		return "ok"
 	case 1:
-		return yellow("1 warning")
+		return term.Yellow("1 warning")
 	}
-	return yellow(fmt.Sprintf("%d warnings", warnings))
+	return term.Yellow(fmt.Sprintf("%d warnings", warnings))
 }
 
 // checkPart checks what a part needs before it starts. It returns why the part can't start,
@@ -64,7 +66,7 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		if bindErr(port) != nil {
 			d := explainPort(port, nil)
 			why := fmt.Sprintf("port %d is busy: %s", port, strings.Join(append([]string{d.Cause}, d.Checks...), "; "))
-			upSay(p, "check", yellow(why))
+			upSay(p, "check", term.Yellow(why))
 			if !fixBusyPort(p, all, port, i == 0, d, taken) {
 				return fmt.Sprintf("port %d is busy, and nothing was changed", port)
 			}
@@ -81,24 +83,24 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		env, example := s.target, s.sample
 		tgt, smp := relSlash(p.dir, env), relSlash(p.dir, example)
 		if !exists(env) {
-			if questions.confirm(fmt.Sprintf("%s: there's no %s, only %s. Create %s from it?", p.Name, tgt, smp, tgt)) == yes {
+			if term.Questions.Confirm(fmt.Sprintf("%s: there's no %s, only %s. Create %s from it?", p.Name, tgt, smp, tgt)) == term.Yes {
 				if err := copyNew(example, env); err != nil {
-					p.warn(yellow("couldn't create "+tgt+": ") + err.Error())
+					p.warn(term.Yellow("couldn't create "+tgt+": ") + err.Error())
 				} else {
 					upSay(p, "check", "created "+tgt+" from "+smp+". Fill in its values if they're placeholders")
 				}
 			} else {
-				p.warn(yellow("no "+tgt+": ") + "the app may miss its settings")
+				p.warn(term.Yellow("no "+tgt+": ") + "the app may miss its settings")
 			}
 		}
 		if names := emptyInBoth(env, example); len(names) > 0 {
 			list := strings.Join(names, ", ")
-			if questions.wait(p.Name + ": fill in " + list + " in " + tgt + ", then press Enter") {
+			if term.Questions.Wait(p.Name + ": fill in " + list + " in " + tgt + ", then press Enter") {
 				if names = emptyInBoth(env, example); len(names) > 0 {
-					p.warn(yellow("still empty in " + tgt + ": " + strings.Join(names, ", ")))
+					p.warn(term.Yellow("still empty in " + tgt + ": " + strings.Join(names, ", ")))
 				}
 			} else {
-				p.warn(yellow("empty in "+tgt+": "+list) + ". Fill them in if the app needs them")
+				p.warn(term.Yellow("empty in "+tgt+": "+list) + ". Fill them in if the app needs them")
 			}
 		}
 	}
@@ -118,19 +120,19 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 	}
 	checkRemote(p, ns)
 	for _, m := range portMismatches(root, p.Folder, ns) {
-		p.warn(yellow("ports differ: ") + m)
+		p.warn(term.Yellow("ports differ: ") + m)
 	}
 	for _, n := range ns {
 		port := strconv.Itoa(n.Port)
 		if !n.Remote {
 			if msg := doubleHeld(n.Port); msg != "" {
-				p.warn(yellow(serviceLabel(n.Service)+": ") + msg)
+				p.warn(term.Yellow(serviceLabel(n.Service)+": ") + msg)
 			}
 		}
 		if n.Remote || listening("127.0.0.1:"+port) || listening("[::1]:"+port) {
 			continue
 		}
-		p.warn(yellow(notAnswering(n)+". ") + howToStart(p.dir, n))
+		p.warn(term.Yellow(notAnswering(n)+". ") + howToStart(p.dir, n))
 	}
 	return ""
 }
@@ -189,18 +191,18 @@ func fixBusyPort(p *upPart, all []*upPart, port int, main bool, d *Diagnosis, ta
 	}
 	for _, o := range offers {
 		for _, w := range o.warnings {
-			upSay(p, "check", yellow(w))
+			upSay(p, "check", term.Yellow(w))
 		}
-		switch questions.confirm(p.Name + ": " + o.Desc + "?") {
-		case yes:
+		switch term.Questions.Confirm(p.Name + ": " + o.Desc + "?") {
+		case term.Yes:
 			if err := o.Apply(); err != nil {
-				upSay(p, "check", red("that didn't work: ")+err.Error())
+				upSay(p, "check", term.Red("that didn't work: ")+err.Error())
 				return false
 			}
-			upSay(p, "check", green("done: ")+o.Desc)
+			upSay(p, "check", term.Green("done: ")+o.Desc)
 			return true
-		case noOne:
-			upSay(p, "check", dim("no fix applied: run unbotch up in a terminal to answer"))
+		case term.NoOne:
+			upSay(p, "check", term.Dim("no fix applied: run unbotch up in a terminal to answer"))
 			return false
 		}
 	}

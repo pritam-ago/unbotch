@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/pritam-ago/unbotch/internal/term"
 )
 
 // dbFailures are lines a program prints when it couldn't connect to its database, with why,
@@ -89,5 +91,5 @@ func connectSetting(dir string) string {
 
 // dbNote is what unbotch up says of a part running without its database.
 func dbNote(why, line string) string {
-	return yellow("running, but its database isn't connected: ") + why + dim(fmt.Sprintf("  (%s)", strings.TrimSpace(line)))
+	return term.Yellow("running, but its database isn't connected: ") + why + term.Dim(fmt.Sprintf("  (%s)", strings.TrimSpace(line)))
 }
