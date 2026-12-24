@@ -13,10 +13,10 @@ import (
 // upPart is a part of the plan as unbotch up sees it.
 type upPart struct {
 	*Part
-	kind     string // "node" or "go"
-	dir      string // the part's folder, absolute
-	root     string // the project's folder, where RUN.md is
-	warnings int    // what its check warned about
+	kind     string   // "node" or "go"
+	dir      string   // the part's folder, absolute
+	root     string   // the project's folder, where RUN.md is
+	warnings int      // what its check warned about
 	found    []string // causes its steps already found, like a pinned Node version
 }
 
