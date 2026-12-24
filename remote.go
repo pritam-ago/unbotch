@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -49,7 +50,16 @@ func remoteState(host string, port int) string {
 func checkRemote(p *upPart, ns []need) {
 	var remote []need
 	for _, n := range ns {
-		if n.Remote {
+		switch {
+		case n.Compose != "":
+			root := p.root
+			if root == "" {
+				root = filepath.Dir(p.dir)
+			}
+			if file, c, ok := composeHost(root, p.Folder, n.Host); ok {
+				p.warn(yellow(serviceLabel(n.Service)+" at "+n.Host+":"+strconv.Itoa(n.Port)) + ": " + composeNameNote(root, p.Folder, file, c, n.Host, n.Port, n.From))
+			}
+		case n.Remote:
 			remote = append(remote, n)
 		}
 	}
