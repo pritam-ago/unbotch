@@ -158,3 +158,27 @@ wait:
 	}
 	return out, err
 }
+
+// stepFailed says why a step of p after the install failed, from its output: the same cause
+// an earlier step found, said as that, or its own. It says whether it knew why; when it
+// didn't, it says nothing, and the caller says "failed".
+func stepFailed(p *upPart, label, out string) bool {
+	cmd := map[string]string{"build": p.Build, "test": p.Test}[label]
+	f := installWhy(out, cmd)
+	switch {
+	case f == nil:
+		return false
+	case contains(p.found, f.cause):
+		upSay(p, label, red("failed: ")+"the same cause the install found: "+f.cause)
+	default:
+		p.found = append(p.found, f.cause)
+		upSay(p, label, red("failed: ")+f.cause)
+		for _, c := range f.checks {
+			upSay(p, label, dim("  "+c))
+		}
+		for _, a := range f.advice {
+			upSay(p, label, dim("  "+a))
+		}
+	}
+	return true
+}

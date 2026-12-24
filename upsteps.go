@@ -102,15 +102,23 @@ func preparePart(p *upPart) bool {
 	}
 	if p.Build != "" {
 		upSay(p, "build", p.Build)
-		if _, err := stepOutAs(p, "build", p.Build); err != nil {
-			upSay(p, "build", red("failed, so it won't run"))
+		if out, err := stepOutAs(p, "build", p.Build); err != nil {
+			if stepFailed(p, "build", out) {
+				upSay(p, "build", red("so it won't run"))
+			} else {
+				upSay(p, "build", red("failed, so it won't run"))
+			}
 			return false
 		}
 	}
 	if p.Test != "" {
 		start := time.Now()
-		if stepCmd(p, p.Test) != nil {
-			upSay(p, "test", yellow("failed")+": it runs anyway")
+		if out, err := stepOutAs(p, "test", p.Test); err != nil {
+			if stepFailed(p, "test", out) {
+				upSay(p, "test", yellow("it runs anyway"))
+			} else {
+				upSay(p, "test", yellow("failed")+": it runs anyway")
+			}
 		} else {
 			upSay(p, "test", "passed"+dim("  ("+time.Since(start).Round(100*time.Millisecond).String()+")"))
 		}
@@ -125,6 +133,7 @@ func installAgain(p *upPart, out string) bool {
 	if f == nil {
 		return false
 	}
+	p.found = append(p.found, f.cause)
 	upSay(p, "install", yellow("failed: ")+f.cause)
 	for _, c := range f.checks {
 		upSay(p, "install", dim("  "+c))
