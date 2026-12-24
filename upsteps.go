@@ -6,7 +6,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 )
 
@@ -25,22 +24,7 @@ func stepCmd(p *upPart, cmd string) error {
 }
 
 // stepOut runs a step like stepCmd, and gives its output too.
-func stepOut(p *upPart, cmd string) (string, error) {
-	c := shellCmd(cmd)
-	c.Dir = p.dir
-	c.Env = append(os.Environ(), p.Env...)
-	out, err := c.CombinedOutput()
-	if err != nil {
-		lines := strings.Split(strings.TrimRight(strings.ReplaceAll(string(out), "\r\n", "\n"), "\n"), "\n")
-		if len(lines) > 15 {
-			lines = lines[len(lines)-15:]
-		}
-		for _, l := range lines {
-			say(dim(p.Name+" | ") + l)
-		}
-	}
-	return string(out), err
-}
+func stepOut(p *upPart, cmd string) (string, error) { return stepOutAs(p, "", cmd) }
 
 // marker is a file in the config folder that remembers something about a part: when it was
 // last installed, or that a setup step was done. Never in the project.
@@ -92,7 +76,7 @@ func preparePart(p *upPart) bool {
 			upSay(p, "install", dim(why))
 		} else {
 			upSay(p, "install", p.Install+dim("  ("+why+")"))
-			if out, err := stepOut(p, p.Install); err != nil && !installAgain(p, out) {
+			if out, err := stepOutAs(p, "install", p.Install); err != nil && !installAgain(p, out) {
 				upSay(p, "install", red("failed, so it won't run"))
 				return false
 			}
@@ -118,7 +102,7 @@ func preparePart(p *upPart) bool {
 	}
 	if p.Build != "" {
 		upSay(p, "build", p.Build)
-		if stepCmd(p, p.Build) != nil {
+		if _, err := stepOutAs(p, "build", p.Build); err != nil {
 			upSay(p, "build", red("failed, so it won't run"))
 			return false
 		}
@@ -152,6 +136,6 @@ func installAgain(p *upPart, out string) bool {
 		return false
 	}
 	upSay(p, "install", f.way)
-	_, err := stepOut(p, f.way)
+	_, err := stepOutAs(p, "install", f.way)
 	return err == nil
 }

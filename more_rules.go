@@ -32,9 +32,9 @@ func nodeMore(t *Target, r *Result) *Diagnosis {
 	}
 	if strings.Contains(r.out, "ERESOLVE") {
 		d := &Diagnosis{Cause: "npm found a version clash between packages"}
-		found, peer := find(`Found: (\S+)`, r.out), find(`peer (\S+@"[^"]*"|\S+) from (\S+)`, r.out)
+		found, peer := foundPkg.FindStringSubmatch(npmText(r.out)), conflictingPeer(r.out)
 		if found != nil && peer != nil {
-			d.Cause = fmt.Sprintf("npm found a version clash: %s wants %s, but the project has %s", peer[2], peer[1], found[1])
+			d.Cause = fmt.Sprintf("npm found a version clash: %s wants %s@\"%s\", but the project has %s", peer[3], peer[1], peer[2], found[1])
 		}
 		d.advise("the lasting fix: upgrade the package that wants the older version, if a newer one supports yours")
 		d.Fixes = []Fix{{Desc: "install anyway with npm install --legacy-peer-deps (the clash may still break at runtime)",

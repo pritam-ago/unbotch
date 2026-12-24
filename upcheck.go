@@ -62,6 +62,21 @@ func checkPart(p *upPart, all []*upPart, taken map[int]string) string {
 		}
 		seen[f[0]] = true
 		if !has(f[0]) {
+			if f[0] == "pnpm" || f[0] == "yarn" {
+				root := p.root
+				if root == "" {
+					root = filepath.Dir(p.dir)
+				}
+				node := nodeVersionNow()
+				how := managerInstall(f[0], node, packageManagerField(root, p.dir))
+				if !strings.HasPrefix(how, "npm ") && !strings.HasPrefix(how, "corepack ") {
+					return f[0] + " isn't installed, or isn't on your PATH. " + how
+				}
+				if node != "" {
+					how += ", for Node " + node
+				}
+				return f[0] + " isn't installed, or isn't on your PATH. To install it: " + how
+			}
 			return f[0] + " isn't installed, or isn't on your PATH"
 		}
 	}
