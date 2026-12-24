@@ -12,6 +12,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // A project whose every command would leave a file called "ran" if it ran.
@@ -67,7 +68,7 @@ func TestUpChecks(t *testing.T) {
 	plan.ServicePort["postgres"] = strconv.Itoa(dbPort)
 	defer func() { plan.ServicePort["postgres"] = old }()
 
-	withInput(t, "y\n")
+	upkit.WithInput(t, "y\n")
 	taken := map[int]string{}
 	if stop := checkPart(part("api", "go run .", free, "postgres"), nil, taken); stop != "" {
 		t.Errorf("api should start: %s", stop)
@@ -103,19 +104,19 @@ func TestUpPrepare(t *testing.T) {
 	if need, why := needsInstall(p); !need {
 		t.Errorf("never installed: %s", why)
 	}
-	q := withInput(t, "n\n")
-	if !preparePart(p) || len(q.asked) != 1 {
-		t.Errorf("a failing test only warns; setup is asked: %q", q.asked)
+	q := upkit.WithInput(t, "n\n")
+	if !preparePart(p) || len(q.Asked) != 1 {
+		t.Errorf("a failing test only warns; setup is asked: %q", q.Asked)
 	}
 	if need, why := needsInstall(p); need {
 		t.Errorf("just installed: %s", why)
 	}
-	q = withInput(t, "y\n")
+	q = upkit.WithInput(t, "y\n")
 	preparePart(p)
-	q = withInput(t, "")
+	q = upkit.WithInput(t, "")
 	preparePart(p)
-	if len(q.asked) != 0 {
-		t.Errorf("a setup step done once isn't asked again: %q", q.asked)
+	if len(q.Asked) != 0 {
+		t.Errorf("a setup step done once isn't asked again: %q", q.Asked)
 	}
 	later := time.Now().Add(time.Minute)
 	os.Chtimes(filepath.Join(dir, "go.sum"), later, later)
@@ -168,13 +169,13 @@ func TestUpBusyPortFixes(t *testing.T) {
 			dir := testkit.Setup(t, files)
 			api := &plan.UpPart{Part: &plan.Part{Name: "api", Folder: "api", Run: "go run .", Port: p}, Kind: "go", Dir: filepath.Join(dir, "api")}
 			web := &plan.UpPart{Part: &plan.Part{Name: "web", Folder: "web", Run: "npm run dev", Port: testkit.FreePort(t)}, Kind: "node", Dir: filepath.Join(dir, "web")}
-			q := withInput(t, c.input)
+			q := upkit.WithInput(t, c.input)
 			var why string
 			out := testkit.CaptureStderr(t, func() { why = checkPart(api, []*plan.UpPart{api, web}, map[int]string{}) })
-			if len(q.asked) != c.asked {
-				t.Errorf("asked %d questions, want %d: %q", len(q.asked), c.asked, q.asked)
+			if len(q.Asked) != c.asked {
+				t.Errorf("asked %d questions, want %d: %q", len(q.Asked), c.asked, q.Asked)
 			}
-			for _, a := range q.asked {
+			for _, a := range q.Asked {
 				if !strings.HasPrefix(a, "api: ") {
 					t.Errorf("the question must name the part: %q", a)
 				}
@@ -183,8 +184,8 @@ func TestUpBusyPortFixes(t *testing.T) {
 			if c.pointed {
 				first = "api: stop "
 			}
-			if len(q.asked) > 0 && !strings.HasPrefix(q.asked[0], first) {
-				t.Errorf("first question %q, want %q...", q.asked[0], first)
+			if len(q.Asked) > 0 && !strings.HasPrefix(q.Asked[0], first) {
+				t.Errorf("first question %q, want %q...", q.Asked[0], first)
 			}
 			warning := strings.Index(out, "web (web/vite.config.js:1) points at port "+ps)
 			stopQ, moveQ := strings.Index(out, "api: stop "), strings.Index(out, "api: run on port")
@@ -227,17 +228,17 @@ func TestUpEmptyEnvValues(t *testing.T) {
 	}
 
 	// A new .env from .env.example: the user fills in API_KEY, then presses Enter.
-	in := typing{func() string { return "y\n" }, func() string {
+	in := upkit.Typing{func() string { return "y\n" }, func() string {
 		os.WriteFile(filepath.Join(dir, "api", ".env"), []byte("API_KEY=sk-typed-in\nDEBUG=1\nSECRET=\n"), 0o600)
 		return "\n"
 	}}
-	q := &counting{term: &term.Terminal{In: &in, Tty: true}}
+	q := &upkit.Counting{Term: &term.Terminal{In: &in, Tty: true}}
 	old := term.Questions
 	term.Questions = q
 	defer func() { term.Questions = old }()
 	out := testkit.CaptureStderr(t, func() { checkPart(part("api"), nil, map[int]string{}) })
-	if len(q.waited) != 1 || !strings.Contains(q.waited[0], "API_KEY, SECRET") || !strings.Contains(q.waited[0], "Enter") {
-		t.Errorf("wait for the user to fill in API_KEY and SECRET: %q\n%s", q.waited, out)
+	if len(q.Waited) != 1 || !strings.Contains(q.Waited[0], "API_KEY, SECRET") || !strings.Contains(q.Waited[0], "Enter") {
+		t.Errorf("wait for the user to fill in API_KEY and SECRET: %q\n%s", q.Waited, out)
 	}
 	if strings.Contains(out, "sk-typed-in") || strings.Contains(out, "DEBUG") {
 		t.Errorf("names of empty values only, never values:\n%s", out)
@@ -247,17 +248,17 @@ func TestUpEmptyEnvValues(t *testing.T) {
 	}
 
 	// .env exists: only names empty in both files. Without a terminal: list them, carry on.
-	term.Questions = &counting{term: &term.Terminal{In: strings.NewReader(""), Tty: false}}
+	term.Questions = &upkit.Counting{Term: &term.Terminal{In: strings.NewReader(""), Tty: false}}
 	var why string
 	out = testkit.CaptureStderr(t, func() { why = checkPart(part("web"), nil, map[int]string{}) })
 	if why != "" || !strings.Contains(out, "TOKEN") || strings.Contains(out, "LOCAL_ONLY") {
 		t.Errorf("list TOKEN and carry on (%q):\n%s", why, out)
 	}
 
-	q = &counting{term: &term.Terminal{In: strings.NewReader(""), Tty: true}}
+	q = &upkit.Counting{Term: &term.Terminal{In: strings.NewReader(""), Tty: true}}
 	term.Questions = q
 	testkit.CaptureStderr(t, func() { checkPart(part("ok"), nil, map[int]string{}) })
-	if len(q.waited) != 0 {
-		t.Errorf("nothing empty, nothing to wait for: %q", q.waited)
+	if len(q.Waited) != 0 {
+		t.Errorf("nothing empty, nothing to wait for: %q", q.Waited)
 	}
 }

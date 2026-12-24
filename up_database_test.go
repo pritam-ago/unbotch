@@ -8,6 +8,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // A part whose port answers, but whose database failed: unbotch up says so, with why, whether
@@ -29,12 +30,12 @@ func TestUpRunningButDatabaseNotConnected(t *testing.T) {
 			if err := plan.Trust(dir, plan.PlanHash(runmd)); err != nil {
 				t.Fatal(err)
 			}
-			up, out := startUpUntil(t, dir, testkit.NewGroup(), "api        ready")
-			text := waitOut(t, out, "running, but its database isn't connected")
+			up, out := upkit.StartUpUntil(t, dir, testkit.NewGroup(), "api        ready")
+			text := upkit.WaitOut(t, out, "running, but its database isn't connected")
 			if !strings.Contains(text, "its database address is undefined") {
 				t.Errorf("with why:\n%s", text)
 			}
-			stopUp(t, up, up.Process.Pid, p)
+			upkit.StopUp(t, up, up.Process.Pid, p)
 		})
 	}
 }

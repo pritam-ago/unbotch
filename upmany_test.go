@@ -14,6 +14,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/term"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // goParts writes a project of Go parts, from name -> port (0 for none) and RUN.md, and trusts it.
@@ -42,8 +43,8 @@ func TestUpSeveralParts(t *testing.T) {
 	a, w := testkit.FreePorts(t)
 	runmd := fmt.Sprintf("# shop\n\n## web\n- folder: web\n- run: go run .\n- port: %d\n- after: api\n\n## api\n- folder: api\n- run: go run .\n- port: %d\n\n## bad\n- folder: bad\n- run: go run .\n", w, a)
 	dir := goParts(t, runmd, map[string]string{"api": serve(a), "web": serve(w), "bad": "\tprintln(\"broken config\")\n\tos.Exit(1)"})
-	up, out := startUp(t, dir, testkit.NewGroup())
-	text := waitOut(t, out, "web        ready", "api | serving", "web | serving", "bad        stopped")
+	up, out := upkit.StartUp(t, dir, testkit.NewGroup())
+	text := upkit.WaitOut(t, out, "web        ready", "api | serving", "web | serving", "bad        stopped")
 	if strings.Index(text, "api        ready") > strings.Index(text, "web        run") {
 		t.Errorf("web started before api was ready:\n%s", text)
 	}
@@ -56,7 +57,7 @@ func TestUpSeveralParts(t *testing.T) {
 	}
 	up.Wait()
 	b, _ := out.Snapshot()
-	if left := leftovers(tree, a); left != nil || checks.Listening(fmt.Sprintf("127.0.0.1:%d", w)) || !strings.Contains(string(b), "everything stopped") {
+	if left := upkit.Leftovers(tree, a); left != nil || checks.Listening(fmt.Sprintf("127.0.0.1:%d", w)) || !strings.Contains(string(b), "everything stopped") {
 		t.Errorf("left behind: %v\n%s", left, b)
 	}
 }
@@ -69,27 +70,27 @@ func TestUpSamePortAndFailedDependency(t *testing.T) {
 	runmd := fmt.Sprintf("# x\n\n## one\n- folder: one\n- run: go run .\n- port: %d\n\n## two\n- folder: two\n- run: go run .\n- port: %d\n\n"+
 		"## db\n- folder: db\n- run: go run .\n\n## app\n- folder: app\n- run: go run .\n- after: db\n", p, p)
 	dir := goParts(t, runmd, map[string]string{"one": serve(p), "two": serve(p), "db": "\tos.Exit(3)", "app": "\tos.Exit(0)"})
-	up, out := startUp(t, dir, testkit.NewGroup())
-	text := waitOut(t, out, "one wants port", "db stopped, so app isn't started")
+	up, out := upkit.StartUp(t, dir, testkit.NewGroup())
+	text := upkit.WaitOut(t, out, "one wants port", "db stopped, so app isn't started")
 	if strings.Contains(text, "two        run") || strings.Contains(text, "app        run") {
 		t.Errorf("two and app must not run:\n%s", text)
 	}
 	tree := checks.ProcTree(up.Process.Pid)
 	testkit.Interrupt(up.Process.Pid)
 	up.Wait()
-	if left := leftovers(tree, p); left != nil {
+	if left := upkit.Leftovers(tree, p); left != nil {
 		t.Errorf("left behind: %v", left)
 	}
 }
 
 // A child's question is asked naming its part, and the answer goes back to that child.
 func TestUpQuestionNamesThePart(t *testing.T) {
-	q := withInput(t, "y\nn\n")
+	q := upkit.WithInput(t, "y\nn\n")
 	var answers strings.Builder
 	r := &running{UpPart: &plan.UpPart{Part: &plan.Part{Name: "api"}}, stdin: nopCloser{&answers}}
 	r.pump(strings.NewReader("starting\n"+term.AskMark+"Apply it and run again?\n"+term.AskMark+"Stop it?\n"), &labels{width: 3}, &broker{})
-	if len(q.asked) != 2 || q.asked[0] != "api: Apply it and run again?" || answers.String() != "y\nn\n" {
-		t.Errorf("asked %q, answered %q", q.asked, answers.String())
+	if len(q.Asked) != 2 || q.Asked[0] != "api: Apply it and run again?" || answers.String() != "y\nn\n" {
+		t.Errorf("asked %q, answered %q", q.Asked, answers.String())
 	}
 }
 
@@ -104,7 +105,7 @@ func TestUpPassesEnv(t *testing.T) {
 	}
 	runmd := "# x\n\n## hello\n- folder: hello\n- run: go run .\n- env: GREETING=hello from RUN.md\n"
 	dir := goParts(t, runmd, map[string]string{"hello": "\tprintln(os.Getenv(\"GREETING\"))"})
-	_, out := startUpUntil(t, dir, nil, "hello      stopped")
+	_, out := upkit.StartUpUntil(t, dir, nil, "hello      stopped")
 	if b, _ := out.Snapshot(); !strings.Contains(string(b), "hello | hello from RUN.md") {
 		t.Errorf("env not passed:\n%s", b)
 	}

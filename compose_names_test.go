@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // .env names a compose service (mongo:27017, redis:6379): that name only works inside Docker's
@@ -21,7 +22,7 @@ func TestDiagnoseComposeServiceName(t *testing.T) {
 			"server.js":          "require('mongoose').connect(process.env.MONGO_URI)\n",
 		})
 		testkit.InDir(t, dir)
-		s := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: out}))
+		s := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: out}))
 		for _, w := range []string{"mongo is a service in docker-compose.yml: that name only works inside Docker's network",
 			"MONGO_URI=mongodb://localhost:27018/shop"} {
 			if !strings.Contains(s, w) {

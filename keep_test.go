@@ -9,6 +9,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // The app expects another port than the existing, stopped cache container has. Starting it as it
@@ -17,12 +18,12 @@ import (
 func TestComposeKeepsExistingOnOtherPort(t *testing.T) {
 	state := fakeDocker(t)
 	have, want := testkit.FreePort(t), testkit.FreePort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
+	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
 	project := filepath.Base(parts[0].Root)
 	cache, helper := project+"-cache-1", project+"-helperdb-1"
 	testkit.FakeExisting(state, cache, "exited 0", have, 6379, "kept")
 	testkit.FakeExisting(state, helper, "exited 0", 0, 0, "")
-	typed(t, key("y\n"))
+	upkit.Typed(t, upkit.Key("y\n"))
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	calls := testkit.DockerCalls(t, state)
 	if strings.Contains(calls, "RECREATE") || testkit.FakeRead(state, cache+".data") != "kept" || testkit.FakeRead(state, cache+".id") != "id-"+cache {
@@ -52,16 +53,16 @@ func TestComposeStartsWithDependencies(t *testing.T) {
 		t.Run("helperdb running "+strconv.FormatBool(helperRunning), func(t *testing.T) {
 			state := fakeDocker(t)
 			have := testkit.FreePort(t)
-			parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(have)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
+			parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(have)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
 			project := filepath.Base(parts[0].Root)
 			cache, helper := project+"-cache-1", project+"-helperdb-1"
 			testkit.FakeExisting(state, cache, "exited 0", have, 6379, "kept")
 			testkit.FakeExisting(state, helper, map[bool]string{true: "running 0", false: "exited 0"}[helperRunning], 0, 0, "")
-			q := typed(t, key("y\n"))
+			q := upkit.Typed(t, upkit.Key("y\n"))
 			var started []startedSvc
 			out := testkit.CaptureStderr(t, func() { started = startServices(parts[0].Root, "shop", parts) })
-			if len(q.asked) != 1 || !strings.Contains(q.asked[0], "cache") || !strings.Contains(q.asked[0], "helperdb") {
-				t.Errorf("one question naming everything that starts: %q", q.asked)
+			if len(q.Asked) != 1 || !strings.Contains(q.Asked[0], "cache") || !strings.Contains(q.Asked[0], "helperdb") {
+				t.Errorf("one question naming everything that starts: %q", q.Asked)
 			}
 			calls := testkit.DockerCalls(t, state)
 			if !strings.Contains(calls, "up -d --no-recreate") || strings.Contains(calls, "RECREATE") || testkit.FakeRead(state, cache+".data") != "kept" {
@@ -102,18 +103,18 @@ func TestComposeForPrefersThePublishedPort(t *testing.T) {
 func TestComposeKeepsExistingWhenDockerStartsLate(t *testing.T) {
 	state := fakeDocker(t)
 	have, want := testkit.FreePort(t), testkit.FreePort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
+	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
 	project := filepath.Base(parts[0].Root)
 	cache := project + "-cache-1"
 	testkit.FakeExisting(state, cache, "exited 0", have, 6379, "kept")
 	testkit.FakeExisting(state, project+"-helperdb-1", "exited 0", 0, 0, "")
 	down := filepath.Join(state, "down")
 	os.WriteFile(down, nil, 0o644)
-	q := typed(t, key("y\n"), func() string { os.Remove(down); return "\n" })
+	q := upkit.Typed(t, upkit.Key("y\n"), func() string { os.Remove(down); return "\n" })
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	calls := testkit.DockerCalls(t, state)
-	if len(q.asked) != 1 || !strings.Contains(q.asked[0], "helperdb starts because cache depends on it") {
-		t.Errorf("asked, naming both: %q", q.asked)
+	if len(q.Asked) != 1 || !strings.Contains(q.Asked[0], "helperdb starts because cache depends on it") {
+		t.Errorf("asked, naming both: %q", q.Asked)
 	}
 	if strings.Contains(calls, " up ") || strings.Contains(calls, "RECREATE") || testkit.FakeRead(state, cache+".data") != "kept" || !strings.Contains(out, "cache already exists on port") {
 		t.Errorf("once Docker runs, the existing cache is seen and left alone:\n%s\n%s", calls, out)

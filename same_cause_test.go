@@ -7,6 +7,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 const yarnEngineOut = "error shop@2.0.0: The engine \"node\" is incompatible with this module. Expected version \"13.12.0\". Got \"22.24.0\"\nerror Commands cannot run with an incompatible environment.\n"
@@ -16,7 +17,7 @@ const yarnEngineOut = "error shop@2.0.0: The engine \"node\" is incompatible wit
 func TestLaterStepSameCause(t *testing.T) {
 	root := testkit.Setup(t, map[string]string{"web/package.json": `{"name":"web"}`})
 	p := &plan.UpPart{Part: &plan.Part{Name: "web", Folder: "web", Install: "yarn install", Build: "yarn run build"}, Kind: "node", Dir: filepath.Join(root, "web"), Root: root}
-	typed(t, key("n\n"))
+	upkit.Typed(t, upkit.Key("n\n"))
 	out := testkit.CaptureStderr(t, func() {
 		installAgain(p, yarnEngineOut)
 		stepFailed(p, "build", yarnEngineOut)

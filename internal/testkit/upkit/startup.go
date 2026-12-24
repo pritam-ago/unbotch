@@ -1,4 +1,4 @@
-package main
+package upkit
 
 import (
 	"os"
@@ -13,13 +13,13 @@ import (
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
 
-// startUp starts unbotch up in dir and waits until out says ready.
-func startUp(t *testing.T, dir string, attr *syscall.SysProcAttr, args ...string) (*exec.Cmd, *checks.Tail) {
-	return startUpUntil(t, dir, attr, " ready ", args...)
+// StartUp starts unbotch up in dir and waits until out says ready.
+func StartUp(t *testing.T, dir string, attr *syscall.SysProcAttr, args ...string) (*exec.Cmd, *checks.Tail) {
+	return StartUpUntil(t, dir, attr, " ready ", args...)
 }
 
-// startUpUntil starts unbotch up in dir and waits until out has until.
-func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until string, args ...string) (*exec.Cmd, *checks.Tail) {
+// StartUpUntil starts unbotch up in dir and waits until out has until.
+func StartUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until string, args ...string) (*exec.Cmd, *checks.Tail) {
 	var out checks.Tail
 	c := exec.Command(testkit.Bin(), append([]string{"up"}, args...)...)
 	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, &out, &out, attr
@@ -47,16 +47,16 @@ func startUpUntil(t *testing.T, dir string, attr *syscall.SysProcAttr, until str
 	return nil, nil
 }
 
-// newUpCmd makes an unbotch up in dir, in its own process group, writing to out.
-func newUpCmd(dir string, out *checks.Tail) *exec.Cmd {
+// NewUpCmd makes an unbotch up in dir, in its own process group, writing to out.
+func NewUpCmd(dir string, out *checks.Tail) *exec.Cmd {
 	c := exec.Command(testkit.Bin(), "up")
 	c.Dir, c.Stdout, c.Stderr, c.SysProcAttr = dir, out, out, testkit.NewGroup()
 	c.WaitDelay = 5 * time.Second
 	return c
 }
 
-// leftovers waits up to 10s for the tree's processes and the port to be gone, and says what's left.
-func leftovers(tree map[int]bool, port int) []string {
+// Leftovers waits up to 10s for the tree's processes and the port to be gone, and says what's left.
+func Leftovers(tree map[int]bool, port int) []string {
 	var left []string
 	for i := 0; i < 100; i++ {
 		left = nil
@@ -76,8 +76,8 @@ func leftovers(tree map[int]bool, port int) []string {
 	return left
 }
 
-// noneLeft waits up to 10s for the tree's processes and the ports to be gone; it says what's left.
-func noneLeft(tree map[int]bool, ports ...int) []string {
+// NoneLeft waits up to 10s for the tree's processes and the ports to be gone; it says what's left.
+func NoneLeft(tree map[int]bool, ports ...int) []string {
 	var left []string
 	for i := 0; i < 100; i++ {
 		left = nil
@@ -99,8 +99,8 @@ func noneLeft(tree map[int]bool, ports ...int) []string {
 	return left
 }
 
-// stopUp interrupts unbotch up like Ctrl+C, and says what's left behind.
-func stopUp(t *testing.T, up interface {
+// StopUp interrupts unbotch up like Ctrl+C, and says what's left behind.
+func StopUp(t *testing.T, up interface {
 	Wait() error
 }, pid int, ports ...int) []string {
 	time.Sleep(time.Second) // let late children start, so they're in the snapshot
@@ -109,13 +109,13 @@ func stopUp(t *testing.T, up interface {
 		t.Skip("can't send Ctrl+C here: ", err)
 	}
 	up.Wait()
-	return noneLeft(tree, ports...)
+	return NoneLeft(tree, ports...)
 }
 
-// startUpLong is startUpUntil with time for npm install: 5 minutes.
-func startUpLong(t *testing.T, dir, until string) (*exec.Cmd, *checks.Tail) {
+// StartUpLong is StartUpUntil with time for npm install: 5 minutes.
+func StartUpLong(t *testing.T, dir, until string) (*exec.Cmd, *checks.Tail) {
 	var out checks.Tail
-	c := newUpCmd(dir, &out)
+	c := NewUpCmd(dir, &out)
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -131,8 +131,8 @@ func startUpLong(t *testing.T, dir, until string) (*exec.Cmd, *checks.Tail) {
 	return nil, nil
 }
 
-// waitOut waits until out has every one of want, up to 90s.
-func waitOut(t *testing.T, out *checks.Tail, want ...string) string {
+// WaitOut waits until out has every one of want, up to 90s.
+func WaitOut(t *testing.T, out *checks.Tail, want ...string) string {
 	t.Helper()
 	for i := 0; i < 900; i++ {
 		b, _ := out.Snapshot()

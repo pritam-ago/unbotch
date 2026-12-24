@@ -10,6 +10,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // Ctrl+C with npm and pnpm, which are .cmd files on Windows: cmd.exe may ask "Terminate batch
@@ -52,7 +53,7 @@ func TestConsoleCtrlCBatchFiles(t *testing.T) {
 			if !con.endsWithin(15 * time.Second) {
 				t.Fatalf("still running 15s after Ctrl+C:\n%s", con.screen())
 			}
-			if left := noneLeft(tree, mustAtoi(p)); left != nil {
+			if left := upkit.NoneLeft(tree, mustAtoi(p)); left != nil {
 				t.Errorf("left behind: %v\n%s", left, con.screen())
 			}
 			if s := strings.TrimSpace(con.screen()); strings.HasSuffix(s, "(Y/N)?") {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // noSilentRecreate fails for any docker command in out that could replace an existing
@@ -34,9 +35,9 @@ func noSilentRecreate(t *testing.T, out string) {
 func TestCheckAdviceKeepsExistingContainer(t *testing.T) {
 	state := testkit.FakeDocker(t)
 	have, want := testkit.FreePort(t), testkit.FreePort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
+	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
 	testkit.FakeExisting(state, filepath.Base(parts[0].Root)+"-cache-1", "exited 0", have, 6379, "kept")
-	withInput(t, "")
+	upkit.WithInput(t, "")
 	out := testkit.CaptureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
 	noSilentRecreate(t, out)
 	lines := strings.Split(out, "\n")
@@ -56,8 +57,8 @@ func TestCheckAdviceWhenDockerCantBeAsked(t *testing.T) {
 	fakeDocker(t)
 	t.Setenv("FAKE_DOCKER", "") // the fake docker then fails every call, here and in CI
 	have, want := testkit.FreePort(t), testkit.FreePort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
-	withInput(t, "")
+	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(want)+"\n", map[string]string{"docker-compose.yml": testkit.KeepCompose(have)})
+	upkit.WithInput(t, "")
 	out := testkit.CaptureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
 	noSilentRecreate(t, out)
 	for _, l := range strings.Split(out, "\n") {

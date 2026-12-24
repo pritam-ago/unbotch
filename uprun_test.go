@@ -10,6 +10,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // goServer is a project with one Go part that serves on port p, trusted as if the user said yes.
@@ -34,14 +35,14 @@ func TestUpKilled(t *testing.T) {
 		t.Skip("go not installed")
 	}
 	p := testkit.FreePort(t)
-	up, out := startUp(t, goServer(t, p), nil)
+	up, out := upkit.StartUp(t, goServer(t, p), nil)
 	tree := checks.ProcTree(up.Process.Pid)
 	if len(tree) < 3 {
 		t.Fatalf("want unbotch up, its child and the program, got %v", tree)
 	}
 	up.Process.Kill()
 	up.Wait()
-	if left := leftovers(tree, p); left != nil {
+	if left := upkit.Leftovers(tree, p); left != nil {
 		b, _ := out.Snapshot()
 		t.Errorf("left behind: %v\n%s", left, b)
 	}
@@ -53,14 +54,14 @@ func TestUpInterrupted(t *testing.T) {
 		t.Skip("go not installed")
 	}
 	p := testkit.FreePort(t)
-	up, out := startUp(t, goServer(t, p), testkit.NewGroup())
+	up, out := upkit.StartUp(t, goServer(t, p), testkit.NewGroup())
 	tree := checks.ProcTree(up.Process.Pid)
 	if err := testkit.Interrupt(up.Process.Pid); err != nil {
 		t.Skip("can't send Ctrl+C here: ", err)
 	}
 	up.Wait()
 	b, _ := out.Snapshot()
-	if left := leftovers(tree, p); left != nil || !strings.Contains(string(b), "stopped") {
+	if left := upkit.Leftovers(tree, p); left != nil || !strings.Contains(string(b), "stopped") {
 		t.Errorf("left behind: %v\n%s", left, b)
 	}
 }

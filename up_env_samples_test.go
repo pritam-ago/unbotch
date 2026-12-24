@@ -8,6 +8,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // unbotch up: a sample .env in a folder the part runs, not its own (a root script that runs
@@ -22,10 +23,10 @@ func TestUpOffersEnvFromSampleNearby(t *testing.T) {
 		t.Run(c.sample, func(t *testing.T) {
 			dir := testkit.Setup(t, map[string]string{c.sample: "JWT_SECRET=supersecretvalue\nPORT=8080\n", "package.json": `{"name":"x"}`})
 			p := &plan.UpPart{Part: &plan.Part{Name: "app", Folder: ".", Run: "npm start"}, Kind: "node", Dir: dir, Root: dir}
-			q := withInput(t, "y\n")
+			q := upkit.WithInput(t, "y\n")
 			out := testkit.CaptureStderr(t, func() { checkPart(p, []*plan.UpPart{p}, map[int]string{}) })
-			if len(q.asked) != 1 || !strings.Contains(q.asked[0], "there's no "+c.target+", only "+c.sample+". Create "+c.target+" from it?") {
-				t.Errorf("asked %q:\n%s", q.asked, out)
+			if len(q.Asked) != 1 || !strings.Contains(q.Asked[0], "there's no "+c.target+", only "+c.sample+". Create "+c.target+" from it?") {
+				t.Errorf("asked %q:\n%s", q.Asked, out)
 			}
 			b, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(c.target)))
 			if string(b) != "JWT_SECRET=supersecretvalue\nPORT=8080\n" {

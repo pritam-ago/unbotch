@@ -8,6 +8,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // Real output from dev servers that keep running after an error.
@@ -148,7 +149,7 @@ func TestMongooseUndefinedAddress(t *testing.T) {
 	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x"}`,
 		"index.js":            "const mongoose = require('mongoose')\nmongoose.connect(process.env.MONGO_URL)\n",
 		"backend/.env.sample": "MONGO_URL=\n"}))
-	text := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "index.js"}}, &Result{exit: 1, out: testkit.MongooseUndefined + "\n"}))
+	text := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "index.js"}}, &Result{exit: 1, out: testkit.MongooseUndefined + "\n"}))
 	for _, w := range []string{"database address is undefined", "MONGO_URL", "backend/.env.sample"} {
 		if !strings.Contains(text, w) {
 			t.Errorf("missing %q:\n%s", w, text)

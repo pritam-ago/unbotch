@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // A command an npm script runs isn't there: say which script, whether package.json lists it, and
@@ -32,7 +33,7 @@ func TestScriptCommandNotFound(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": c.pkg}))
-			text := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, &Result{exit: 127, out: c.out}))
+			text := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, &Result{exit: 127, out: c.out}))
 			for _, w := range c.want {
 				if !strings.Contains(text, w) {
 					t.Errorf("missing %q:\n%s", w, text)
@@ -54,7 +55,7 @@ func TestScriptBrokenQuote(t *testing.T) {
 			testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": pkg}))
 			out := "> MERN e-commerce@1.0.0 dev\n> concurrently \"npm run frontend\" \"npm run backend\n\n" + errLine + "\n"
 			d := diagnose(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, &Result{exit: 2, out: out})
-			text := diagText(d)
+			text := upkit.DiagText(d)
 			if !strings.Contains(text, "the dev script in package.json has a quote that isn't closed") || d.File != "package.json" || d.Line != 5 {
 				t.Errorf("file %q line %d:\n%s", d.File, d.Line, text)
 			}
@@ -65,7 +66,7 @@ func TestScriptBrokenQuote(t *testing.T) {
 // Similar, healthy-looking lines stay quiet: the program's own "not found".
 func TestScriptErrorsQuiet(t *testing.T) {
 	testkit.InDir(t, testkit.Setup(t, map[string]string{"package.json": `{"name":"x","scripts":{"dev":"node a.js"}}`}))
-	text := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, &Result{exit: 1, out: "Error: user not found\n"}))
+	text := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"npm", "run", "dev"}}, &Result{exit: 1, out: "Error: user not found\n"}))
 	if strings.Contains(text, "isn't installed") || strings.Contains(text, "quote") {
 		t.Errorf("not a shell error:\n%s", text)
 	}

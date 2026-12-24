@@ -11,6 +11,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // A part whose port hasn't opened after a while says so once, with its last error.
@@ -23,8 +24,8 @@ func TestUpPortSlowToOpen(t *testing.T) {
 	dir := goParts(t, runmd, map[string]string{"api": "\tprintln(\"Error: config file settings.yml not found, retrying\")\n\tfor {\n\t\tos.Stdout.Sync()\n\t\ttime.Sleep(time.Second)\n\t}"})
 	os.WriteFile(filepath.Join(dir, "api", "main.go"), []byte("package main\n\nimport (\n\t\"os\"\n\t\"time\"\n)\n\nfunc main() {\n\tprintln(\"Error: config file settings.yml not found, retrying\")\n\tfor {\n\t\tos.Stdout.Sync()\n\t\ttime.Sleep(time.Second)\n\t}\n}\n"), 0o644)
 	t.Setenv("UNBOTCH_SLOW_PORT", "3s")
-	up, out := startUpUntil(t, dir, testkit.NewGroup(), "api        run")
-	text := waitOut(t, out, "port "+strconv.Itoa(p)+" hasn't opened after 3s of running")
+	up, out := upkit.StartUpUntil(t, dir, testkit.NewGroup(), "api        run")
+	text := upkit.WaitOut(t, out, "port "+strconv.Itoa(p)+" hasn't opened after 3s of running")
 	if !strings.Contains(text, "last error: Error: config file settings.yml not found") {
 		t.Errorf("with its last error:\n%s", text)
 	}
@@ -32,7 +33,7 @@ func TestUpPortSlowToOpen(t *testing.T) {
 	if b, _ := out.Snapshot(); strings.Count(string(b), "hasn't opened") != 1 {
 		t.Errorf("once:\n%s", b)
 	}
-	stopUp(t, up, up.Process.Pid, p)
+	upkit.StopUp(t, up, up.Process.Pid, p)
 }
 
 // unbotch up warns about remote hosts that don't answer, and starts the part anyway.

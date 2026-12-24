@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // unbotch's own container name, or its volume's, taken by something it didn't make: left alone.
@@ -36,8 +37,8 @@ func TestContainerGuards(t *testing.T) {
 			state := fakeDocker(t)
 			port := testkit.FreePort(t)
 			c.make(state, port)
-			parts := shopParts(t, "DATABASE_URL=postgres://shop:pw@127.0.0.1:"+strconv.Itoa(port)+"/shop\n", nil)
-			typed(t, key("y\n"))
+			parts := upkit.ShopParts(t, "DATABASE_URL=postgres://shop:pw@127.0.0.1:"+strconv.Itoa(port)+"/shop\n", nil)
+			upkit.Typed(t, upkit.Key("y\n"))
 			out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 			calls := testkit.DockerCalls(t, state)
 			if !strings.Contains(out, c.want) {
@@ -58,9 +59,9 @@ func TestContainerGuards(t *testing.T) {
 // A new container gets a volume labelled as unbotch's, so a later run knows it's its own.
 func TestNewContainerLabelsItsVolume(t *testing.T) {
 	state := fakeDocker(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(testkit.FreePort(t))+"\n", nil)
+	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(testkit.FreePort(t))+"\n", nil)
 	for i := 0; i < 2; i++ {
-		typed(t, key("y\n"))
+		upkit.Typed(t, upkit.Key("y\n"))
 		out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 		if !strings.Contains(out, "is ready") {
 			t.Fatalf("run %d:\n%s", i, out)

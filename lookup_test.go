@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // Looking a name up again: "doesn't resolve" only when the answer is that it doesn't exist.
@@ -30,7 +31,7 @@ func TestLookupAgainThreeAnswers(t *testing.T) {
 				lookupHost = func(context.Context, string) ([]string, error) { return nil, c.err }
 			}
 			d := netRules(&Target{}, &Result{out: "Error: getaddrinfo ENOTFOUND db.example.test\n"})
-			s := diagText(d)
+			s := upkit.DiagText(d)
 			if !strings.Contains(s, c.want) || strings.Contains(s, c.not) {
 				t.Errorf("want %q, not %q:\n%s", c.want, c.not, s)
 			}

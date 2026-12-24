@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // A path that can't be created or opened, set in .env: name the setting.
@@ -18,7 +19,7 @@ func TestPathFromEnvNamesTheSetting(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			dir := testkit.Setup(t, map[string]string{".env": c.env, "server.js": "x"})
 			testkit.InDir(t, dir)
-			s := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: c.out}))
+			s := upkit.DiagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: c.out}))
 			if !strings.Contains(s, c.want) {
 				t.Errorf("want %q:\n%s", c.want, s)
 			}

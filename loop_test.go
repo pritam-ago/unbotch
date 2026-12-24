@@ -10,6 +10,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // results gives a runner that returns rs one after another, then success.
@@ -46,15 +47,15 @@ func TestAskStopPortOwner(t *testing.T) {
 				time.Sleep(100 * time.Millisecond)
 			}
 			testkit.InDir(t, testkit.Setup(t, map[string]string{"s.js": "require('http').createServer().listen(process.env.PORT || " + strconv.Itoa(p) + ")\n"}))
-			s := withInput(t, c.input)
+			s := upkit.WithInput(t, c.input)
 			busy := &Result{exit: 1, out: "Error: listen EADDRINUSE: address already in use 127.0.0.1:" + strconv.Itoa(p) + "\n"}
 			run, _ := results(busy)
 			tg := &Target{Lang: "node", Cmd: []string{"node", "s.js"}, runner: run}
 			if code := loop(tg, checks.Options{}); code != c.exit {
 				t.Errorf("exit %d, want %d", code, c.exit)
 			}
-			if len(s.asked) != c.asked {
-				t.Errorf("asked %d questions, want %d: %q", len(s.asked), c.asked, s.asked)
+			if len(s.Asked) != c.asked {
+				t.Errorf("asked %d questions, want %d: %q", len(s.Asked), c.asked, s.Asked)
 			}
 			time.Sleep(300 * time.Millisecond)
 			if stopped := !checks.Listening("127.0.0.1:" + strconv.Itoa(p)); stopped != c.stopped {
@@ -78,7 +79,7 @@ func TestAskLiveFixAfterCtrlC(t *testing.T) {
 		{"end of input", "", false, 130},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			withInput(t, c.input)
+			upkit.WithInput(t, c.input)
 			applied := false
 			live := &checks.Diagnosis{Cause: "it couldn't connect to 127.0.0.1:5432", Live: true,
 				Fixes: []checks.Fix{{Desc: "run it again now that 127.0.0.1:5432 is up", Safe: true, Apply: func() error { applied = true; return nil }}}}
@@ -112,11 +113,11 @@ func TestAskInstall(t *testing.T) {
 			dir := testkit.Setup(t, map[string]string{"package.json": `{"scripts":{"start":"node i.js"},"dependencies":{"unbotch-test-dep":"file:./dep"}}`,
 				"i.js": "require('unbotch-test-dep')\n", "dep/package.json": `{"name":"unbotch-test-dep","version":"1.0.0"}`, "dep/index.js": ""})
 			testkit.InDir(t, dir)
-			s := withInput(t, c.input)
+			s := upkit.WithInput(t, c.input)
 			run, _ := results(&Result{exit: 1, out: "Error: Cannot find module 'unbotch-test-dep'\nRequire stack:\n- " + filepath.Join(dir, "i.js") + "\n"})
 			loop(&Target{Lang: "node", Cmd: []string{"npm", "start"}, runner: run}, checks.Options{})
-			if len(s.asked) != 1 || !strings.Contains(s.asked[0], "Apply it") {
-				t.Errorf("questions: %q", s.asked)
+			if len(s.Asked) != 1 || !strings.Contains(s.Asked[0], "Apply it") {
+				t.Errorf("questions: %q", s.Asked)
 			}
 			if _, err := os.Stat(filepath.Join(dir, "node_modules", "unbotch-test-dep")); (err == nil) != c.installed {
 				t.Errorf("installed: %v, want %v", err == nil, c.installed)

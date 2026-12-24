@@ -1,4 +1,4 @@
-package main
+package upkit
 
 import (
 	"os"
@@ -11,9 +11,9 @@ import (
 	"github.com/pritam-ago/unbotch/internal/plan"
 )
 
-// realCompose writes a project whose api part needs redis on port app, with this compose file,
+// RealCompose writes a project whose api part needs redis on port app, with this compose file,
 // and removes its containers and volumes at the end (CI only).
-func realCompose(t *testing.T, name, compose string, app int) (root string, parts []*plan.UpPart, dc func(args ...string) string) {
+func RealCompose(t *testing.T, name, compose string, app int) (root string, parts []*plan.UpPart, dc func(args ...string) string) {
 	root = filepath.Join(t.TempDir(), name+"-"+strconv.Itoa(app))
 	os.MkdirAll(filepath.Join(root, "api"), 0o755)
 	file := filepath.Join(root, "docker-compose.yml")

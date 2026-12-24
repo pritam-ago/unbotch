@@ -15,6 +15,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // Task 10: unbotch up on two small projects in testdata, in the situations that go wrong.
@@ -71,12 +72,12 @@ func goProject(t *testing.T, extra map[string]string) (dir string, api, web int)
 
 func TestProveCleanStart(t *testing.T) {
 	dir, api, web := goProject(t, nil)
-	up, out := startUpUntil(t, dir, testkit.NewGroup(), "web        ready")
-	text := waitOut(t, out, "api    | api serving", "worker | worker running", "web    | web serving") // labels line up
+	up, out := upkit.StartUpUntil(t, dir, testkit.NewGroup(), "web        ready")
+	text := upkit.WaitOut(t, out, "api    | api serving", "worker | worker running", "web    | web serving") // labels line up
 	if strings.Index(text, "api        ready") > strings.Index(text, "worker     run") {
 		t.Errorf("worker started before api was ready:\n%s", text)
 	}
-	if left := stopUp(t, up, up.Process.Pid, api, web); left != nil {
+	if left := upkit.StopUp(t, up, up.Process.Pid, api, web); left != nil {
 		t.Errorf("left behind: %v", left)
 	}
 }
@@ -84,14 +85,14 @@ func TestProveCleanStart(t *testing.T) {
 func TestProvePortInUse(t *testing.T) {
 	dir, api, web := goProject(t, nil)
 	holder := testkit.ListenOn(t, api)
-	up, out := startUpUntil(t, dir, testkit.NewGroup(), "web        skipped")
-	text := waitOut(t, out, "port "+strconv.Itoa(api)+" is busy", "api stopped, so worker isn't started")
+	up, out := upkit.StartUpUntil(t, dir, testkit.NewGroup(), "web        skipped")
+	text := upkit.WaitOut(t, out, "port "+strconv.Itoa(api)+" is busy", "api stopped, so worker isn't started")
 	if strings.Contains(text, "api        run") {
 		t.Errorf("api ran on a busy port:\n%s", text)
 	}
 	up.Wait()
 	holder.Close()
-	if left := noneLeft(map[int]bool{}, web); left != nil || up.ProcessState.ExitCode() == 0 {
+	if left := upkit.NoneLeft(map[int]bool{}, web); left != nil || up.ProcessState.ExitCode() == 0 {
 		t.Errorf("exit %d, left behind %v", up.ProcessState.ExitCode(), left)
 	}
 }
@@ -99,25 +100,25 @@ func TestProvePortInUse(t *testing.T) {
 func TestProveMissingEnv(t *testing.T) {
 	dir, api, web := goProject(t, map[string]string{"API_ENV": "- env: NEED_TOKEN=1\n"})
 	os.WriteFile(filepath.Join(dir, "api", ".env.example"), []byte("API_TOKEN=changeme\n"), 0o644)
-	up, out := startUpUntil(t, dir, testkit.NewGroup(), "api        stopped")
-	text := waitOut(t, out, "no .env", "API_TOKEN isn't set", ".env.example", "api stopped, so web isn't started")
+	up, out := upkit.StartUpUntil(t, dir, testkit.NewGroup(), "api        stopped")
+	text := upkit.WaitOut(t, out, "no .env", "API_TOKEN isn't set", ".env.example", "api stopped, so web isn't started")
 	if !strings.Contains(text, "API_TOKEN") || plan.ExistsIn(dir, "api", ".env") {
 		t.Errorf("without anyone to say yes, .env isn't created, and the crash is explained:\n%s", text)
 	}
 	up.Wait()
-	if left := noneLeft(map[int]bool{}, api, web); left != nil {
+	if left := upkit.NoneLeft(map[int]bool{}, api, web); left != nil {
 		t.Errorf("left behind: %v", left)
 	}
 }
 
 func TestProveCrashDuringStart(t *testing.T) {
 	dir, api, web := goProject(t, map[string]string{"WORKER_ENV": "- env: CRASH=1\n"})
-	up, out := startUpUntil(t, dir, testkit.NewGroup(), "worker     stopped")
-	text := waitOut(t, out, "web        ready", "the queue name is missing")
+	up, out := upkit.StartUpUntil(t, dir, testkit.NewGroup(), "worker     stopped")
+	text := upkit.WaitOut(t, out, "web        ready", "the queue name is missing")
 	if !strings.Contains(text, "The other parts keep running") || !checks.Listening("127.0.0.1:"+strconv.Itoa(api)) {
 		t.Errorf("api and web should keep running:\n%s", text)
 	}
-	if left := stopUp(t, up, up.Process.Pid, api, web); left != nil {
+	if left := upkit.StopUp(t, up, up.Process.Pid, api, web); left != nil {
 		t.Errorf("left behind: %v", left)
 	}
 }
@@ -125,24 +126,24 @@ func TestProveCrashDuringStart(t *testing.T) {
 func TestProveSlowDependency(t *testing.T) {
 	t.Run("ready in time", func(t *testing.T) {
 		dir, api, web := goProject(t, map[string]string{"API_ENV": "- env: DELAY=4s\n"})
-		up, out := startUpUntil(t, dir, testkit.NewGroup(), "web        ready")
+		up, out := upkit.StartUpUntil(t, dir, testkit.NewGroup(), "web        ready")
 		text, _ := out.Snapshot()
 		if s := string(text); strings.Index(s, "api        ready") > strings.Index(s, "web        run") {
 			t.Errorf("web didn't wait for api:\n%s", s)
 		}
-		if left := stopUp(t, up, up.Process.Pid, api, web); left != nil {
+		if left := upkit.StopUp(t, up, up.Process.Pid, api, web); left != nil {
 			t.Errorf("left behind: %v", left)
 		}
 	})
 	t.Run("not ready within the limit", func(t *testing.T) {
 		t.Setenv("UNBOTCH_WAIT_LIMIT", "2s")
 		dir, api, web := goProject(t, map[string]string{"API_ENV": "- env: DELAY=10s\n"})
-		up, out := startUpUntil(t, dir, testkit.NewGroup(), "web        ready")
-		text := waitOut(t, out, "api still isn't ready after 2s (port "+strconv.Itoa(api)+" doesn't answer). Starting web anyway")
+		up, out := upkit.StartUpUntil(t, dir, testkit.NewGroup(), "web        ready")
+		text := upkit.WaitOut(t, out, "api still isn't ready after 2s (port "+strconv.Itoa(api)+" doesn't answer). Starting web anyway")
 		if ready := strings.Index(text, "api        ready"); ready >= 0 && ready < strings.Index(text, "Starting web anyway") {
 			t.Errorf("web should start before api is ready:\n%s", text)
 		}
-		if left := stopUp(t, up, up.Process.Pid, api, web); left != nil {
+		if left := upkit.StopUp(t, up, up.Process.Pid, api, web); left != nil {
 			t.Errorf("left behind: %v", left)
 		}
 	})
@@ -154,12 +155,12 @@ func TestProveTwoPartsOnePort(t *testing.T) {
 	}
 	p := testkit.FreePort(t)
 	dir := copyProject(t, "goservices", map[string]string{"API": strconv.Itoa(p), "WEB": strconv.Itoa(p)})
-	up, out := startUpUntil(t, dir, testkit.NewGroup(), "api        ready")
-	text := waitOut(t, out, "api wants port "+strconv.Itoa(p)+" too")
+	up, out := upkit.StartUpUntil(t, dir, testkit.NewGroup(), "api        ready")
+	text := upkit.WaitOut(t, out, "api wants port "+strconv.Itoa(p)+" too")
 	if strings.Contains(text, "web        run") {
 		t.Errorf("web shouldn't run:\n%s", text)
 	}
-	if left := stopUp(t, up, up.Process.Pid, p); left != nil {
+	if left := upkit.StopUp(t, up, up.Process.Pid, p); left != nil {
 		t.Errorf("left behind: %v", left)
 	}
 }
@@ -176,7 +177,7 @@ func expressVite(t *testing.T) (dir string, server, client int) {
 
 func TestProveExpressVite(t *testing.T) {
 	dir, server, client := expressVite(t)
-	up, out := startUpLong(t, dir, "client     ready")
+	up, out := upkit.StartUpLong(t, dir, "client     ready")
 	r, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/api/hello", client))
 	if err != nil {
 		t.Fatal(err)
@@ -190,7 +191,7 @@ func TestProveExpressVite(t *testing.T) {
 	if s := string(text); strings.Index(s, "server     ready") > strings.Index(s, "client     run") {
 		t.Errorf("client started before server was ready:\n%s", s)
 	}
-	if left := stopUp(t, up, up.Process.Pid, server, client); left != nil {
+	if left := upkit.StopUp(t, up, up.Process.Pid, server, client); left != nil {
 		t.Errorf("left behind: %v", left)
 	}
 }
@@ -206,7 +207,7 @@ func TestProveSoak(t *testing.T) {
 		clean := 0
 		for i := 1; i <= n; i++ {
 			var out checks.Tail
-			c := newUpCmd(dir, &out)
+			c := upkit.NewUpCmd(dir, &out)
 			if err := c.Start(); err != nil {
 				t.Fatal(err)
 			}
@@ -216,7 +217,7 @@ func TestProveSoak(t *testing.T) {
 				ready = strings.Contains(string(b), last)
 				time.Sleep(100 * time.Millisecond)
 			}
-			left := stopUp(t, c, c.Process.Pid, ports...)
+			left := upkit.StopUp(t, c, c.Process.Pid, ports...)
 			if ready && left == nil {
 				clean++
 			} else {

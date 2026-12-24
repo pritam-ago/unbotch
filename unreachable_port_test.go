@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // The compose file publishes redis on 6399, the app wants 6380: started, the app couldn't reach
@@ -15,9 +16,9 @@ import (
 func TestComposePortTheAppCantReach(t *testing.T) {
 	state := fakeDocker(t)
 	app, pub := testkit.FreePort(t), testkit.FreePort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n",
+	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n",
 		map[string]string{"docker-compose.yml": "services:\n  cache:\n    image: redis:7\n    ports:\n      - \"" + strconv.Itoa(pub) + ":6379\"\n"})
-	typed(t, key("y\n"))
+	upkit.Typed(t, upkit.Key("y\n"))
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	for _, w := range []string{
 		"cache publishes port " + strconv.Itoa(pub) + ", but the app expects " + strconv.Itoa(app),
@@ -38,9 +39,9 @@ func TestComposePortTheAppCantReach(t *testing.T) {
 func TestComposeNoPortTheAppCantReach(t *testing.T) {
 	state := fakeDocker(t)
 	app := testkit.FreePort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n",
+	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n",
 		map[string]string{"docker-compose.yml": "services:\n  cache:\n    image: redis:7\n"})
-	typed(t, key("y\n"))
+	upkit.Typed(t, upkit.Key("y\n"))
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if !strings.Contains(out, "cache publishes no port") || !strings.Contains(out, "so unbotch won't start it") {
 		t.Errorf("say it can't be reached:\n%s", out)

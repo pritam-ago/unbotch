@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // Every check has three answers: yes, no, and "couldn't check". The third must never be told
@@ -23,9 +24,9 @@ func TestReadyWithTheOlderTool(t *testing.T) {
 	serviceWait = 4 * time.Second
 	defer func() { serviceWait = old }()
 	os.WriteFile(filepath.Join(state, "missing"), []byte("mongosh"), 0o644)
-	parts := shopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(testkit.FreePort(t))+"/x\n",
+	parts := upkit.ShopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(testkit.FreePort(t))+"/x\n",
 		map[string]string{"docker-compose.yml": "services:\n  mongo:\n    image: mongo:4.2\n    ports:\n      - \"${MONGO_PORT:-27017}:27017\"\n"})
-	typed(t, key("y\n"))
+	upkit.Typed(t, upkit.Key("y\n"))
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if !strings.Contains(out, "mongo is ready") || strings.Contains(out, "isn't ready") {
 		t.Errorf("the old mongo shell answers, so it's ready:\n%s", out)
@@ -45,9 +46,9 @@ func TestReadyByThePortWhenNoTool(t *testing.T) {
 	os.WriteFile(filepath.Join(state, "missing"), []byte("mongosh mongo"), 0o644)
 	port := testkit.FreePort(t)
 	listenOnceStarted(t, state, port)
-	parts := shopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(port)+"/x\n",
+	parts := upkit.ShopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(port)+"/x\n",
 		map[string]string{"docker-compose.yml": "services:\n  mongo:\n    image: mongo:4.2\n    ports:\n      - \"${MONGO_PORT:-27017}:27017\"\n"})
-	typed(t, key("y\n"))
+	upkit.Typed(t, upkit.Key("y\n"))
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if !strings.Contains(out, "mongo answers on port "+strconv.Itoa(port)) || !strings.Contains(out, "no mongosh or mongo") ||
 		strings.Contains(out, "isn't ready") {
@@ -63,9 +64,9 @@ func TestNotReadyWhenNoToolAndNoPort(t *testing.T) {
 	defer func() { serviceWait = old }()
 	os.WriteFile(filepath.Join(state, "missing"), []byte("mongosh mongo"), 0o644)
 	port := testkit.FreePort(t)
-	parts := shopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(port)+"/x\n",
+	parts := upkit.ShopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(port)+"/x\n",
 		map[string]string{"docker-compose.yml": "services:\n  mongo:\n    image: mongo:4.2\n    ports:\n      - \"${MONGO_PORT:-27017}:27017\"\n"})
-	typed(t, key("y\n"))
+	upkit.Typed(t, upkit.Key("y\n"))
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if !strings.Contains(out, "mongo doesn't answer on port "+strconv.Itoa(port)) || !strings.Contains(out, "no mongosh or mongo") {
 		t.Errorf("what was tried, and why only the port:\n%s", out)
@@ -87,8 +88,8 @@ func TestLoginCouldntCheck(t *testing.T) {
 			os.WriteFile(filepath.Join(state, c.file), []byte(c.content), 0o644)
 			port := testkit.FreePort(t)
 			listenOnceStarted(t, state, port)
-			parts := shopParts(t, "MONGODB_URI=mongodb://admin:hunter2@127.0.0.1:"+strconv.Itoa(port)+"/x\n", nil)
-			typed(t, key("y\n"))
+			parts := upkit.ShopParts(t, "MONGODB_URI=mongodb://admin:hunter2@127.0.0.1:"+strconv.Itoa(port)+"/x\n", nil)
+			upkit.Typed(t, upkit.Key("y\n"))
 			out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 			if !strings.Contains(out, c.want) || strings.Contains(out, "refuses the login") || strings.Contains(out, "docker volume rm") {
 				t.Errorf("want %q, and no wrong login, no advice to delete data:\n%s", c.want, out)
@@ -127,11 +128,11 @@ func TestUnknownBeforeIsLeftRunning(t *testing.T) {
 	os.WriteFile(filepath.Join(state, "containers", "shop-mongo-1.port"), []byte("0"), 0o644)
 	os.WriteFile(filepath.Join(state, "psfail"), []byte("2"), 0o644)
 	port := testkit.FreePort(t)
-	parts := shopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(port)+"/x\n",
+	parts := upkit.ShopParts(t, "MONGODB_URI=mongodb://127.0.0.1:"+strconv.Itoa(port)+"/x\n",
 		map[string]string{"docker-compose.yml": "services:\n  mongo:\n    image: mongo:7\n    ports:\n      - \"" + strconv.Itoa(port) + ":27017\"\n"})
 	os.WriteFile(filepath.Join(state, "containers", "shop-mongo-1.port"), []byte(strconv.Itoa(port)), 0o644)
 	os.WriteFile(filepath.Join(state, "containers", "shop-mongo-1.target"), []byte("27017"), 0o644)
-	typed(t, key("y\n"))
+	upkit.Typed(t, upkit.Key("y\n"))
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if strings.Contains(testkit.DockerCalls(t, state), "stop") {
 		t.Errorf("it may have been running before: never stopped:\n%s\n%s", out, testkit.DockerCalls(t, state))

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // What unbotch up's checks say, followed as written where there's no warning beside it, must
@@ -21,12 +22,12 @@ func TestRealAdviceKeepsExisting(t *testing.T) {
 		t.Fatal("Docker isn't running on this CI runner")
 	}
 	have, want := testkit.FreePort(t), testkit.FreePort(t)
-	root, parts, dc := realCompose(t, "advice", testkit.KeepCompose(have), want)
+	root, parts, dc := upkit.RealCompose(t, "advice", testkit.KeepCompose(have), want)
 	dc("up", "-d")
 	cache := dc("ps", "-a", "-q", "cache")
 	dc("exec", "cache", "sh", "-c", "echo kept > /marker")
 	dc("stop")
-	withInput(t, "")
+	upkit.WithInput(t, "")
 	out := testkit.CaptureStderr(t, func() { checkPart(parts[0], parts, map[int]string{}) })
 	t.Logf("the checks said:\n%s", out)
 	lines := strings.Split(out, "\n")

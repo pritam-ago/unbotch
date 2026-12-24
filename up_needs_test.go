@@ -8,6 +8,7 @@ import (
 
 	"github.com/pritam-ago/unbotch/internal/plan"
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // unbotch up's check lists what a part needs, says where the app and compose disagree, and
@@ -21,7 +22,7 @@ func TestUpCheckNeeds(t *testing.T) {
 	defer holder.Close()
 	p := &plan.UpPart{Part: &plan.Part{Name: "server", Folder: "server", Run: "node server.js", Port: testkit.FreePort(t), Needs: []string{"mongodb"}},
 		Kind: "node", Dir: filepath.Join(root, "server"), Root: root}
-	withInput(t, "")
+	upkit.WithInput(t, "")
 	var why string
 	out := testkit.CaptureStderr(t, func() { why = checkPart(p, []*plan.UpPart{p}, map[int]string{}) })
 	for _, w := range []string{"needs", "MongoDB on port " + strconv.Itoa(mongo), "docker-compose.yml:15", "MONGO_PORT=" + strconv.Itoa(mongo),

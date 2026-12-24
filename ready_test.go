@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/pritam-ago/unbotch/internal/testkit"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 // portCompose: cache listens on 7000 inside its container, published on the app's port; it
@@ -26,8 +27,8 @@ func TestComposeReadyOnTheContainersOwnPort(t *testing.T) {
 	serviceWait = 15 * time.Second
 	defer func() { serviceWait = old }()
 	app := testkit.FreePort(t)
-	parts := shopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n", map[string]string{"docker-compose.yml": portCompose(app)})
-	typed(t, key("y\n"))
+	parts := upkit.ShopParts(t, "REDIS_URL=redis://127.0.0.1:"+strconv.Itoa(app)+"\n", map[string]string{"docker-compose.yml": portCompose(app)})
+	upkit.Typed(t, upkit.Key("y\n"))
 	start := time.Now()
 	out := testkit.CaptureStderr(t, func() { stopServices(startServices(parts[0].Root, "shop", parts)) })
 	if took := time.Since(start); took > 5*time.Second {

