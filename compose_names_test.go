@@ -47,7 +47,7 @@ func TestDiagnoseComposeServiceName(t *testing.T) {
 			".env":               "MONGO_URI=mongodb://mongo:27017/shop\n",
 			"server.js":          "require('mongoose').connect(process.env.MONGO_URI)\n",
 		})
-		t.Chdir(dir)
+		inDir(t, dir)
 		s := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: out}))
 		for _, w := range []string{"mongo is a service in docker-compose.yml: that name only works inside Docker's network",
 			"MONGO_URI=mongodb://localhost:27018/shop"} {

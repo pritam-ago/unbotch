@@ -43,7 +43,7 @@ func TestPathFromEnvNamesTheSetting(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := setup(t, map[string]string{".env": c.env, "server.js": "x"})
-			t.Chdir(dir)
+			inDir(t, dir)
 			s := diagText(diagnose(&Target{Lang: "node", Cmd: []string{"node", "server.js"}}, &Result{exit: 1, out: c.out}))
 			if !strings.Contains(s, c.want) {
 				t.Errorf("want %q:\n%s", c.want, s)
