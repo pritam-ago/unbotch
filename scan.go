@@ -132,25 +132,6 @@ func grepIn(root, dir string, depth int, exts []string, re *regexp.Regexp) (stri
 
 var testFile = regexp.MustCompile(`_test\.go$|\.(?:test|spec)\.[jt]sx?$|^test_.*\.py$|_test\.py$`)
 
-func containsInt(s []int, n int) bool {
-	for _, x := range s {
-		if x == n {
-			return true
-		}
-	}
-	return false
-}
-
-// sortedKeys gives a map's keys in order: Go's map order changes between runs, and a plan must not.
-func sortedKeys(m map[string]string) []string {
-	var ks []string
-	for k := range m {
-		ks = append(ks, k)
-	}
-	sort.Strings(ks)
-	return ks
-}
-
 func partName(dir, fallback string) string {
 	if dir == "." {
 		if fallback != "" {

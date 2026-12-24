@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -136,27 +135,6 @@ func docker(env []string, args ...string) (string, error) {
 func dockerCtx(parent context.Context, env []string, args ...string) (string, error) {
 	return dockerWithin(parent, 5*time.Minute, env, args...)
 }
-
-func dockerWithin(parent context.Context, limit time.Duration, env []string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(parent, limit)
-	defer cancel()
-	c := exec.CommandContext(ctx, "docker", args...)
-	c.Env = append(os.Environ(), env...)
-	var stdout, stderr bytes.Buffer
-	c.Stdout, c.Stderr = &stdout, &stderr
-	if err := c.Run(); err != nil {
-		return strings.TrimSpace(stdout.String()), &dockerErr{err: err, text: strings.TrimSpace(stderr.String() + "\n" + stdout.String())}
-	}
-	return strings.TrimSpace(stdout.String()), nil
-}
-
-// dockerErr is a failed docker command, with what it printed.
-type dockerErr struct {
-	err  error
-	text string
-}
-
-func (e *dockerErr) Error() string { return e.err.Error() }
 
 // failText is what a failed docker command printed, for the user.
 func failText(out string, err error) string {

@@ -45,3 +45,12 @@ func consoleUTF8() bool {
 	cp, _, _ := getConsoleOutputCP.Call()
 	return cp == 65001
 }
+
+var (
+	kernel32       = syscall.NewLazyDLL("kernel32.dll")
+	createJob      = kernel32.NewProc("CreateJobObjectW")
+	setJobInfo     = kernel32.NewProc("SetInformationJobObject")
+	assignJob      = kernel32.NewProc("AssignProcessToJobObject")
+	jobHandle      uintptr // kept open for the life of the process, on purpose
+	killOnJobClose uint32  = 0x2000
+)

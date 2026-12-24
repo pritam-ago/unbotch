@@ -16,10 +16,6 @@ var envSampleName = regexp.MustCompile(`(?i)^(?:\.env(?:\.[\w-]+)*\.(?:example|s
 // envSample is a sample file and the .env it stands for, beside it.
 type envSample struct{ sample, target string }
 
-// notTheApp are folders that hold someone else's code, or what a build made.
-var notTheApp = map[string]bool{"node_modules": true, ".git": true, "dist": true, "build": true, ".next": true,
-	"vendor": true, "venv": true, ".venv": true, "coverage": true, "out": true}
-
 // envSamplesNear finds the sample .env files for a program in dir: in dir, in the folders just
 // below it (a root script that runs backend/ and frontend/), and if neither has one, in the
 // folder above.
@@ -138,4 +134,19 @@ func envFileRule(t *Target, r *Result) *Diagnosis {
 	}
 	d.advise("create %s with the settings the app needs (NAME=value, one a line)", file)
 	return d
+}
+
+// copyNew copies a file to a path that must not exist yet.
+func copyNew(from, to string) error {
+	b, err := os.ReadFile(from)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	_, err = f.Write(b)
+	return err
 }

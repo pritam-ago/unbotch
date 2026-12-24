@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"regexp"
 	"strings"
 )
@@ -64,13 +63,4 @@ func buildFailed(out string) *Diagnosis {
 	}
 	d.advise("fix it in the code: the dev server builds again when you save. This one I can only explain, not fix")
 	return d
-}
-
-// stopTree ends a program we started, with everything it started, so it can run again.
-func stopTree(root int) {
-	for pid := range procTree(root) {
-		if p, err := os.FindProcess(pid); err == nil && pid != os.Getpid() {
-			p.Kill()
-		}
-	}
 }

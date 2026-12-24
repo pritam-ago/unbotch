@@ -186,17 +186,6 @@ func composeFor(svcs []composeSvc, n need) (composeSvc, bool) {
 	return best, score >= 0
 }
 
-// portFor is the port of c that serves kind: its usual one, or its only one.
-func (c composeSvc) portFor(kind string) (composePort, bool) {
-	usual, _ := strconv.Atoi(servicePort[kind])
-	for _, p := range c.Ports {
-		if p.Target == usual || len(c.Ports) == 1 {
-			return p, true
-		}
-	}
-	return composePort{}, false
-}
-
 func (s svcStart) svc(name string) (composeSvc, bool) {
 	for _, c := range s.svcs {
 		if c.Name == name {

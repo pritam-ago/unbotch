@@ -3,22 +3,12 @@ package main
 import (
 	"fmt"
 	"os/exec"
-	"syscall"
 	"unsafe"
 )
 
 // On Windows, unbotch up puts itself in a job object that kills every process in it when its
 // last handle closes. Children join the job by themselves, so if unbotch up is killed, the
 // programs it started, and theirs, stop too.
-
-var (
-	kernel32       = syscall.NewLazyDLL("kernel32.dll")
-	createJob      = kernel32.NewProc("CreateJobObjectW")
-	setJobInfo     = kernel32.NewProc("SetInformationJobObject")
-	assignJob      = kernel32.NewProc("AssignProcessToJobObject")
-	jobHandle      uintptr // kept open for the life of the process, on purpose
-	killOnJobClose uint32  = 0x2000
-)
 
 // JOBOBJECT_EXTENDED_LIMIT_INFORMATION, as Windows lays it out on 64-bit systems.
 type jobLimits struct {

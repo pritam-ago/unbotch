@@ -19,13 +19,13 @@ const reportFile, reportHead = "unbotch-report.md", "# unbotch report"
 
 // report runs the program once, diagnoses it without fixing anything, and writes a report
 // the user can share. It never sends it anywhere.
-func (t *Target) report() int {
+func report(t *Target, version string) int {
 	if b, err := os.ReadFile(reportFile); err == nil && !bytes.HasPrefix(b, []byte(reportHead)) {
 		say(red("unbotch: ") + reportFile + " is already here and unbotch didn't write it, so I left it alone")
 		return 2
 	}
 	say(dim("> " + t.String()))
-	r := t.run()
+	r := run(t)
 	var d *Diagnosis
 	if !r.ok() {
 		d = diagnose(t, r)
@@ -38,7 +38,7 @@ func (t *Target) report() int {
 			env[k] = v
 		}
 	}
-	text, n := redact(reportText(t, r, d), env)
+	text, n := redact(reportText(t, r, d, version), env)
 	text += fmt.Sprintf("\n## Removed\n\n- %d values from .env files and secret environment variables\n- %d passwords in URLs\n"+
 		"- %d tokens, keys and other secrets\n- %d names, emails and home folders\n", n.env, n.urls, n.secrets, n.names)
 	if err := os.WriteFile(reportFile, []byte(text), 0o644); err != nil {
@@ -75,7 +75,7 @@ func toolVersion(tool string) string {
 	return ""
 }
 
-func reportText(t *Target, r *Result, d *Diagnosis) string {
+func reportText(t *Target, r *Result, d *Diagnosis, version string) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\nMade by unbotch %s on %s. Secrets and personal details were taken out (counted at the end).\n"+
 		"unbotch never sends this anywhere: share it yourself if you want help.\n\n## System\n\n- %s %s\n",

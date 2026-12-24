@@ -10,16 +10,6 @@ import (
 // unbotch up starts a project: it reads RUN.md (or scans the folder), checks, installs,
 // builds, tests and runs each part, in the order "after" asks for. Node and Go parts only.
 
-// upPart is a part of the plan as unbotch up sees it.
-type upPart struct {
-	*Part
-	kind     string   // "node" or "go"
-	dir      string   // the part's folder, absolute
-	root     string   // the project's folder, where RUN.md is
-	warnings int      // what its check warned about
-	found    []string // causes its steps already found, like a pinned Node version
-}
-
 // loadPlan reads RUN.md, or scans the folder when there's none. text is what trust is about.
 func loadPlan(root string) (pl *Plan, text, source string, errs []error) {
 	if b, err := os.ReadFile(filepath.Join(root, "RUN.md")); err == nil {

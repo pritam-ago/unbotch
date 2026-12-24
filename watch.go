@@ -18,7 +18,7 @@ import (
 // setting the program says is missing when .env has a value for it; and problems the
 // program reports while it keeps running, once per cause. It returns the last of those
 // that has a fix; with -y and a safe fix it stops the program for it, and says restart.
-func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) (live *Diagnosis, restart bool) {
+func watch(t *Target, pid int, buf *tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) (live *Diagnosis, restart bool) {
 	env := parseEnvFile(".env")
 	start := time.Now()
 	var seen int64
@@ -38,7 +38,7 @@ func (t *Target) watch(pid int, buf *tail, done <-chan struct{}, w io.Writer, st
 			from = bytes.LastIndexByte(b[:from], '\n') + 1   // from the start of its first line
 			seen = n
 			if !hinted && len(env) > 0 {
-				if h := t.envHint(string(b[from:]), env); h != "" {
+				if h := envHint(t, string(b[from:]), env); h != "" {
 					hinted = true
 					fmt.Fprintln(w, yellow("hint: ")+h)
 				}
@@ -114,7 +114,7 @@ func linesBefore(b []byte, from, n int) string {
 
 // envHint names settings the output says are missing that .env has a value for.
 // It never shows a value.
-func (t *Target) envHint(out string, env map[string]string) string {
+func envHint(t *Target, out string, env map[string]string) string {
 	var names []string
 	for _, l := range strings.Split(out, "\n") {
 		if !missingHint.MatchString(l) {
@@ -197,18 +197,4 @@ func linuxPorts(pids map[int]bool) []int {
 		}
 	}
 	return ports
-}
-
-// descendants gives root and every process below it. ok, if set, can refuse a child.
-func descendants(root int, parent map[int]int, ok func(child, parent int) bool) map[int]bool {
-	tree := map[int]bool{root: true}
-	for grew := true; grew; {
-		grew = false
-		for c, p := range parent {
-			if tree[p] && !tree[c] && (ok == nil || ok(c, p)) {
-				tree[c], grew = true, true
-			}
-		}
-	}
-	return tree
 }

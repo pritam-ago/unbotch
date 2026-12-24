@@ -586,52 +586,6 @@ func shortPort(s string, env map[string]string, line int) (composePort, bool) {
 	return p, p.Target > 0
 }
 
-// portMismatches says where the app and a compose file disagree on a service's port, naming
-// both files and lines. When a variable sets the compose port, it gives the .env line to add.
-// It never edits a file.
-func portMismatches(root, dir string, ns []need) []string {
-	var out []string
-	files := composeFiles(root, dir)
-	for _, n := range ns {
-		if n.Remote || n.From == "package" || n.From == "" {
-			continue
-		}
-		usual, _ := strconv.Atoi(servicePort[n.Service])
-	files:
-		for _, f := range files {
-			for _, s := range readCompose(f) {
-				if s.Service != n.Service {
-					continue
-				}
-				for _, p := range s.Ports {
-					if p.Target != usual && len(s.Ports) > 1 {
-						continue
-					}
-					if p.Published == n.Port {
-						break files // they agree
-					}
-					cf := filepath.ToSlash(relTo(root, f))
-					msg := fmt.Sprintf("%s expects %s on port %d (%s), but %s:%d publishes it on %d.",
-						filepath.Base(filepath.Join(root, dir)), serviceLabel(n.Service), n.Port, n.From, cf, p.Line, p.Published)
-					if dir == "." || dir == "" {
-						msg = fmt.Sprintf("this app expects %s on port %d (%s), but %s:%d publishes it on %d.",
-							serviceLabel(n.Service), n.Port, n.From, cf, p.Line, p.Published)
-					}
-					if fix := composePortFix(root, f, p, n.Port); fix != "" {
-						msg += " " + fix + "."
-					} else {
-						msg += fmt.Sprintf(" Change one of them so they match.")
-					}
-					msg += replacedByPortChange(f, s.Name, p, n)
-					out = append(out, msg)
-					break files
-				}
-			}
-		}
-	}
-	return out
-}
-
 // composePortFix says how to make a compose file publish p on port instead, when a variable sets
 // it: the line to add or change, and where. "" when the port is written in the file itself.
 func composePortFix(root, f string, p composePort, port int) string {
@@ -741,26 +695,17 @@ func needsOf(p *upPart, all []*upPart) []need {
 	return ns
 }
 
-// replacedByPortChange warns, beside advice to change a compose port, that the next docker
-// compose up then replaces the service's container if it exists, and gives the way that keeps
-// it. When Docker can't be asked, it says so as a possibility.
-func replacedByPortChange(file, name string, p composePort, n need) string {
-	keep := fmt.Sprintf("use port %d in the app instead", p.Published)
-	if n.From != "" && n.From != "package" {
-		keep = fmt.Sprintf("use port %d in the app instead (%s)", p.Published, n.From)
+var serviceNames = map[string]string{"postgres": "PostgreSQL", "mysql": "MySQL", "redis": "Redis", "mongodb": "MongoDB",
+	"rabbitmq": "RabbitMQ", "kafka": "Kafka", "elasticsearch": "Elasticsearch", "nats": "NATS",
+	"s3": "MinIO/S3 storage", "mail": "Mailpit/MailHog (mail)", "memcached": "Memcached", "meilisearch": "Meilisearch"}
+
+// portFor is the port of c that serves kind: its usual one, or its only one.
+func (c composeSvc) portFor(kind string) (composePort, bool) {
+	usual, _ := strconv.Atoi(servicePort[kind])
+	for _, p := range c.Ports {
+		if p.Target == usual || len(c.Ports) == 1 {
+			return p, true
+		}
 	}
-	id, ports, known := existingContainer(file, name, p.Target)
-	switch {
-	case !known:
-		return fmt.Sprintf(" Warning: if %s already exists in Docker, the next docker compose up after that change replaces it, deleting what it keeps outside a volume; to keep it as it is, %s.", name, keep)
-	case id == "":
-		return ""
-	}
-	on := ""
-	if len(ports) > 0 {
-		on = fmt.Sprintf(" on port %d", ports[0])
-		keep = strings.Replace(keep, strconv.Itoa(p.Published), strconv.Itoa(ports[0]), 1)
-	}
-	return fmt.Sprintf(" But %s already exists in Docker%s: after that change, the next docker compose up replaces it. %s To keep it as it is, %s.",
-		name, on, keptOnRecreate(name, id), keep)
+	return composePort{}, false
 }

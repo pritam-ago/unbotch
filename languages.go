@@ -379,8 +379,6 @@ func goRules(t *Target, r *Result) *Diagnosis {
 	return nil
 }
 
-func atoi(s string) int { n := 0; fmt.Sscan(s, &n); return n }
-
 var goStd = map[string]string{"fmt": "fmt", "os": "os", "strings": "strings", "strconv": "strconv", "errors": "errors",
 	"time": "time", "sync": "sync", "log": "log", "http": "net/http", "json": "encoding/json", "io": "io", "bufio": "bufio",
 	"context": "context", "math": "math", "rand": "math/rand", "sort": "sort", "filepath": "path/filepath", "net": "net",
@@ -542,15 +540,6 @@ func cRules(t *Target, r *Result) *Diagnosis {
 		return d
 	}
 	return crashed(t, r)
-}
-
-func contains(s []string, x string) bool {
-	for _, v := range s {
-		if filepath.Clean(v) == filepath.Clean(x) {
-			return true
-		}
-	}
-	return false
 }
 
 var memBug = map[string]string{

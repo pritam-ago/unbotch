@@ -2,42 +2,11 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 )
-
-// upSay prints one short line for a part's step.
-func upSay(p *upPart, step, msg string) {
-	mark := ""
-	if theme.depth != depthNone { // marks come with colour, so a verdict never rests on colour alone
-		mark = stepMark(step, msg)
-	}
-	say(partLabel(p.Name, 10) + " " + dim(fmt.Sprintf("%-8s", step)) + " " + mark + msg)
-}
-
-// stepMark is a check mark or a cross, and a space, for the steps that end well or badly.
-func stepMark(step, msg string) string {
-	plain := ansi.ReplaceAllString(msg, "")
-	switch {
-	case step == "ready" && !strings.Contains(plain, "isn't connected"), step == "check" && plain == "ok",
-		strings.HasPrefix(plain, "passed"):
-		return markOK() + " "
-	case step == "skipped", step == "stopped" && !strings.HasPrefix(plain, "exit 0"),
-		strings.Contains(plain, "failed"), strings.Contains(plain, "isn't connected"):
-		return markBad() + " "
-	}
-	return ""
-}
-
-// warn prints a warning from a part's check, and counts it.
-func (p *upPart) warn(msg string) {
-	upSay(p, "check", msg)
-	p.warnings++
-}
 
 // checkSummary is the check line after the checks: ok, or how many warnings.
 func checkSummary(warnings int) string {
@@ -181,58 +150,6 @@ func emptyInBoth(env, example string) []string {
 	}
 	sort.Strings(names)
 	return names
-}
-
-// copyNew copies a file to a path that must not exist yet.
-func copyNew(from, to string) error {
-	b, err := os.ReadFile(from)
-	if err != nil {
-		return err
-	}
-	f, err := os.OpenFile(to, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = f.Write(b)
-	return err
-}
-
-var serviceNames = map[string]string{"postgres": "PostgreSQL", "mysql": "MySQL", "redis": "Redis", "mongodb": "MongoDB",
-	"rabbitmq": "RabbitMQ", "kafka": "Kafka", "elasticsearch": "Elasticsearch", "nats": "NATS",
-	"s3": "MinIO/S3 storage", "mail": "Mailpit/MailHog (mail)", "memcached": "Memcached", "meilisearch": "Meilisearch"}
-
-// howToStart says how to start a service a part needs. unbotch doesn't start it. A compose
-// command it gives never replaces a container that exists: --no-recreate starts it as it is.
-// One that exists on another port than the app expects can't help as it is: that's said, with
-// the ways on, and the warning beside the one that loses data.
-func howToStart(dir string, n need) string {
-	service := n.Service
-	for d := dir; ; d = filepath.Dir(d) {
-		for _, f := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
-			file := filepath.Join(d, f)
-			c, ok := composeFor(readCompose(file), n)
-			if !ok {
-				continue
-			}
-			p, hasPort := c.portFor(service)
-			if id, ports, known := existingContainer(file, c.Name, p.Target); known && id != "" && hasPort && n.Port != 0 && !containsInt(ports, n.Port) {
-				return svcStart{file: file}.cantUse(d, c, p, n, id, ports)
-			}
-			return "Start it with: docker compose up -d --no-recreate " + c.Name + " (in " + d + "; --no-recreate starts a container that exists as it is)"
-		}
-		if filepath.Dir(d) == d {
-			break
-		}
-	}
-	name := serviceNames[service]
-	switch runtime.GOOS {
-	case "windows":
-		return "Start your " + name + " service (services.msc), or run it in Docker"
-	case "darwin":
-		return "Start it, for example: brew services start " + service
-	}
-	return "Start it, for example: sudo systemctl start " + service
 }
 
 // fixBusyPort offers what plain unbotch offers for a busy port: another port, if it's the
