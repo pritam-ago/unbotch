@@ -262,3 +262,9 @@ func TestUpEmptyEnvValues(t *testing.T) {
 		t.Errorf("nothing empty, nothing to wait for: %q", q.Waited)
 	}
 }
+
+func TestDenoPartKind(t *testing.T) {
+	if got := partKind(&plan.Part{Run: "deno task dev"}); got != "node" {
+		t.Errorf("kind = %q", got)
+	}
+}

@@ -272,3 +272,25 @@ func TestScanPureLibrary(t *testing.T) {
 		t.Errorf("%s\n%v", pl.RunMD(), pl.Libraries)
 	}
 }
+
+func TestScanDeno(t *testing.T) {
+	pl := ScanProject(testkit.Setup(t, map[string]string{
+		"api/deno.json":    `{"tasks":{"start":"deno run main.ts","dev":"deno run --watch main.ts"}}`,
+		"api/package.json": `{"scripts":{"start":"node old.js"}}`,
+		"web/deno.jsonc": `{
+ // Don't interpret comment markers inside a string.
+ "imports":{"app":"https://example.org/a/*b*/"},
+ "tasks": { /* default */ "start":{"command":"deno run web.ts"}, },
+ }`,
+		"lib/deno.json":  `{"tasks":{"test":"deno test","dev":" "}}`,
+		"bad/deno.jsonc": `{"tasks":{"dev":"oops"} /*`,
+	}))
+	if len(pl.Parts) != 2 {
+		t.Fatalf("want only api and web:\n%s", pl.RunMD())
+	}
+	wantPart(t, partOf(t, pl, "api"), Part{Folder: "api", Run: "deno task dev"})
+	wantPart(t, partOf(t, pl, "web"), Part{Folder: "web", Run: "deno task start"})
+	if got := checks.LangOfCmd([]string{"deno", "task", "dev"}); got != "node" {
+		t.Errorf("language = %q", got)
+	}
+}

@@ -69,7 +69,7 @@ func LangOfCmd(a []string) string {
 	switch {
 	case strings.HasPrefix(n, "python"), n == "py", n == "flask", n == "uvicorn", n == "gunicorn", n == "pytest":
 		return "python"
-	case n == "node", n == "npm", n == "npx", n == "yarn", n == "pnpm", n == "bun", n == "tsx", n == "nodemon":
+	case n == "node", n == "npm", n == "npx", n == "yarn", n == "pnpm", n == "bun", n == "deno", n == "tsx", n == "nodemon":
 		return "node"
 	case n == "go":
 		return "go"

@@ -75,6 +75,9 @@ var devServer = regexp.MustCompile(`(?:^|[\s&;|(])(?:vite(?:\s+(?:dev|serve)\b|\
 var nodeTalksTo = regexp.MustCompile(`(?:localhost|127\.0\.0\.1):(\d{2,5})`)
 
 func scanNode(root, dir string) ([]*Part, bool) {
+	if p := scanDeno(root, dir); p != nil {
+		return []*Part{p}, false
+	}
 	pkg := ReadJSONPkg(filepath.Join(root, dir, "package.json"))
 	if pkg == nil {
 		return nil, false

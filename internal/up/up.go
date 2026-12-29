@@ -29,7 +29,7 @@ func loadPlan(root string) (pl *plan.Plan, text, source string, errs []error) {
 // partKind says whether unbotch up can run a part: by its run command.
 func partKind(p *plan.Part) string {
 	switch strings.ToLower(strings.Fields(p.Run + " x")[0]) {
-	case "npm", "npx", "yarn", "pnpm", "bun", "node":
+	case "npm", "npx", "yarn", "pnpm", "bun", "deno", "node":
 		return "node"
 	case "go":
 		return "go"
