@@ -2,7 +2,10 @@ package rules
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -17,6 +20,47 @@ var javaImport = map[string]string{"List": "java.util.List", "ArrayList": "java.
 	"Iterator": "java.util.Iterator", "Optional": "java.util.Optional", "File": "java.io.File", "IOException": "java.io.IOException",
 	"BufferedReader": "java.io.BufferedReader", "InputStreamReader": "java.io.InputStreamReader", "FileReader": "java.io.FileReader",
 	"Files": "java.nio.file.Files", "Path": "java.nio.file.Path", "Collectors": "java.util.stream.Collectors", "LocalDate": "java.time.LocalDate"}
+
+// wrapperRule: ./mvnw or ./gradlew is in the project but has no execute bit, as happens when a
+// repo was committed from Windows. It runs before notFound, which would call it not installed.
+func wrapperRule(t *Target, r *Result) *checks.Diagnosis {
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	path := ""
+	if len(t.Cmd) > 0 && (r.StartErr != nil || regexp.MustCompile(`(?i)permission denied`).MatchString(r.Out)) {
+		if base := filepath.Base(t.Cmd[0]); base == "mvnw" || base == "gradlew" {
+			path = t.Cmd[0]
+			if !strings.Contains(path, "/") {
+				path = "./" + path
+			}
+		}
+	}
+	if path == "" {
+		if m := checks.Find(`(?i)(?:^|[\s:'"])((?:\./)?(?:mvnw|gradlew))\b[^\n]*permission denied|permission denied[^\n]*\b((?:\./)?(?:mvnw|gradlew))\b`, r.Out); m != nil {
+			path = m[1] + m[2]
+			if !strings.Contains(path, "/") {
+				path = "./" + path
+			}
+		}
+	}
+	if path == "" {
+		return nil
+	}
+	st, err := os.Stat(path)
+	if err != nil || st.IsDir() || st.Mode().Perm()&0o111 != 0 {
+		return nil
+	}
+	name := filepath.Base(path)
+	d := &checks.Diagnosis{Cause: path + " exists but isn't executable, so the shell can't run it"}
+	d.Check("%s is here, with permissions %s and no execute bit", path, st.Mode().Perm())
+	d.Advise("this often happens when the repo was committed from Windows, where the execute bit isn't kept")
+	// Changing a file's mode is asked about first, even with -y, so the fix is not Safe.
+	d.Fixes = []checks.Fix{{Desc: "make " + path + " executable (chmod +x " + path + ")",
+		Keep:  "commit the mode so the next clone gets it executable: git update-index --chmod=+x " + name,
+		Apply: func() error { return os.Chmod(path, st.Mode().Perm()|0o111) }}}
+	return d
+}
 
 func javaRules(t *Target, r *Result) *checks.Diagnosis {
 	if m := checks.Find(`class file version (\d+)[\s\S]*?up to (\d+)`, r.Out); m != nil {

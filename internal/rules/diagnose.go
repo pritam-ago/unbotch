@@ -19,7 +19,7 @@ import (
 type rule func(t *Target, r *Result) *checks.Diagnosis
 
 func Diagnose(t *Target, r *Result) *checks.Diagnosis {
-	rules := []rule{notFound, watchLimit, npmScriptRule, portRule, envFileRule, envRule, mongooseUndefinedRule, composeNameRule, patternRules, ipv6Local, refused, dbRules, netRules, dockerRules}
+	rules := []rule{wrapperRule, notFound, watchLimit, npmScriptRule, portRule, envFileRule, envRule, mongooseUndefinedRule, composeNameRule, patternRules, ipv6Local, refused, dbRules, netRules, dockerRules}
 	switch t.Lang {
 	case "python":
 		rules = append(rules, pythonMore, pythonRules)
