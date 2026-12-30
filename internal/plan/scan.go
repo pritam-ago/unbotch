@@ -69,7 +69,7 @@ func projectDirs(root string) []string {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, p)
-		if scanSkip[e.Name()] || strings.HasPrefix(e.Name(), ".") || strings.Count(filepath.ToSlash(rel), "/") >= 3 ||
+		if templateFolder(root, rel, e.Name()) || scanSkip[e.Name()] || strings.HasPrefix(e.Name(), ".") || strings.Count(filepath.ToSlash(rel), "/") >= 3 ||
 			e.Name() == "deps" && ExistsIn(filepath.Dir(p), ".", "mix.exs") { // Elixir's packages
 			return filepath.SkipDir
 		}
@@ -77,6 +77,20 @@ func projectDirs(root string) []string {
 		return nil
 	})
 	return dirs
+}
+
+// templateFolder: a project generator's own files, with holes to fill in, aren't a project yet:
+// cookiecutter's {{cookiecutter.name}} folders, and a Gemfile or package.json with <% %> in it.
+func templateFolder(root, dir, name string) bool {
+	if strings.Contains(name, "{{") || strings.Contains(name, "<%") {
+		return true
+	}
+	for _, f := range []string{"Gemfile", "package.json", "pyproject.toml", "go.mod", "Cargo.toml", "composer.json", "pom.xml"} {
+		if s := readIn(root, dir, f); strings.Contains(s, "<%") && strings.Contains(s, "%>") {
+			return true
+		}
+	}
+	return false
 }
 
 var scanSkip = map[string]bool{"node_modules": true, "vendor": true, "venv": true, "env": true, "build": true, "dist": true,

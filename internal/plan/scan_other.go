@@ -135,6 +135,14 @@ func siblingBuild(root, dir, tool, pom string) string {
 		return ""
 	}
 	self := artifact(pom)
+	listed := false // Maven knows only the modules its pom.xml lists, and theirs
+	here, _ := filepath.Rel(filepath.Join(root, up), filepath.Join(root, dir))
+	for _, m := range regexp.MustCompile(`<module>\s*([\w./-]+)\s*</module>`).FindAllStringSubmatch(readIn(root, up, "pom.xml"), -1) {
+		listed = listed || filepath.ToSlash(filepath.Clean(m[1])) == filepath.ToSlash(here)
+	}
+	if !listed {
+		return ""
+	}
 	for _, m := range regexp.MustCompile(`<module>\s*([\w./-]+)\s*</module>`).FindAllStringSubmatch(readIn(root, up, "pom.xml"), -1) {
 		other := artifact(readIn(root, filepath.Join(up, m[1]), "pom.xml"))
 		if self == "" || other == "" || other == self || !regexp.MustCompile(`(?s)<dependency>(?:[^<]|<(?:/?groupId|artifactId)>)*<artifactId>\s*`+regexp.QuoteMeta(other)+`\s*</artifactId>`).MatchString(pom) {

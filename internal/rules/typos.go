@@ -65,8 +65,13 @@ func oneOff(a, b string) bool {
 		return false
 	}
 	switch {
-	case len(a) == len(b): // one letter changed
-		return true
+	case len(a) == len(b): // one letter changed, but PyQt5 is not a slip for PyQt6
+		for i := range a {
+			if a, b := strings.ToLower(a), strings.ToLower(b); a[i] != b[i] {
+				return !(isDigit(a[i]) && isDigit(b[i]))
+			}
+		}
+		return false
 	case len(a) < len(b): // one dropped
 		return true
 	}
@@ -78,6 +83,8 @@ func oneOff(a, b string) bool {
 	}
 	return false
 }
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
 
 // swapped says whether a and b differ only by two letters next to each other trading places.
 func swapped(a, b string) bool {

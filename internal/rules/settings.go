@@ -16,6 +16,8 @@ var (
 	joiRequired    = regexp.MustCompile(`"([A-Z][A-Z0-9_]*)" is required`)
 	pydanticHead   = regexp.MustCompile(`\d+ validation errors? for \w*(?i:settings|config|env)\w*\n`)
 	pydanticField  = regexp.MustCompile(`(?m)^(\w+)\n  Field required`)
+	setThese       = regexp.MustCompile(`(?m)^(?:\w*(?i:error): )?(?:Please s|S)et ((?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?:, and |, | and ))+[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b`)
+	listedRequired = regexp.MustCompile(`(?m)^\s*[-*•] ([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+): (?i:required|missing|not set)\b`)
 	saysNotSet     = regexp.MustCompile(`\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b['"]? (?:is required|is not set|isn't set|must be set|is missing|environment variable (?:is|must|not))`)
 )
 
@@ -39,8 +41,12 @@ func settingsRule(t *Target, r *Result) *checks.Diagnosis {
 	add(zodPath.FindAllStringSubmatch(out, -1))
 	add(classValidator.FindAllStringSubmatch(out, -1))
 	add(joiRequired.FindAllStringSubmatch(out, -1))
+	add(listedRequired.FindAllStringSubmatch(out, -1))
 	if pydanticHead.MatchString(out) {
 		add(pydanticField.FindAllStringSubmatch(out, -1))
+	}
+	if m := setThese.FindStringSubmatch(out); m != nil {
+		add(regexp.MustCompile(`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`).FindAllStringSubmatch(m[1], -1))
 	}
 	if len(names) == 0 {
 		add(saysNotSet.FindAllStringSubmatch(out, -1))

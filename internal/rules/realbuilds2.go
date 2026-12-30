@@ -145,6 +145,11 @@ func usageLines(r *Result) *checks.Diagnosis {
 		d.Advise("add one after the command you ran. With cargo or npm it goes after --")
 		return d
 	}
+	if m := checks.Find(`(?im)^(?:\d{4}/\S+ \S+ )?usage: (?:node |python3? )?(\S+) ((?:<[^>\n]+> ?)+)$`, r.Out); m != nil && !rx(`(?i)<(?:sub)?command`).MatchString(m[2]) {
+		d := &checks.Diagnosis{Cause: filepath.Base(m[1]) + " needs to be given " + strings.TrimSpace(m[2])}
+		d.Advise("add them after the command. With npm they go after --")
+		return d
+	}
 	m := checks.Find(`(?im)^usage:[ \t]*\n((?:[ \t]+\S[^\n]*\n){2,})`, r.Out)
 	if m == nil {
 		return nil

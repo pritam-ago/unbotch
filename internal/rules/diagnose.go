@@ -48,10 +48,10 @@ func Diagnose(t *Target, r *Result) *checks.Diagnosis {
 
 // firstMatch is what the first rule that knows the error in r says, or nil.
 func firstMatch(t *Target, r *Result) *checks.Diagnosis {
-	rules := []rule{notFound, watchLimit, wrongManager, npmScriptRule, nodeTooOld, portRule, envFileRule, envRule, mongooseUndefinedRule, composeNameRule, patternRules, ipv6Local, refused, dbRules, netRules, dockerRules, infraRules}
+	rules := []rule{notFound, watchLimit, wrongManager, npmScriptRule, nodeTooOld, portRule, envFileRule, envRule, mongooseUndefinedRule, composeNameRule, patternRules, ipv6Local, refused, dbRules, netRules, dockerRules, infraRules, plainRules}
 	switch t.Lang {
 	case "python":
-		rules = append(rules, moreLangs("python"), pipClash, pyo3TooOld, pythonSetup, pythonMore, pythonRules)
+		rules = append(rules, moreLangs("python"), pipClash, pyo3TooOld, tooOldForPython, pythonSetup, pythonMore, pythonRules)
 	case "node":
 		rules = append(rules, newFunction, nodeMore, moreLangs("node"), installRule, installOutput, resolveRules, tsImport, nodeRules)
 	case "go":
@@ -73,7 +73,7 @@ func firstMatch(t *Target, r *Result) *checks.Diagnosis {
 	case "dotnet":
 		rules = append(rules, moreLangs("dotnet"), dotnetRules)
 	default: // unknown command: let each language have a look
-		rules = append(rules, moreLangs(moreLangOrder...), dotnetRules, rubyRules, phpRules, newFunction, pipClash, pyo3TooOld, pythonSetup, pythonMore, pythonRules, nodeMore, installOutput, resolveRules, tsImport, nodeRules, goMore, goRules, springRules, javaMore, javaRules, rustSetup, rustRules, cBuild, cRules)
+		rules = append(rules, moreLangs(moreLangOrder...), dotnetRules, rubyRules, phpRules, newFunction, pipClash, pyo3TooOld, tooOldForPython, pythonSetup, pythonMore, pythonRules, nodeMore, installOutput, resolveRules, tsImport, nodeRules, goMore, goRules, springRules, javaMore, javaRules, rustSetup, rustRules, cBuild, cRules)
 	}
 	rules = append(rules, missingFile, moreLangs("any"), wantsCommand, system)
 	for _, f := range rules {
@@ -342,7 +342,7 @@ func envRule(t *Target, r *Result) *checks.Diagnosis {
 	}
 	name := ""
 	// Python: KeyError coming from os.environ
-	if m := checks.Find(`KeyError: '(\w+)'`, r.Out); m != nil && strings.Contains(r.Out, "environ") {
+	if m := checks.Find(`KeyError: '(\w+)'`, r.Out); m != nil && regexp.MustCompile(`\benviron\b`).MatchString(r.Out) {
 		name = m[1]
 	}
 	env := checks.ParseEnvFile(".env")
@@ -442,7 +442,7 @@ var portServices = map[string]string{"5432": "PostgreSQL", "3306": "MySQL", "637
 	"5672": "RabbitMQ", "9092": "Kafka", "9200": "Elasticsearch", "11434": "Ollama", "2375": "Docker"}
 
 func refused(t *Target, r *Result) *checks.Diagnosis {
-	if !regexp.MustCompile(`(?i)ECONNREFUSED|connection refused|actively refused|WinError 10061`).MatchString(r.Out) {
+	if !regexp.MustCompile(`(?i)ECONNREFUSED|connection refused|actively refused|WinError 10061|Can't create a connection to host`).MatchString(r.Out) {
 		return nil
 	}
 	m := checks.Find(`(?i)(?:ECONNREFUSED|refused|dial tcp|connect(?:ion)? to|host)[^\n]*?((?:\d{1,3}\.){3}\d{1,3}|localhost|\[?::1\]?):(\d{2,5})`, r.Out)
@@ -451,6 +451,9 @@ func refused(t *Target, r *Result) *checks.Diagnosis {
 	}
 	if m == nil { // Laravel: Host: 127.0.0.1, Port: 3306. Ruby: for "127.0.0.1" port 5432
 		m = checks.Find(`(?i)(?:Host: |for ")((?:\d{1,3}\.){3}\d{1,3}|localhost|::1)(?:, Port: |" port )(\d{2,5})`, r.Out)
+	}
+	if m == nil { // pg8000
+		m = checks.Find(`connection to host (\S+) and port (\d{2,5})`, r.Out)
 	}
 	if m == nil {
 		return &checks.Diagnosis{Cause: "it tried to connect to a server that isn't accepting connections",
@@ -501,7 +504,7 @@ func refused(t *Target, r *Result) *checks.Diagnosis {
 func missingFile(t *Target, r *Result) *checks.Diagnosis {
 	name := ""
 	for _, re := range []string{`ENOENT: no such file or directory, \w+ '([^']+)'`, `No such file or directory: '([^']+)'`,
-		`open ([^\n:]+): (?:no such file|The system cannot find)`, `(?:FileNotFoundException|NoSuchFileException): ([^\n(]+)`,
+		`(?:open|\bstat) ([^\n:]+): (?:no such file|The system cannot find)`, `failed to (?:read|open|load) ([^\n:]+): No such file or directory \(os error 2\)`, `(?:FileNotFoundException|NoSuchFileException): ([^\n(]+)`,
 		`Could not find (?:file|a part of the path) '([^']+)'`, // .NET
 		`cannot find the (?:file|path) specified: '([^']+)'`,
 		`\(File\.Error\) could not [a-z ]+"([^"]+)": no such file`, `Cannot open file, path = '([^']+)' \(OS Error: No such file`, // Elixir, Dart

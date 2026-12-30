@@ -55,6 +55,11 @@ What changed in each release of unbotch. The format follows
   old for this Python or only for Windows, Playwright without its browsers, Jest's module names and
   environment, a package of the project that wasn't built, which task failed in Turborepo, Nx or pnpm,
   Flutter with several devices, cabal without its package list, code that only builds on Apple's systems.
+- 65 more from 250 other public projects: gems that go to a folder your user can't write in, packages too
+  old for Python 3.13 and 3.14, what a pytest plugin or `uv run` is missing, pnpm's newer refusals (build
+  scripts, a version published in a less trusted way), a .NET workload or version to choose, OpenGL and
+  other libraries a build names itself, a tool the makefile runs, keys of the wrong length, Qt and
+  Electron on Linux, Hugo, Umi and sbt, and a program run without what it needs to be given.
 
 ### Fixed
 
@@ -64,7 +69,11 @@ What changed in each release of unbotch. The format follows
   for five minutes or more.
 - The port of React Router and Remix apps comes from Vite's config, Astro 1 and 2 use 3000, and Wrangler
   uses 8787. Expo and React Native apps have Metro's 8081.
-- Sample apps in a Perl module's tests were planned as programs.
+- Sample apps in a Perl module's tests were planned as programs, and so were a project generator's own
+  template folders, a .NET web library, and a Go file that a build tag keeps out of a library.
+- A .NET project made for several versions is started with `--framework`, as dotnet run asks for one.
+- PyQt5 in the requirements was called a misspelling of PyQt6, and lines that pip, uv and Bun begin
+  with `error:` were called compile errors.
 - `unbotch plan` builds a Maven module together with the project's modules it needs, and no longer
   calls a library for Spring Boot apps an app.
 - A Spring Boot app that failed to start while Maven ended with exit 0 is explained, and `unbotch up`

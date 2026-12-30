@@ -60,6 +60,15 @@ func TestExplainUnknown(t *testing.T) {
 	}
 }
 
+// Which task failed is worth saying, though its own error is further up.
+func TestExplainNamesTheTask(t *testing.T) {
+	testkit.InDir(t, t.TempDir())
+	r := Explain(" Tasks:    2 successful, 9 total\n  Time:    10.7s \nFailed:    @trycompai/email#test\n\n ERROR  run failed: command  exited (1)\n")
+	if !r.Known || !strings.Contains(r.Diagnosis.Cause, "the test task of @trycompai/email failed") {
+		t.Errorf("%+v", r.Diagnosis)
+	}
+}
+
 // A real pip-less Python traceback, as a beginner would paste it.
 func TestExplainPythonTraceback(t *testing.T) {
 	testkit.InDir(t, t.TempDir())

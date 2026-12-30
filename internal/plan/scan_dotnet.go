@@ -14,12 +14,15 @@ import (
 var (
 	dotnetRuns = regexp.MustCompile(`Sdk="(?:Microsoft\.NET\.Sdk\.(?:Web|Worker|BlazorWebAssembly)|Aspire\.AppHost\.Sdk)|<OutputType>\s*(?:Win)?Exe\s*<`)
 	// Tests, benchmarks and fuzzers aren't parts, and dotnet run alone can't start a phone app.
-	dotnetTests = regexp.MustCompile(`Microsoft\.NET\.Test\.Sdk|Sdk="MSTest\.Sdk|<(?:IsTestProject|UseMaui)>\s*true|Include="(?:TUnit|xunit\.v3|BenchmarkDotNet|SharpFuzz)"`)
-	aspireHost  = regexp.MustCompile(`Aspire\.AppHost\.Sdk|Include="Aspire\.Hosting\.AppHost"`)
-	aspireAdd   = regexp.MustCompile(`\bAdd\w*(?:Project|App)\(\s*[^,()]+,\s*"(\.{1,2}/[^"]+)"`)
-	testDir     = regexp.MustCompile(`(?i)(?:^|/)tests?(?:/|$)`)
-	projectRef  = regexp.MustCompile(`<ProjectReference\s[^>]*?Include="([^"$]+)"[^>]*>`)
-	runsMigrate = regexp.MustCompile(`\.(?:Migrate|MigrateAsync|EnsureCreated|EnsureCreatedAsync)\(`)
+	dotnetTests   = regexp.MustCompile(`Microsoft\.NET\.Test\.Sdk|Sdk="MSTest\.Sdk|<(?:IsTestProject|UseMaui)>\s*true|Include="(?:TUnit|xunit\.v3|BenchmarkDotNet|SharpFuzz)"`)
+	dotnetLibrary = regexp.MustCompile(`<OutputType>\s*Library\s*<`)
+	dotnetSeveral = regexp.MustCompile(`<TargetFrameworks>([^<]*;[^<]*)</TargetFrameworks>`)
+	netVersion    = regexp.MustCompile(`^net(\d+)\.0$`)
+	aspireHost    = regexp.MustCompile(`Aspire\.AppHost\.Sdk|Include="Aspire\.Hosting\.AppHost"`)
+	aspireAdd     = regexp.MustCompile(`\bAdd\w*(?:Project|App)\(\s*[^,()]+,\s*"(\.{1,2}/[^"]+)"`)
+	testDir       = regexp.MustCompile(`(?i)(?:^|/)tests?(?:/|$)`)
+	projectRef    = regexp.MustCompile(`<ProjectReference\s[^>]*?Include="([^"$]+)"[^>]*>`)
+	runsMigrate   = regexp.MustCompile(`\.(?:Migrate|MigrateAsync|EnsureCreated|EnsureCreatedAsync)\(`)
 )
 
 var nugetServices = []struct{ pkg, svc string }{{"Npgsql", "postgres"}, {"MySqlConnector", "mysql"}, {"Pomelo.EntityFrameworkCore.MySql", "mysql"}, {"MySql.Data", "mysql"},
@@ -45,13 +48,16 @@ func scanDotnet(root, dir string) ([]*Part, bool) {
 		if !strings.Contains(proj, "<Project") || dotnetTests.MatchString(proj) {
 			continue
 		}
-		if !dotnetRuns.MatchString(proj) {
+		if !dotnetRuns.MatchString(proj) || dotnetLibrary.MatchString(proj) {
 			lib = true
 			continue
 		}
 		p := &Part{Name: partName(dir, filepath.Base(root)), Folder: dir, Install: "dotnet restore", Run: "dotnet run"}
 		if len(files) > 1 {
 			p.Install, p.Run = "dotnet restore "+file, "dotnet run --project "+file
+		}
+		if v := newestFramework(proj); v != "" { // dotnet run asks which when there are several
+			p.Run += " --framework " + v
 		}
 		at := filepath.ToSlash(filepath.Join(dir, file))
 		p.guess("install", at)
@@ -94,6 +100,21 @@ func scanDotnet(root, dir string) ([]*Part, bool) {
 		parts = append(parts, p)
 	}
 	return parts, lib && len(parts) == 0
+}
+
+// newestFramework is the newest .NET of a project made for several, or "".
+func newestFramework(proj string) string {
+	m := dotnetSeveral.FindStringSubmatch(proj)
+	if m == nil {
+		return ""
+	}
+	best, name := 0, ""
+	for _, f := range strings.Split(m[1], ";") {
+		if v := netVersion.FindStringSubmatch(strings.TrimSpace(f)); v != nil && checks.Atoi(v[1]) > best {
+			best, name = checks.Atoi(v[1]), v[0]
+		}
+	}
+	return name
 }
 
 // projectRefs are the project files that a project file in dir refers to, from the root.

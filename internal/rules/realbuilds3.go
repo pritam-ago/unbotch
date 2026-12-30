@@ -173,6 +173,11 @@ func taskFailed(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("run it alone to see its own error: npx turbo run %s --filter=%s", m[2], m[1])
 		return d
 	}
+	if m := checks.Find(`(?m)^\s*Failed:\s+(\S+)#([\w:-]+)`, r.Out); m != nil && strings.Contains(r.Out, "Tasks: ") {
+		d := &checks.Diagnosis{Cause: fmt.Sprintf("the %s task of %s failed, and Turborepo stopped the others", m[2], m[1]), Echo: true}
+		d.Advise("run it alone to see its own error: npx turbo run %s --filter=%s", m[2], m[1])
+		return d
+	}
 	if i := strings.Index(r.Out, "\nFailed tasks:"); i >= 0 {
 		var names []string
 		for _, l := range regexp.MustCompile(`(?m)^- (\S+:\S+)$`).FindAllStringSubmatch(r.Out[i:], -1) {

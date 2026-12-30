@@ -212,14 +212,26 @@ func NpmTool() string {
 	return "npm"
 }
 
+// HasMain says whether dir has a program: package main, and not just in a file that a build tag
+// keeps out of a library's folder (//go:build ignore).
 func HasMain(dir string) bool {
 	fs, _ := filepath.Glob(filepath.Join(dir, "*.go"))
+	main, tagged, other := false, false, false
 	for _, f := range fs {
-		if b, err := os.ReadFile(f); err == nil && regexp.MustCompile(`(?m)^package main\b`).Match(b) {
-			return true
+		b, err := os.ReadFile(f)
+		if err != nil || strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		switch {
+		case !regexp.MustCompile(`(?m)^package main\b`).Match(b):
+			other = true
+		case regexp.MustCompile(`(?m)^//go:build `).Match(b):
+			tagged = true
+		default:
+			main = true
 		}
 	}
-	return false
+	return main || tagged && !other
 }
 
 func Lookable(cmd string) string {

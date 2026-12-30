@@ -19,6 +19,25 @@ var realPlans = []struct {
 		"src/redis.ts": "const enabled = !!process.env.REDIS_URL;\n",
 		"src/kafka.ts": "const enabled = Boolean(process.env.KAFKA_URL && process.env.KAFKA_BROKER);\n"},
 		[]string{"needs postgres", "optional kafka, redis", "used only when REDIS_URL is set, src/redis.ts:1"}, []string{`":6379"`}},
+	{"a template's own files aren't the project", map[string]string{
+		"tool.py": "print(1)\n", "requirements.txt": "cookiecutter\n",
+		"{{cookiecutter.project_name}}/pyproject.toml": "[project]\nname = \"{{ cookiecutter.project_name }}\"\n", "{{cookiecutter.project_name}}/main.py": "print(1)\n",
+		"templates/Gemfile": "gem 'nesta'\n<% if @options['vlad'] %>gem 'vlad'<% end %>\n", "templates/config.ru": "run App\n"},
+		nil, []string{"cookiecutter.project_name", "folder templates"}},
+	{"a program for several .NET versions", map[string]string{
+		"Api.csproj": `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFrameworks>net9.0;net10.0;net8.0</TargetFrameworks></PropertyGroup></Project>`},
+		[]string{"run dotnet run --framework net10.0"}, nil},
+	{"a web library in .NET", map[string]string{
+		"Mvc.csproj": `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Library</OutputType></PropertyGroup></Project>`},
+		[]string{"only libraries"}, []string{"dotnet run"}},
+	{"a program behind a build tag, in a library's folder", map[string]string{
+		"go.mod": "module x.com/gocql\n\ngo 1.24\n", "session.go": "package gocql\n", "gen.go": "//go:build genhostinfo\n\npackage main\n\nfunc main() {}\n"},
+		[]string{"only libraries"}, []string{"go run ."}},
+	{"a Maven module its parent doesn't list", map[string]string{
+		"pom.xml": "<project><artifactId>all</artifactId><modules><module>core</module></modules></project>", "core/pom.xml": "<project><artifactId>core</artifactId></project>",
+		"bench/pom.xml":              "<project><artifactId>bench</artifactId><build><plugins><plugin><groupId>org.springframework.boot</groupId><artifactId>spring-boot-maven-plugin</artifactId></plugin></plugins></build><dependencies><dependency><groupId>x</groupId><artifactId>core</artifactId></dependency></dependencies></project>",
+		"bench/src/main/java/B.java": "@SpringBootApplication\nclass B { public static void main(String[] a) {} }\n"},
+		[]string{"folder bench"}, []string{"-pl :bench"}},
 	{"a service the code insists on is needed", map[string]string{
 		"package.json": `{"name":"q","scripts":{"start":"node a.js"},"dependencies":{"redis":"5"}}`,
 		"a.js":         "if (!process.env.REDIS_URL) throw new Error('set REDIS_URL');\n"},

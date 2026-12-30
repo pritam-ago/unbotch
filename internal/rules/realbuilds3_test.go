@@ -78,10 +78,12 @@ var realBuildCases3 = []ruleCase{
 	{name: "a cut list of failures", lang: "elixir", out: "Finished in 38.1 seconds (8.5s async, 29.6s sync)\n599 tests, 5 failures\n", want: "5 of 599 tests failed"},
 }
 
-func TestRealBuilds3(t *testing.T) {
+func TestRealBuilds3(t *testing.T) { runRealBuilds(t, realBuildCases3) }
+
+func runRealBuilds(t *testing.T, cases []ruleCase) {
 	defer func(os string) { libOS = os }(libOS)
 	libOS = "linux"
-	for _, c := range realBuildCases3 {
+	for _, c := range cases {
 		for _, lang := range []string{c.lang, ""} {
 			files := c.files
 			if files == nil {

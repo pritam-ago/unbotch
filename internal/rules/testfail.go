@@ -67,6 +67,7 @@ var (
 	noTestsPytest = rx(`collected 0 items\s+=+ no tests ran in`)
 	pytestNoFile  = rx(`(?m)^ERROR: file or directory not found: (.+)$`)
 	provedNone    = rx(`(?m)^(\S+\.t)\s+\(Wstat: [1-9]\d* \(exited \d+\) Tests: 0 Failed: 0\)`)
+	unreadTests   = rx(`Interrupted: (\d+) errors? during collection`)
 	noFixture     = rx(`(?m)^E\s+fixture '(\w+)' not found`)
 )
 
@@ -106,6 +107,13 @@ func testsFailed(t *Target, r *Result) *checks.Diagnosis {
 	case noTestsPytest.MatchString(out):
 		d := &checks.Diagnosis{Cause: "pytest found no tests here"}
 		d.Advise("it runs functions called test_... in files called test_*.py or *_test.py")
+		return d
+	case unreadTests.MatchString(out) && !strings.Contains(out, "\nE  "): // the errors themselves were cut off
+		d := &checks.Diagnosis{Cause: unreadTests.FindStringSubmatch(out)[1] + " test files stopped before any of their tests ran"}
+		if f := checks.Find(`(?m)^ERROR (\S+\.py)`, out); f != nil {
+			d.Cause += ", the first: " + f[1]
+			d.Advise("so many at once usually have one cause. See the first one alone: python -m pytest %s", f[1])
+		}
 		return d
 	case noFixture.MatchString(out):
 		name := noFixture.FindStringSubmatch(out)[1]

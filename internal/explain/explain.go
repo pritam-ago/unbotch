@@ -170,7 +170,7 @@ func Explain(text string) Result {
 func diagnose(t *rules.Target, r *rules.Result) *checks.Diagnosis {
 	t.Runner = func(*rules.Target) *rules.Result { return r } // a rule that tries again gets the same error, never a real run
 	d := rules.Diagnose(t, r)
-	if d.Echo || strings.HasPrefix(d.Cause, "I don't recognise") {
+	if d.Echo && strings.Contains(d.Cause, "its own error") || strings.HasPrefix(d.Cause, "I don't recognise") {
 		return nil
 	}
 	return d
