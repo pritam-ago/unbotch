@@ -704,3 +704,13 @@ a[target="_blank"]::after { content: "\2009\2197"; content: "\2009\2197" / " (op
   .doc:not(.rels) .doc-b > ul:not(.cols, .nots) > li { padding: 11px 14px 12px 34px; }
   .doc:not(.rels) .doc-b > ul:not(.cols, .nots) > li::before { left: 14px; }
 }
+
+/* The side list never shows a scroll bar. On a short screen its rows close up, so most lists fit
+   whole; a longer one still scrolls, and site.js keeps the current row in view. */
+.doc.has-toc .toc { scrollbar-width: none; }
+.doc.has-toc .toc::-webkit-scrollbar { display: none; }
+@media (min-width: 981px) and (max-height: 900px) {
+  .doc.has-toc .toc { max-height: calc(100vh - 104px); }
+  .doc.has-toc .toc .lab { padding: 8px 14px; }
+  .doc.has-toc .toc a { padding: 5px 10px 5px 14px; font-size: 13.5px; line-height: 1.3; }
+}
