@@ -96,7 +96,7 @@ func getBrowsers(t *Target, m []string, d *checks.Diagnosis) {
 
 func jestEnvironment(t *Target, m []string, d *checks.Diagnosis) {
 	switch {
-	case strings.HasPrefix(m[1], ".") || filepath.IsAbs(m[1]):
+	case strings.HasPrefix(m[1], ".") || strings.HasPrefix(m[1], "/") || filepath.IsAbs(m[1]):
 		d.Advise("it's a path in this project: often a folder the build makes, so run the project's build first")
 	default:
 		d.Advise("it's a package: jest-environment-jsdom, for one, hasn't come with Jest since version 28. Add it to devDependencies")

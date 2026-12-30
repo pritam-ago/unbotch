@@ -42,7 +42,7 @@ func nodeRules(t *Target, r *Result) *checks.Diagnosis {
 	if m := checks.Find(`Cannot find (?:module|package) '([^']+)'`, r.Out); m != nil {
 		name := m[1]
 		d := &checks.Diagnosis{Cause: fmt.Sprintf("Node can't find the module %q", name)}
-		if strings.HasPrefix(name, ".") || filepath.IsAbs(name) || regexp.MustCompile(`^[A-Za-z]:`).MatchString(name) {
+		if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "/") || filepath.IsAbs(name) || regexp.MustCompile(`^[A-Za-z]:`).MatchString(name) {
 			if notBuilt(d, name) {
 				return d
 			}
