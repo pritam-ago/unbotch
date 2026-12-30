@@ -59,7 +59,9 @@ func watch(t *rules.Target, pid int, buf *checks.Tail, done <-chan struct{}, w i
 					d.Live = true
 					d.Print(0)
 					if t.Probe {
-						live = d // the last one: what it says next may be nearer the cause
+						if live == nil || !Unknown(d) { // nodemon's "app crashed" comes after the error that says why
+							live = d
+						}
 						continue
 					}
 					if len(d.Fixes) > 0 && !t.Tried[d.Fixes[0].Desc] {

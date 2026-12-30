@@ -85,6 +85,24 @@ func TestJSONRun(t *testing.T) {
 	}
 }
 
+// nodemon prints the error, then its own "app crashed", and keeps running: the error is the cause.
+func TestJSONNodemon(t *testing.T) {
+	free := testkit.FreePort(t)
+	const crashed = "console.error('[nodemon] app crashed - waiting for file changes before starting...')\nsetInterval(() => {}, 1000)\n"
+	dir := testkit.Setup(t, map[string]string{
+		"refused.js": fmt.Sprintf("console.error('Error: connect ECONNREFUSED 127.0.0.1:%d')\nconsole.error(\"  code: 'ECONNREFUSED',\")\n", free) + crashed,
+		"unknown.js": "console.error('Error: the flux capacitor is out of sync')\n" + crashed,
+	})
+	r, raw, code := runJSON(t, dir, "refused.js")
+	if code != 1 || r.Diagnosis == nil || r.Diagnosis.Confidence != "known" || !strings.Contains(r.Diagnosis.Cause, fmt.Sprint(free)) {
+		t.Errorf("the refused connection is the cause: exit %d\n%s", code, raw)
+	}
+	r, raw, code = runJSON(t, dir, "unknown.js")
+	if code != 1 || r.Diagnosis == nil || r.Diagnosis.Confidence != "unknown" || !strings.Contains(r.Output, "flux capacitor") {
+		t.Errorf("a crash no rule knows must say so and show the output: exit %d\n%s", code, raw)
+	}
+}
+
 func TestJSONOtherCommands(t *testing.T) {
 	dir := t.TempDir()
 	for _, args := range [][]string{{"explain", "--json"}, {"--json", "explain"}} {

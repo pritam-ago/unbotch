@@ -145,6 +145,13 @@ func jsonRun(t *rules.Target, command string) (JSONRun, int) {
 	switch {
 	case r.Live != nil && (r.Restart || r.Interrupted):
 		d = r.Live
+		// It has stopped, so the whole output is there. The watcher explained one line at a time, and
+		// a later line of the same error ("code: 'ECONNREFUSED'") can say less than the first.
+		if buildFailed(r.Out) == nil {
+			if whole := rules.Diagnose(t, &rules.Result{Exit: 1, Out: r.Out}); !Unknown(whole) {
+				d = whole
+			}
+		}
 		j.Exit, j.Ports = nil, t.SeenPorts
 	case r.Restart:
 		j.Result, j.Exit, j.Ports = listening, nil, t.SeenPorts

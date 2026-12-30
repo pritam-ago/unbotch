@@ -32,7 +32,7 @@ func liveDiagnosis(t *rules.Target, out string) *checks.Diagnosis {
 		if !nodemon {
 			return nil
 		}
-		d = &checks.Diagnosis{Cause: "the app crashed"}
+		d = &checks.Diagnosis{Cause: "the app crashed", Echo: true}
 		d.File, d.Line = rules.Where(t, &rules.Result{Out: out})
 	}
 	if nodemon {
