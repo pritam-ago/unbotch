@@ -98,7 +98,7 @@ func firstMatch(t *Target, r *Result) *checks.Diagnosis {
 // saysMore are the rules for what test runners, type checkers, bundlers and settings checkers
 // report. They come last: when a test fails because a package is missing, that's the cause.
 func saysMore(t *Target, r *Result) *checks.Diagnosis {
-	for _, f := range []rule{settingsRule, ownScriptLoop, bundlerCantResolve, tsErrors, testsFailed, taskFailed} {
+	for _, f := range []rule{settingsRule, ownScriptLoop, bundlerCantResolve, tsErrors, failedOutsideTests, testsFailed, taskFailed} {
 		if d := f(t, r); d != nil {
 			return d
 		}

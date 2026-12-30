@@ -63,6 +63,8 @@ var realBuildCases4 = []ruleCase{
 		want: "--concurrency=11"},
 	{name: "vitest, an error outside the tests", lang: "node", out: "⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯\n\nVitest caught 1 unhandled error during the test run.\nThis might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.\n\n⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯\nError: ENOTEMPTY: directory not empty, rmdir '/tmp/import-cleanup-test-jX4kVu'\n\n Test Files  56 passed (56)\n      Tests  412 passed (412)\n     Errors  1 error\n",
 		want: "every test passed, but an error outside them failed the run"},
+	{name: "vitest, and an error with a rule of its own", lang: "node", out: "Vitest caught 1 unhandled error during the test run.\n\nError: browserType.launch: Executable doesn't exist at /home/runner/.cache/ms-playwright/chromium-1254/chrome\n\n Test Files  9 passed (9)\n      Tests  40 passed (40)\n     Errors  1 error\n",
+		want: "Playwright's browsers aren't downloaded"},
 	{name: "eslint 7 and no config", lang: "node", out: "ESLint: 7.32.0\n\nESLint couldn't find a configuration file. To set up a configuration file for this project, please run:\n\n    eslint --init\n",
 		want: "ESLint found no configuration file"},
 	{name: "pnpm, another manager", lang: "node", out: "Error: ERR_PNPM_OTHER_PM_EXPECTED\n\n  × This project is configured to use ^pnpm\n  help: pnpm cannot provide ^pnpm. Install it to work on this project.\n",

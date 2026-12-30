@@ -58,8 +58,6 @@ func init() { // showLib and the rest reach back to the rules, so not in the var
 		// Node
 		{re: rx(`Error: No test files found: "([^"]+)"`), say: "mocha found no tests in ${1}", try: "it reads .js, .cjs and .mjs files directly in that folder: add --recursive for the folders in it, or --extension for other kinds. If there are no tests at all, nothing is wrong with the program"},
 		{re: rx("You have (\\d+) persistent tasks but `turbo` is configured for"), say: "Turborepo has ${1} tasks that keep running, and may only run as many at once, so nothing is left for the others", fix: turboMore},
-		{re: rx(`(?s)caught (\d+) unhandled errors? during the test run.*?\n[ \t]*((?:\w*Error|Error)[^\n]*).*?\n\s+Tests  \d+ passed \(\d+\)`), say: "every test passed, but an error outside them failed the run: ${2}", try: "it comes from code that went on after a test ended, or that cleans up: look for a promise nobody waits for, or an afterEach"},
-		{re: rx(`(?s)FAIL  (\S+) \[ \S+ \]\n[^\n]*?(\w*Error: [^\n]+).*?\n\s*Test Files  1 failed.*?\n\s*Tests  \d+ passed \(\d+\)`), say: "every test passed, but ${1} failed outside its tests: ${2}", try: "look at what runs around them in that file: beforeAll, afterAll, afterEach"},
 		{re: rx(`please set esbuildMinifyIIFE: true`), say: "Umi's build gave the same short names to different helpers, and stopped before they clash in the browser", try: "do what it says: add esbuildMinifyIIFE: true to its config (config/config.ts or .umirc.ts), and build again"},
 		{re: rx(`Failed to resolve entry for package "([^"]+)"`), say: "${1} has no built files where its package.json points (main, module or exports)", try: "if it's a package of this project, build it first, with its own build script. If it came from npm, install it again, or try another version"},
 		{re: rx(`You should not run the Vite HMR server in CI environments`), say: "Laravel's Vite plugin won't start a development server here, because the setting CI is on", try: "in CI, build the files with npm run build. On your own computer, take CI out of the environment"},
@@ -93,6 +91,22 @@ func init() { // showLib and the rest reach back to the rules, so not in the var
 		{re: rx(`\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+) must be (?:exactly )?(\d+) (bytes|characters)( long)?`), say: "${1} must be ${2} ${3} long, and it's empty or has another length", fix: madeKey},
 		{re: rx(`(?i)ClickHouse Ping failed: ([^"\n]+)`), say: "ClickHouse didn't answer: ${1}", try: "check that it's running, and the address and port in the app's settings: programs talk to it on port 9000, browsers and HTTP on 8123"},
 	}
+}
+
+// outsideTests: every test passed and the run failed. It comes after the rules that know the
+// error itself, like a browser that isn't downloaded.
+var outsideTests = []says{
+	{re: rx(`(?s)caught (\d+) unhandled errors? during the test run.*?\n[ \t]*((?:\w*Error|Error)[^\n]*).*?\n\s+Tests  \d+ passed \(\d+\)`), say: "every test passed, but an error outside them failed the run: ${2}", try: "it comes from code that went on after a test ended, or that cleans up: look for a promise nobody waits for, or an afterEach"},
+	{re: rx(`(?s)FAIL  (\S+) \[ \S+ \]\n[^\n]*?(\w*Error: [^\n]+).*?\n\s*Test Files  1 failed.*?\n\s*Tests  \d+ passed \(\d+\)`), say: "every test passed, but ${1} failed outside its tests: ${2}", try: "look at what runs around them in that file: beforeAll, afterAll, afterEach"},
+}
+
+func failedOutsideTests(t *Target, r *Result) *checks.Diagnosis {
+	for _, s := range outsideTests {
+		if d := s.read(t, r, ""); d != nil {
+			return d
+		}
+	}
+	return nil
 }
 
 // plainRules reads plainWords.
