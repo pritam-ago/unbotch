@@ -82,6 +82,37 @@
     narrow.addEventListener('change', function () { if (!cx.querySelector('[aria-expanded="true"]')) pickCmd(cbs[0]); });
   }
 
+  // ---------- the languages and services: a project's file is read, and what it needs lights up ----------
+  // It plays only while on screen, and waits for Play when the visitor asked for less motion.
+  var cov = d.getElementById('cov'), read = cov && cov.querySelector('.read');
+  if (read && window.IntersectionObserver) (function () {
+    var scenes = JSON.parse(read.getAttribute('data-scenes')), cells = {};
+    var file = read.querySelector('.f'), ol = read.querySelector('ol'), btn = read.querySelector('button');
+    var stop = matchMedia('(prefers-reduced-motion: reduce)').matches, seen = false, at = 0, step = 0, timer;
+    cov.querySelectorAll('.r li').forEach(function (li) { cells[li.textContent] = li; });
+    function light(name) { cells[name].classList.add('on'); }
+    function clear() { ol.textContent = ''; cov.querySelectorAll('.on').forEach(function (li) { li.classList.remove('on'); }); }
+    function open(s) { clear(); file.textContent = s[0]; light(s[1]); }
+    function find(dep) {
+      var li = d.createElement('li'), arrow = d.createElement('i'), b = d.createElement('b');
+      arrow.textContent = ' \u2192 '; b.textContent = dep[1];
+      li.append(dep[0], arrow, b); ol.append(li); light(dep[1]);
+    }
+    function tick() {
+      var s = scenes[at], deps = s[2], wait = 750;
+      if (step === 0) open(s);
+      else if (step <= deps.length) { find(deps[step - 1]); if (step === deps.length) wait = 2600; }
+      else { clear(); at = (at + 1) % scenes.length; step = -1; wait = 350; }
+      step++;
+      timer = setTimeout(tick, wait);
+    }
+    function go() { clearTimeout(timer); btn.textContent = stop ? 'Play' : 'Pause'; if (seen && !stop) timer = setTimeout(tick, 300); }
+    btn.addEventListener('click', function () { stop = !stop; go(); });
+    if (stop) { open(scenes[0]); scenes[0][2].forEach(find); at = 1; }
+    read.hidden = false;
+    new IntersectionObserver(function (es) { seen = es[es.length - 1].isIntersecting; go(); }).observe(cov);
+  })();
+
   // ---------- the replay ----------
   var box = d.getElementById('replay'), tx = d.getElementById('tx'), again = d.getElementById('again');
   if (!box || !window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return;

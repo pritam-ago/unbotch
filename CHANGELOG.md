@@ -7,6 +7,11 @@ What changed in each release of unbotch. The format follows
 
 ## [Unreleased]
 
+### Docs and website
+
+- The home page lists languages and services in a table by kind, and shows which of them unbotch
+  finds in an example project's files.
+
 ## [0.10.0] - 2026-12-30
 
 Ten more languages, 20 more services, and the errors of 449 public projects. unbotch still asks before it installs or creates anything.

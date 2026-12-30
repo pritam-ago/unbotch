@@ -6,10 +6,10 @@ site/search.json and site/sitemap.xml. Run from the repo root: python3 tools/err
 With --check SCORE.md [SCORE.md...] it builds nothing. It reads the break test's score tables
 (UNBOTCH_BREAK_OUT) and fails if the pages no longer match them: a problem now fixed or explained
 that has no page, or a page that claims more or less than its score."""
-import html, os, re, sys
+import html, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from errors import E
-from covers import READS, STARTS
+from covers import READS, SCENES, STARTS
 import docs
 
 repo = sys.argv[1]
@@ -135,7 +135,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="{base}og-2026-12-29.png">
 <link rel="preload" href="{up}fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{up}style.css?v=14">
+<link rel="stylesheet" href="{up}style.css?v=15">
 </head>
 <body>
 <header class="w top">
@@ -300,9 +300,22 @@ idx = f"""<section class="ehero solo w">
 with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
     f.write(docs.new_tab(HEAD.format(title="Errors unbotch knows: causes and fixes", desc=esc(f"{len(E)} common setup errors from Node, Go, Docker and databases, with the cause, the fix by hand, and what unbotch does."), url=BASE + "errors/", up="../", base=BASE) + idx + FOOT.format(up="../")))
 
-def covers(label, kind, items):
-    lis = "".join(f'<li><svg aria-hidden="true"><use href="icons.svg#{icon}"/></svg>{esc(name)}</li>' for name, icon in items)
-    return f'    <div><h2 class="lab" id="cov-{kind}">{label} <b>{len(items)}</b></h2>\n    <ul aria-labelledby="cov-{kind}">{lis}</ul></div>\n'
+def covers(label, groups):
+    rows = ""
+    for name, items in groups:
+        lis = "".join(f'<li><svg aria-hidden="true"><use href="icons.svg#{icon}"/></svg><span>{esc(n)}</span></li>' for n, icon in items)
+        rows += f'    <div class="r"><h3>{esc(name)}</h3><ul>{lis}</ul></div>\n'
+    return f'    <h2>{label} <b>{sum(len(items) for _, items in groups)}</b></h2>\n{rows}'
+
+
+def reading():
+    # The bar that sections.js plays; without scripts it stays hidden.
+    known = {n for g in READS + STARTS for n, _ in g[1]}
+    named = {n for _, lang, deps in SCENES for n in [lang] + [s for _, s in deps]}
+    if named - known:
+        sys.exit(f"covers.py: SCENES names what no list has: {sorted(named - known)}")
+    return (f'    <div class="read" hidden data-scenes="{esc(json.dumps(SCENES))}"><span class="f" aria-hidden="true"></span>'
+            '<ol aria-hidden="true"></ol><button type="button">Pause</button></div>\n')
 
 
 def put(page, name, block):
@@ -314,14 +327,13 @@ def put(page, name, block):
 home = os.path.join(repo, "site/index.html")
 page = open(home, encoding="utf-8").read()
 page = put(page, "errors-chart", chart)
-page = put(page, "covers", "<!-- covers:start -->\n" + covers("Reads errors from", "reads", READS) + covers("Starts for you", "starts", STARTS) + "<!-- covers:end -->")
+page = put(page, "covers", "<!-- covers:start -->\n" + reading() + covers("Reads errors from", READS) + covers("Starts for you", STARTS) + "<!-- covers:end -->")
 with open(home, "w", encoding="utf-8") as f:
     f.write(docs.new_tab(page))
 
 doc_urls, index = docs.build(repo, HEAD, FOOT, BASE, VERSION)
 # What the search box looks through: each error page, then each part of the docs and each release.
 # k: which kind, t: title, p: the page it's part of, u: its address from the site's top, x: its text.
-import json
 errs = [dict(k="fixes" if n in FIXED else "explains", t=title_of(n), p=rows[n]["section"], u=f"errors/{E[n]['slug']}/",
              x=docs.plain(inline(f"{rows[n]['problem']}. {E[n]['cause']} {' '.join(E[n]['fix'])}"))) for n in sorted(E)]
 with open(os.path.join(repo, "site/search.json"), "w", encoding="utf-8", newline="\n") as f:
