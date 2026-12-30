@@ -66,6 +66,7 @@ var (
 	noTestsVitest = rx(`(?m)^No test files found, exiting with code 1`)
 	noTestsPytest = rx(`collected 0 items\s+=+ no tests ran in`)
 	pytestNoFile  = rx(`(?m)^ERROR: file or directory not found: (.+)$`)
+	provedNone    = rx(`(?m)^(\S+\.t)\s+\(Wstat: [1-9]\d* \(exited \d+\) Tests: 0 Failed: 0\)`)
 	noFixture     = rx(`(?m)^E\s+fixture '(\w+)' not found`)
 )
 
@@ -175,6 +176,14 @@ func testsFailed(t *Target, r *Result) *checks.Diagnosis {
 			}
 		}
 		d.Advise("the program itself ran: this test expects something else from it. Its own message above says what it got")
+		return d
+	}
+	if stopped := provedNone.FindAllStringSubmatch(out, -1); counted == nil && stopped != nil {
+		d := &checks.Diagnosis{Cause: fmt.Sprintf("%d test files stopped before any of their tests ran, the first: %s", len(stopped), stopped[0][1])}
+		if len(stopped) == 1 {
+			d.Cause = "a test file stopped before any of its tests ran: " + stopped[0][1]
+		}
+		d.Advise("run it alone to see why: prove -lv %s. Often it needs a Perl module that isn't installed", stopped[0][1])
 		return d
 	}
 	return counted

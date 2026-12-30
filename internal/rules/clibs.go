@@ -88,7 +88,7 @@ var cLibs = []cLib{
 	{"tbb", "tbb/", "libtbb-dev", "tbb", "tbb"},
 	{"libsystemd systemd", "systemd/", "libsystemd-dev", "", ""},
 	{"dbus-1 dbus", "dbus/", "libdbus-1-dev", "dbus", ""},
-	{"wayland-client wayland", "wayland-client", "libwayland-dev", "", ""},
+	{"wayland-client wayland wayland-scanner wayland-server wayland-cursor wayland-egl", "wayland-client", "libwayland-dev", "", ""},
 	{"pkgconfig pkg-config", "", "pkg-config", "pkgconf", "pkgconf"},
 }
 

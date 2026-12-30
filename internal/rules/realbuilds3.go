@@ -30,6 +30,9 @@ func init() {
 		"scala": {
 			{re: rx("Failed to derive version from git tags"), say: "the build reads its version from the project's git tags, and this copy has none", try: "a clone with --depth 1 leaves them out. Get them: git fetch --unshallow --tags"},
 		},
+		"lua": {
+			{re: rx(`does not exist and your user does not have write permissions in (\S+)`), say: "luarocks can't install the packages there: your user may not write in ${1}", try: "install for your user alone: add --local, or a --tree in your own folder. A makefile may have a setting for it, like PREFIX"},
+		},
 		"java": {
 			{re: rx(`Entry (\S+) is a duplicate but no duplicate handling strategy has been set`), say: "the archive Gradle makes would get two files called ${1}", try: "two libraries bring a file with that name. Say which one to keep on the task that failed: duplicatesStrategy = DuplicatesStrategy.EXCLUDE. To run the app without the archive, use the run task"},
 		},
@@ -40,6 +43,9 @@ func init() {
 		langSays[l] = append(langSays[l], s...)
 	}
 	// Before the plainer rules for a file that doesn't compile.
+	langSays["zig"] = append([]says{
+		{re: rx(`(?m)^error: the following command exited with code \d+:\npkg-config [^\n]*?([\w.+-]+)$`), say: "the build asked pkg-config for ${1}, which isn't installed", fix: showLib},
+	}, langSays["zig"]...)
 	langSays["haskell"] = append([]says{
 		{re: rx(`rejecting: base-([\d.]+)/installed\S* \(conflict: (\S+) => base([^)]+)\)`), say: "${2} needs base ${3}, and this GHC brings base ${1}", try: "each GHC has one base. Use the GHC the project was made for: ghcup tui lists them, and ghcup set ghc picks one"},
 		{re: rx(`unknown package: (\S+) \(dependency of (\S+)\)`), say: "cabal knows no package called ${1}, which ${2} asks for: its list of packages isn't downloaded, or is old", try: "download it: cabal update, then run this again. If that doesn't help, check the name in the .cabal file"},

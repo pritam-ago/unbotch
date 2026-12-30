@@ -435,6 +435,9 @@ func scanZig(root, dir string) ([]*Part, bool) {
 }
 
 func scanPerl(root, dir string) ([]*Part, bool) {
+	if strings.HasPrefix(filepath.ToSlash(dir)+"/", "t/") || strings.Contains(filepath.ToSlash(dir)+"/", "/t/") {
+		return nil, false // t is where Perl keeps its tests, sample apps too
+	}
 	deps := hashComment.ReplaceAllString(readIn(root, dir, "cpanfile")+"\n"+readIn(root, dir, "Makefile.PL"), "")
 	lists := ifIn(root, dir, "yes", "cpanfile", "Makefile.PL", "Build.PL", "dist.ini") != ""
 	p := langPart(root, dir, "cpanfile or Makefile.PL", ifIn(root, dir, "cpanm --installdeps .", "cpanfile", "Makefile.PL", "Build.PL"), "", "")
