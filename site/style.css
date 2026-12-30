@@ -534,6 +534,7 @@ a[target="_blank"]::after { content: "\2009\2197"; content: "\2009\2197" / " (op
 }
 @media (max-width: 370px) {
   .cov .read { font-size: 12px; }
+  .cov .read ol { min-height: 104px; }
   .cov .r ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cov .r li { font-size: 14px; gap: 6px; }
 }
