@@ -67,6 +67,31 @@ TITLE = {
     90: "Cannot find module '@repo/<package>'",
     101: "SyntaxError: The requested module 'node:util' does not provide an export named 'styleText'",
     104: "Express 5 says \"listening on port 3000\", then quits",
+    106: "ERROR: Package 'X' requires a different Python",
+    107: "the configured Python version is newer than PyO3's maximum supported version",
+    108: "BrowserType.launch: Executable doesn't exist",
+    109: "Could not find the GDAL library",
+    110: "Could not find a package configuration file provided by \"X\"",
+    111: "Compatibility with CMake < 3.5 has been removed from CMake",
+    112: "Package X was not found in the pkg-config search path",
+    113: "Unsupported class file major version 69",
+    114: "Unable to find a suitable main class, please add a 'mainClass' property",
+    115: "Bundler::PermissionError: There was an error while trying to write to",
+    116: "ERR_PNPM_IGNORED_BUILDS Ignored build scripts",
+    117: "The SUID sandbox helper binary was found, but is not configured correctly",
+    118: "function main is undeclared in the main package",
+    119: "build constraints exclude all Go files",
+    120: "error NETSDK1147: the following workloads must be installed",
+    121: "Your project targets multiple frameworks. Specify which framework to run using '--framework'",
+    122: "Unchecked dependencies for environment dev",
+    123: "More than one device connected; please specify a device with the '-d <deviceId>' flag",
+    124: "error: no such module 'UIKit'",
+    125: "Error in library(X) : there is no package called ‘X’",
+    126: "Can't locate X.pm in @INC (you may need to install the X module)",
+    127: "module 'lpeg' not found: no field package.preload['lpeg']",
+    128: "error: unused local constant",
+    129: "object X is not a member of package Y",
+    130: "Could not load the Qt platform plugin \"xcb\" in \"\" even though it was found",
 }
 
 rows, sec = {}, None
@@ -259,7 +284,7 @@ idx = f"""<section class="ehero solo w">
   <div>
     <p class="kicker"><a href="../">unbotch</a> · errors</p>
     <h1>{len(E)} errors unbotch knows. <span>Each with its fix.</span></h1>
-    <p class="lede">Setup errors from Node, Go, Python, Docker and databases. Each page has the cause, the fix by hand, and what unbotch does. Only errors it fixed or explained when tested are listed.</p>
+    <p class="lede">Setup and start-up errors from Node, Python, Go, Java, C and C++, .NET, Docker, databases and more. Each page has the cause, the fix by hand, and what unbotch does. Only errors it fixed or explained when tested are listed.</p>
     <nav class="etoc" aria-label="Kinds">{"".join(toc)}</nav>
   </div>
 </section>

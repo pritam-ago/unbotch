@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	browsers := says{re: rx(`(?i)browserType\.launch\w*: Executable doesn't exist at`), say: "Playwright's browsers aren't downloaded, or they're for another version of Playwright", fix: getBrowsers}
+	browsers := says{re: rx(`(?i)(?:playwright\._impl\S+ )?browserType\.launch\w*: Executable doesn't exist at`), say: "Playwright's browsers aren't downloaded, or they're for another version of Playwright", fix: getBrowsers}
 	for l, s := range map[string][]says{
 		"python": {
 			browsers,
@@ -82,7 +82,7 @@ func flutterDevices(t *Target, m []string, d *checks.Diagnosis) {
 
 func getBrowsers(t *Target, m []string, d *checks.Diagnosis) {
 	switch {
-	case t.Lang == "python" || checks.Exists("requirements.txt") || checks.Exists("pyproject.toml") && !checks.Exists("package.json"):
+	case t.Lang == "python" || strings.Contains(m[0], "playwright._impl") || checks.Exists("requirements.txt") || checks.Exists("pyproject.toml") && !checks.Exists("package.json"):
 		d.Advise("download them: python -m playwright install")
 	case checks.Exists("pnpm-lock.yaml"):
 		d.Advise("download them: pnpm exec playwright install")

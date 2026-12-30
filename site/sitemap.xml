@@ -97,4 +97,29 @@
   <url><loc>https://pritam-ago.github.io/unbotch/errors/gradle-cannot-find-a-java-installation-on-your-machine/</loc></url>
   <url><loc>https://pritam-ago.github.io/unbotch/errors/express-5-listening-on-port-then-quits/</loc></url>
   <url><loc>https://pritam-ago.github.io/unbotch/errors/no-matching-distribution-found-misspelled-package/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/requires-a-different-python/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/newer-than-pyo3s-maximum-supported-version/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/browsertype-launch-executable-doesnt-exist/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/could-not-find-the-gdal-library/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/cmake-could-not-find-a-package-configuration-file/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/compatibility-with-cmake-3-5-has-been-removed/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/package-was-not-found-in-the-pkg-config-search-path/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/unsupported-class-file-major-version/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/unable-to-find-a-suitable-main-class/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/bundler-permissionerror-there-was-an-error-while-trying-to-write/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/err-pnpm-ignored-builds/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/electron-suid-sandbox-helper-binary-not-configured-correctly/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/go-function-main-is-undeclared-in-the-main-package/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/go-build-constraints-exclude-all-go-files/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/netsdk1147-the-following-workloads-must-be-installed/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/dotnet-run-your-project-targets-multiple-frameworks/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/elixir-unchecked-dependencies-for-environment-dev/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/flutter-more-than-one-device-connected/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/swift-no-such-module-uikit/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/r-there-is-no-package-called/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/perl-cant-locate-in-inc-you-may-need-to-install/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/lua-module-not-found/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/zig-unused-local-constant/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/scala-object-is-not-a-member-of-package/</loc></url>
+  <url><loc>https://pritam-ago.github.io/unbotch/errors/could-not-load-the-qt-platform-plugin-xcb/</loc></url>
 </urlset>

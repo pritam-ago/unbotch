@@ -220,7 +220,38 @@ func breakCases(t *testing.T) []breakCase {
 		// package must not be installed: look-alikes are published to catch the typo.
 		{n: 105, args: []string{"app.py"}, want: []string{"one letter off requests"},
 			files: map[string]string{"requirements.txt": "reqeusts\n", "app.py": "import sys\nsys.stderr.write(" + strconv.Quote("ERROR: Could not find a version that satisfies the requirement reqeusts (from versions: none)\nERROR: No matching distribution found for reqeusts\n") + ")\nsys.exit(1)\n"}},
+		// ---- found by running 449 public projects ----
+		{n: 106, args: []string{"bash", "s.sh"}, want: []string{"needs python"}, files: shReplay("ERROR: Package 'red-discordbot' requires a different Python: 3.14.4 not in '<3.12,>=3.8.1'")},
+		{n: 107, args: []string{"bash", "s.sh"}, want: []string{"older than python"}, files: shReplay("error: the configured Python interpreter version (3.14) is newer than PyO3's maximum supported version (3.13)\n  ERROR: Failed building wheel for pydantic-core")},
+		{n: 108, args: []string{"bash", "s.sh"}, want: []string{"playwright's browsers"}, files: shReplay("playwright._impl._errors.Error: BrowserType.launch: Executable doesn't exist at /root/.cache/ms-playwright/chromium-1105/chrome-linux/chrome")},
+		{n: 109, args: []string{"bash", "s.sh"}, want: []string{"gdal"}, files: shReplay("django.core.exceptions.ImproperlyConfigured: Could not find the GDAL library (tried \"gdal\", \"GDAL\", \"gdal3.10.0\"). Is GDAL installed? If it is, try setting GDAL_LIBRARY_PATH in your settings.")},
+		{n: 110, args: []string{"bash", "s.sh"}, want: []string{"fmt"}, files: shReplay("CMake Error at CMakeLists.txt:9 (find_package):\n  By not providing \"Findfmt.cmake\" in CMAKE_MODULE_PATH this project has\n  asked CMake to find a package configuration file provided by \"fmt\", but\n  CMake did not find one.\n\n  Could not find a package configuration file provided by \"fmt\" with any of\n  the following names:\n\n    fmtConfig.cmake\n    fmt-config.cmake")},
+		{n: 111, args: []string{"bash", "s.sh"}, want: []string{"cmake older than 3.5"}, files: shReplay("CMake Error at CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.5 has been removed from CMake.\n\n  Update the VERSION argument <min> value.")},
+		{n: 112, args: []string{"bash", "s.sh"}, want: []string{"libuv"}, files: shReplay("Package libuv was not found in the pkg-config search path.\nPerhaps you should add the directory containing `libuv.pc'\nto the PKG_CONFIG_PATH environment variable\nNo package 'libuv' found")},
+		{n: 113, args: []string{"bash", "s.sh"}, want: []string{"java 25"}, files: shReplay("FAILURE: Build failed with an exception.\n\n* What went wrong:\nCould not compile build file '/p/eureka-server/build.gradle'.\n> startup failed:\n  General error during semantic analysis: Unsupported class file major version 69")},
+		{n: 114, args: []string{"bash", "s.sh"}, want: []string{"no main class"}, files: shReplay("[ERROR] Failed to execute goal org.springframework.boot:spring-boot-maven-plugin:3.5.4:run (default-cli) on project shop-core: Unable to find a suitable main class, please add a 'mainClass' property -> [Help 1]")},
+		{n: 115, args: []string{"bash", "s.sh"}, want: []string{"vendor/bundle"}, files: shReplay("Bundler::PermissionError: There was an error while trying to write to\n`/var/lib/gems/3.3.0/cache`. It is likely that you need to grant write\npermissions for that path.")},
+		{n: 116, args: []string{"bash", "s.sh"}, want: []string{"approve-builds"}, files: shReplay("Error: ERR_PNPM_IGNORED_BUILDS\n\n  installing dependencies\n  Ignored build scripts: esbuild@0.28.2\n  help: Run \"pnpm approve-builds\" to pick which dependencies should be allowed to run scripts.")},
+		{n: 117, args: []string{"bash", "s.sh"}, want: []string{"sandbox"}, files: shReplay("[6115:1230/092625.979440:FATAL:setuid_sandbox_host.cc(157)] The SUID sandbox helper binary was found, but is not configured correctly. Rather than run without sandboxing I'm aborting now.")},
+		{n: 118, args: []string{"bash", "s.sh"}, want: []string{"no main function"}, files: shReplay("# github.com/open-wanderer/wanderer/plugins/hammerhead\nruntime.main_main·f: function main is undeclared in the main package")},
+		{n: 119, args: []string{"bash", "s.sh"}, want: []string{"every go file"}, files: shReplay("package github.com/ogen-go/ogen/cmd/ogen-wasm: build constraints exclude all Go files in /p/cmd/ogen-wasm")},
+		{n: 120, args: []string{"bash", "s.sh"}, want: []string{"wasm-tools"}, files: shReplay("/usr/share/dotnet/sdk/10.0.405/Sdks/Microsoft.NET.Sdk/targets/Microsoft.NET.Sdk.ImportWorkloads.targets(38,5): error NETSDK1147: To build this project, the following workloads must be installed: wasm-tools [/p/src/Diary.csproj]")},
+		{n: 121, args: []string{"bash", "s.sh"}, want: []string{"--framework"}, files: shReplay("Unable to run your project\nYour project targets multiple frameworks. Specify which framework to run using '--framework'.\n\nAvailable target frameworks:\n\n  1. net8.0\n  2. net10.0\n\nExample: dotnet run --framework net8.0")},
+		{n: 122, args: []string{"bash", "s.sh"}, want: []string{"mix deps.get"}, files: shReplay("Unchecked dependencies for environment dev:\n* heroicons (Hex package)\n  the dependency is not available, run \"mix deps.get\"\n** (Mix) Can't continue due to errors on dependencies")},
+		{n: 123, args: []string{"bash", "s.sh"}, want: []string{"flutter run -d"}, files: shReplay("More than one device connected; please specify a device with the '-d <deviceId>' flag, or use '-d all' to act on all devices.\n\nLinux (desktop) • linux  • linux-x64      • Ubuntu 26.04.1 LTS\nChrome (web)    • chrome • web-javascript • Google Chrome 159.0.8154.58")},
+		{n: 124, args: []string{"bash", "s.sh"}, want: []string{"uikit"}, files: shReplay("/p/Sources/App/View.swift:3:8: error: no such module 'UIKit'\n1 | \n2 | import Foundation\n3 | import UIKit")},
+		{n: 125, args: []string{"bash", "s.sh"}, want: []string{"dplyr"}, files: shReplay("Error in library(dplyr) : there is no package called ‘dplyr’\nExecution halted")},
+		{n: 126, args: []string{"bash", "s.sh"}, want: []string{"cgi::tiny"}, files: shReplay("Can't locate CGI/Tiny.pm in @INC (you may need to install the CGI::Tiny module) (@INC entries checked: /etc/perl /usr/share/perl5) at app.pl line 3.")},
+		{n: 127, args: []string{"bash", "s.sh"}, want: []string{"lpeg"}, files: shReplay("lua: main.lua:1: module 'lpeg' not found:\n\tno field package.preload['lpeg']\n\tno file '/usr/local/share/lua/5.4/lpeg.lua'\nstack traceback:\n\t[C]: in function 'require'\n\tmain.lua:1: in main chunk")},
+		{n: 128, args: []string{"bash", "s.sh"}, want: []string{"unused"}, files: shReplay("main.zig:16:11: error: unused local constant\n    const total = 3;\n          ^~~~~")},
+		{n: 129, args: []string{"bash", "s.sh"}, want: []string{"lihaoyi"}, files: shReplay("[error] /p/src/main/scala/Main.scala:1:12: object lihaoyi is not a member of package com\n[error] import com.lihaoyi.pprint\n[error]            ^")},
+		{n: 130, args: []string{"bash", "s.sh"}, want: []string{"libxcb-cursor0"}, files: shReplay("qt.qpa.plugin: Could not load the Qt platform plugin \"xcb\" in \"\" even though it was found.\nThis application failed to start because no Qt platform plugin could be initialized. Reinstalling the application may fix this problem.")},
 	}
+}
+
+// shReplay is a command that prints text and fails, for the tools a test can't expect to be there.
+func shReplay(text string) map[string]string {
+	return map[string]string{"error.txt": text + "\n", "s.sh": "cat error.txt >&2\nexit 1\n"}
 }
 
 // javaReplay is a Java program that prints text, as a build tool would, and fails.

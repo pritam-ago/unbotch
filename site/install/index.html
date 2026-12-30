@@ -38,31 +38,31 @@
   <div class="doc-b">
 <h2 id="windows">Windows</h2>
 <p>From the .zip file:</p>
-<ol><li>Right-click the .zip and choose <strong>Extract All</strong>.</li><li>Open the new folder, then the <code>unbotch-v0.9.0-windows-amd64</code> folder inside it (<code>arm64</code> on ARM). Right-click an empty spot there and choose <strong>Open in Terminal</strong>.</li><li>Run <code>.\unbotch -v</code>. It answers <code>unbotch 0.9.0</code>.</li></ol>
+<ol><li>Right-click the .zip and choose <strong>Extract All</strong>.</li><li>Open the new folder, then the <code>unbotch-v0.10.0-windows-amd64</code> folder inside it (<code>arm64</code> on ARM). Right-click an empty spot there and choose <strong>Open in Terminal</strong>.</li><li>Run <code>.\unbotch -v</code>. It answers <code>unbotch 0.10.0</code>.</li></ol>
 <p>To run it from any folder, paste this in the same terminal, then open a new one and run <code>unbotch -v</code>:</p>
 <pre class="code" tabindex="0"><code>mkdir ~\bin -Force; move unbotch.exe ~\bin
 [Environment]::SetEnvironmentVariable(&#x27;Path&#x27;, [Environment]::GetEnvironmentVariable(&#x27;Path&#x27;, &#x27;User&#x27;) + &quot;;$HOME\bin&quot;, &#x27;User&#x27;)</code></pre>
 <p>Windows may warn you, because the file isn&#x27;t signed.</p>
 <h2 id="mac">Mac</h2>
 <p>From the .tar.gz file:</p>
-<ol><li>Double-click the .tar.gz in Downloads. That only unpacks it (Safari may have done it already).</li><li>Open <strong>Terminal</strong>, type <code>cd</code> and a space, drag the new folder into the window and press Return.</li><li>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.9.0</code>.</li></ol>
+<ol><li>Double-click the .tar.gz in Downloads. That only unpacks it (Safari may have done it already).</li><li>Open <strong>Terminal</strong>, type <code>cd</code> and a space, drag the new folder into the window and press Return.</li><li>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.10.0</code>.</li></ol>
 <p>If macOS blocks it, because the file isn&#x27;t signed: click Done. Open System Settings › Privacy &amp; Security, scroll down to Security and click <strong>Open Anyway</strong> (it&#x27;s there for about an hour), then enter your login password. Run <code>./unbotch -v</code> again and click <strong>Open</strong>.</p>
 <p>To run it from any folder:</p>
 <pre class="code" tabindex="0"><code>sudo mkdir -p /usr/local/bin &amp;&amp; sudo mv unbotch /usr/local/bin/</code></pre>
 <h2 id="linux">Linux</h2>
 <p>From the .tar.gz file:</p>
-<ol><li>Right-click the .tar.gz and choose <strong>Extract Here</strong>, or run <code>tar -xzf unbotch-*.tar.gz</code>.</li><li>Open a terminal in the new folder, or <code>cd</code> into it.</li><li>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.9.0</code>.</li></ol>
+<ol><li>Right-click the .tar.gz and choose <strong>Extract Here</strong>, or run <code>tar -xzf unbotch-*.tar.gz</code>.</li><li>Open a terminal in the new folder, or <code>cd</code> into it.</li><li>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.10.0</code>.</li></ol>
 <p>To run it from any folder:</p>
 <pre class="code" tabindex="0"><code>sudo mv unbotch /usr/local/bin/</code></pre>
 <p>Or with Go 1.22+:</p>
 <pre class="code" tabindex="0"><code>go install github.com/pritam-ago/unbotch@latest</code></pre>
-<p>Status: early. The latest release is 0.9.0: <a href="../releases/">release notes and checksums</a>.</p>
+<p>Status: early. The latest release is 0.10.0: <a href="../releases/">release notes and checksums</a>.</p>
   </div>
 </article>
 </main>
 <footer class="foot">
   <div class="w">
-    <span>MIT licence · v0.9.0</span>
+    <span>MIT licence · v0.10.0</span>
     <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
     <a href="../#install">Install unbotch</a>
     <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>

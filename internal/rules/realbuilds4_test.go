@@ -150,6 +150,10 @@ var realBuildCases4 = []ruleCase{
 		want: "greenlet is older than this Python"},
 	{name: "make runs a script that can't start", lang: "", out: "make: /p/scripts/get-otp-vsn.escript: No such file or directory\nmake: *** [Makefile:40: ensure-rebar3] Error 127\n",
 		want: "or the program its first line names isn't installed"},
+	{name: "python's playwright, outside a project", lang: "", out: "playwright._impl._errors.Error: BrowserType.launch: Executable doesn't exist at /root/.cache/ms-playwright/chromium-1105/chrome-linux/chrome\n",
+		want: "python -m playwright install"},
+	{name: "scala, a library that isn't there", lang: "scala", out: "[error] /p/src/main/scala/Main.scala:1:12: object lihaoyi is not a member of package com\n[error] import com.lihaoyi.pprint\n[error]            ^\n",
+		want: "add the library to libraryDependencies in build.sbt"},
 }
 
 func TestRealBuilds4(t *testing.T) { runRealBuilds(t, realBuildCases4) }

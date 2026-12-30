@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrowserType.launch: Executable doesn&#x27;t exist: cause and fix</title>
+<meta name="description" content="Installing the Playwright package doesn&#x27;t download its browsers, and each version of Playwright wants its own. How to fix it by hand, and what unbotch does about it.">
+<link rel="canonical" href="https://pritam-ago.github.io/unbotch/errors/browsertype-launch-executable-doesnt-exist/">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#e7e4df" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:title" content="BrowserType.launch: Executable doesn&#x27;t exist: cause and fix">
+<meta property="og:description" content="Installing the Playwright package doesn&#x27;t download its browsers, and each version of Playwright wants its own. How to fix it by hand, and what unbotch does about it.">
+<meta property="og:url" content="https://pritam-ago.github.io/unbotch/errors/browsertype-launch-executable-doesnt-exist/">
+<meta property="og:image" content="https://pritam-ago.github.io/unbotch/og-2026-12-29.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://pritam-ago.github.io/unbotch/og-2026-12-29.png">
+<link rel="preload" href="../../fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../style.css?v=14">
+</head>
+<body>
+<header class="w top">
+  <a class="logo" href="../../">unbotch</a>
+  <nav aria-label="Links"><button type="button" class="find" data-find hidden><span>Search<i> docs and errors</i></span><kbd>/</kbd></button><a href="../../errors/">Errors</a><a href="../../docs/">Docs</a><a href="../../releases/">Releases</a><a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a></nav>
+</header>
+<main>
+<section class="ehero w">
+  <div>
+    <p class="kicker"><a href="../">Errors</a> · Python</p>
+    <h1><code>BrowserType.launch: Executable doesn&#x27;t exist</code></h1>
+    <p class="lede">Playwright&#x27;s browsers were never downloaded.</p>
+    <p class="verdict"><span class="tag">Explains it</span><span class="lab">its real error text replayed in the test</span></p>
+  </div>
+  <div class="term" aria-label="The error">
+    <p class="cap"><span>what you see</span><span>Python</span></p>
+<pre tabindex="0"><span class="e">BrowserType.launch: Executable doesn&#x27;t exist</span></pre>
+    <p class="cap low"><span>unbotch explains this</span><span>real text replayed</span></p>
+  </div>
+</section>
+
+<section class="w erows">
+  <article class="row">
+    <div class="row-l">
+      <h2 class="tt">Why it happens</h2>
+      <p>Installing the Playwright package doesn&#x27;t download its browsers, and each version of Playwright wants its own. So it&#x27;s missing after a first install, and again after an update.</p>
+    </div>
+    <div class="panel fixp">
+      <p class="lab">fix it by hand</p>
+      <ol class="steps">
+    <li>In Python: <code>python -m playwright install</code>. In Node: <code>npx playwright install</code>.</li>
+    <li>On Linux, if the browser then lacks system libraries, add <code>--with-deps</code> to that command.</li>
+      </ol>
+    </div>
+  </article>
+
+  <article class="row">
+    <div class="row-l">
+      <h2 class="tt"><span>unbotch</span> explains it</h2>
+      <p>It says the browsers are missing or for another version, and gives the command for your project&#x27;s language.</p>
+      <div class="ctas"><a class="btn pri" href="../../#install">Install unbotch</a><a class="btn" href="../../problems/#p108">How it was scored</a></div>
+    </div>
+    <div class="term" aria-label="How to try it">
+      <p class="cap"><span>run your project through it</span><span>no LLM · nothing leaves your machine</span></p>
+<pre tabindex="0"><span class="f">$</span> unbotch npm start
+<span class="f">$</span> unbotch go run .
+<span class="f">$</span> unbotch python app.py
+<span class="d"># it names the cause; the fix is yours to make</span></pre>
+      <p class="cap low"><span>This was tested by replaying this error's real text, not by causing the failure itself, so it shows that unbotch recognises the error.</span></p>
+    </div>
+  </article>
+</section>
+
+<section class="w erel">
+  <p class="lab">related errors · Python</p>
+  <ul class="egrid">
+    <li><a href="../requires-a-different-python/"><code>ERROR: Package &#x27;X&#x27; requires a different Python</code><span>explains</span></a></li>
+    <li><a href="../newer-than-pyo3s-maximum-supported-version/"><code>the configured Python version is newer than PyO3&#x27;s maximum supported version</code><span>explains</span></a></li>
+    <li><a href="../could-not-find-the-gdal-library/"><code>Could not find the GDAL library</code><span>explains</span></a></li>
+  </ul>
+  <p class="more"><a href="../">All 111 errors →</a></p>
+</section>
+</main>
+<footer class="foot">
+  <div class="w">
+    <span>MIT licence · v0.10.0</span>
+    <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
+    <a href="../../#install">Install unbotch</a>
+    <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>
+    <a href="../../problems/">How it was scored</a>
+    <a href="../../releases/">Release notes</a>
+    <a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a>
+  </div>
+</footer>
+<script src="../../site.js?v=1" data-up="../../"></script>
+</body>
+</html>

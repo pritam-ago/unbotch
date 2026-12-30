@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Errors unbotch knows: causes and fixes</title>
-<meta name="description" content="86 common setup errors from Node, Go, Docker and databases, with the cause, the fix by hand, and what unbotch does.">
+<meta name="description" content="111 common setup errors from Node, Go, Docker and databases, with the cause, the fix by hand, and what unbotch does.">
 <link rel="canonical" href="https://pritam-ago.github.io/unbotch/errors/">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Errors unbotch knows: causes and fixes">
-<meta property="og:description" content="86 common setup errors from Node, Go, Docker and databases, with the cause, the fix by hand, and what unbotch does.">
+<meta property="og:description" content="111 common setup errors from Node, Go, Docker and databases, with the cause, the fix by hand, and what unbotch does.">
 <meta property="og:url" content="https://pritam-ago.github.io/unbotch/errors/">
 <meta property="og:image" content="https://pritam-ago.github.io/unbotch/og-2026-12-29.png">
 <meta property="og:image:width" content="1200">
@@ -32,9 +32,9 @@
 <section class="ehero solo w">
   <div>
     <p class="kicker"><a href="../">unbotch</a> · errors</p>
-    <h1>86 errors unbotch knows. <span>Each with its fix.</span></h1>
-    <p class="lede">Setup errors from Node, Go, Python, Docker and databases. Each page has the cause, the fix by hand, and what unbotch does. Only errors it fixed or explained when tested are listed.</p>
-    <nav class="etoc" aria-label="Kinds"><a href="#packages">Packages <span>17</span></a><a href="#databases">Databases <span>15</span></a><a href="#versions">Versions <span>10</span></a><a href="#ports">Ports <span>7</span></a><a href="#docker">Docker <span>7</span></a><a href="#network">Network <span>6</span></a><a href="#starters-and-beginners">Starters and beginners <span>5</span></a><a href="#env">.env <span>4</span></a><a href="#permissions">Permissions <span>4</span></a><a href="#monorepos">Monorepos <span>4</span></a><a href="#typescript">TypeScript <span>3</span></a><a href="#next-js">Next.js <span>3</span></a><a href="#windows">Windows <span>1</span></a></nav>
+    <h1>111 errors unbotch knows. <span>Each with its fix.</span></h1>
+    <p class="lede">Setup and start-up errors from Node, Python, Go, Java, C and C++, .NET, Docker, databases and more. Each page has the cause, the fix by hand, and what unbotch does. Only errors it fixed or explained when tested are listed.</p>
+    <nav class="etoc" aria-label="Kinds"><a href="#packages">Packages <span>18</span></a><a href="#databases">Databases <span>15</span></a><a href="#versions">Versions <span>10</span></a><a href="#more-languages">More languages <span>8</span></a><a href="#ports">Ports <span>7</span></a><a href="#docker">Docker <span>7</span></a><a href="#network">Network <span>6</span></a><a href="#starters-and-beginners">Starters and beginners <span>5</span></a><a href="#env">.env <span>4</span></a><a href="#permissions">Permissions <span>4</span></a><a href="#monorepos">Monorepos <span>4</span></a><a href="#python">Python <span>4</span></a><a href="#java-and-net">Java and .NET <span>4</span></a><a href="#typescript">TypeScript <span>3</span></a><a href="#next-js">Next.js <span>3</span></a><a href="#c-and-c">C and C++ <span>3</span></a><a href="#desktop-apps">Desktop apps <span>2</span></a><a href="#go">Go <span>2</span></a><a href="#windows">Windows <span>1</span></a><a href="#ruby">Ruby <span>1</span></a></nav>
   </div>
 </section>
 <section class="w">
@@ -42,26 +42,33 @@
 <!-- errors-chart:start -->
     <figcaption><b>The errors it knows, by kind</b><span><i class="key k1"></i>caused for real in the test <i class="key k2"></i>its real error text replayed</span></figcaption>
     <table class="chart kinds">
-      <tr><th scope="row">Packages<small>fixes 3, explains 14</small></th><td><div class="bar two" title="6 caused for real, 11 replayed"><i style="width:35.3%"></i><u style="width:64.7%"></u></div></td><td class="v"><b>17</b></td></tr>
-      <tr><th scope="row">Databases<small>explains 15</small></th><td><div class="bar two" title="4 caused for real, 11 replayed"><i style="width:23.5%"></i><u style="width:64.7%"></u></div></td><td class="v"><b>15</b></td></tr>
-      <tr><th scope="row">Versions<small>fixes 3, explains 7</small></th><td><div class="bar two" title="8 caused for real, 2 replayed"><i style="width:47.1%"></i><u style="width:11.8%"></u></div></td><td class="v"><b>10</b></td></tr>
-      <tr><th scope="row">Ports<small>fixes 2, explains 5</small></th><td><div class="bar two" title="3 caused for real, 4 replayed"><i style="width:17.6%"></i><u style="width:23.5%"></u></div></td><td class="v"><b>7</b></td></tr>
-      <tr><th scope="row">Docker<small>explains 7</small></th><td><div class="bar two" title="0 caused for real, 7 replayed"><i style="width:0.0%"></i><u style="width:41.2%"></u></div></td><td class="v"><b>7</b></td></tr>
-      <tr><th scope="row">Network<small>explains 6</small></th><td><div class="bar two" title="3 caused for real, 3 replayed"><i style="width:17.6%"></i><u style="width:17.6%"></u></div></td><td class="v"><b>6</b></td></tr>
-      <tr><th scope="row">Starters and beginners<small>explains 5</small></th><td><div class="bar two" title="1 caused for real, 4 replayed"><i style="width:5.9%"></i><u style="width:23.5%"></u></div></td><td class="v"><b>5</b></td></tr>
-      <tr><th scope="row">.env<small>fixes 2, explains 2</small></th><td><div class="bar two" title="4 caused for real, 0 replayed"><i style="width:23.5%"></i><u style="width:0.0%"></u></div></td><td class="v"><b>4</b></td></tr>
-      <tr><th scope="row">Permissions<small>explains 4</small></th><td><div class="bar two" title="0 caused for real, 4 replayed"><i style="width:0.0%"></i><u style="width:23.5%"></u></div></td><td class="v"><b>4</b></td></tr>
-      <tr><th scope="row">Monorepos<small>fixes 1, explains 3</small></th><td><div class="bar two" title="2 caused for real, 2 replayed"><i style="width:11.8%"></i><u style="width:11.8%"></u></div></td><td class="v"><b>4</b></td></tr>
-      <tr><th scope="row">TypeScript<small>explains 3</small></th><td><div class="bar two" title="0 caused for real, 3 replayed"><i style="width:0.0%"></i><u style="width:17.6%"></u></div></td><td class="v"><b>3</b></td></tr>
-      <tr><th scope="row">Next.js<small>explains 3</small></th><td><div class="bar two" title="0 caused for real, 3 replayed"><i style="width:0.0%"></i><u style="width:17.6%"></u></div></td><td class="v"><b>3</b></td></tr>
-      <tr><th scope="row">Windows<small>explains 1</small></th><td><div class="bar two" title="1 caused for real, 0 replayed"><i style="width:5.9%"></i><u style="width:0.0%"></u></div></td><td class="v"><b>1</b></td></tr>
+      <tr><th scope="row">Packages<small>fixes 3, explains 15</small></th><td><div class="bar two" title="6 caused for real, 12 replayed"><i style="width:33.3%"></i><u style="width:66.7%"></u></div></td><td class="v"><b>18</b></td></tr>
+      <tr><th scope="row">Databases<small>explains 15</small></th><td><div class="bar two" title="4 caused for real, 11 replayed"><i style="width:22.2%"></i><u style="width:61.1%"></u></div></td><td class="v"><b>15</b></td></tr>
+      <tr><th scope="row">Versions<small>fixes 3, explains 7</small></th><td><div class="bar two" title="8 caused for real, 2 replayed"><i style="width:44.4%"></i><u style="width:11.1%"></u></div></td><td class="v"><b>10</b></td></tr>
+      <tr><th scope="row">More languages<small>explains 8</small></th><td><div class="bar two" title="0 caused for real, 8 replayed"><i style="width:0.0%"></i><u style="width:44.4%"></u></div></td><td class="v"><b>8</b></td></tr>
+      <tr><th scope="row">Ports<small>fixes 2, explains 5</small></th><td><div class="bar two" title="3 caused for real, 4 replayed"><i style="width:16.7%"></i><u style="width:22.2%"></u></div></td><td class="v"><b>7</b></td></tr>
+      <tr><th scope="row">Docker<small>explains 7</small></th><td><div class="bar two" title="0 caused for real, 7 replayed"><i style="width:0.0%"></i><u style="width:38.9%"></u></div></td><td class="v"><b>7</b></td></tr>
+      <tr><th scope="row">Network<small>explains 6</small></th><td><div class="bar two" title="3 caused for real, 3 replayed"><i style="width:16.7%"></i><u style="width:16.7%"></u></div></td><td class="v"><b>6</b></td></tr>
+      <tr><th scope="row">Starters and beginners<small>explains 5</small></th><td><div class="bar two" title="1 caused for real, 4 replayed"><i style="width:5.6%"></i><u style="width:22.2%"></u></div></td><td class="v"><b>5</b></td></tr>
+      <tr><th scope="row">.env<small>fixes 2, explains 2</small></th><td><div class="bar two" title="4 caused for real, 0 replayed"><i style="width:22.2%"></i><u style="width:0.0%"></u></div></td><td class="v"><b>4</b></td></tr>
+      <tr><th scope="row">Permissions<small>explains 4</small></th><td><div class="bar two" title="0 caused for real, 4 replayed"><i style="width:0.0%"></i><u style="width:22.2%"></u></div></td><td class="v"><b>4</b></td></tr>
+      <tr><th scope="row">Monorepos<small>fixes 1, explains 3</small></th><td><div class="bar two" title="2 caused for real, 2 replayed"><i style="width:11.1%"></i><u style="width:11.1%"></u></div></td><td class="v"><b>4</b></td></tr>
+      <tr><th scope="row">Python<small>explains 4</small></th><td><div class="bar two" title="0 caused for real, 4 replayed"><i style="width:0.0%"></i><u style="width:22.2%"></u></div></td><td class="v"><b>4</b></td></tr>
+      <tr><th scope="row">Java and .NET<small>explains 4</small></th><td><div class="bar two" title="0 caused for real, 4 replayed"><i style="width:0.0%"></i><u style="width:22.2%"></u></div></td><td class="v"><b>4</b></td></tr>
+      <tr><th scope="row">TypeScript<small>explains 3</small></th><td><div class="bar two" title="0 caused for real, 3 replayed"><i style="width:0.0%"></i><u style="width:16.7%"></u></div></td><td class="v"><b>3</b></td></tr>
+      <tr><th scope="row">Next.js<small>explains 3</small></th><td><div class="bar two" title="0 caused for real, 3 replayed"><i style="width:0.0%"></i><u style="width:16.7%"></u></div></td><td class="v"><b>3</b></td></tr>
+      <tr><th scope="row">C and C++<small>explains 3</small></th><td><div class="bar two" title="0 caused for real, 3 replayed"><i style="width:0.0%"></i><u style="width:16.7%"></u></div></td><td class="v"><b>3</b></td></tr>
+      <tr><th scope="row">Desktop apps<small>explains 2</small></th><td><div class="bar two" title="0 caused for real, 2 replayed"><i style="width:0.0%"></i><u style="width:11.1%"></u></div></td><td class="v"><b>2</b></td></tr>
+      <tr><th scope="row">Go<small>explains 2</small></th><td><div class="bar two" title="0 caused for real, 2 replayed"><i style="width:0.0%"></i><u style="width:11.1%"></u></div></td><td class="v"><b>2</b></td></tr>
+      <tr><th scope="row">Windows<small>explains 1</small></th><td><div class="bar two" title="1 caused for real, 0 replayed"><i style="width:5.6%"></i><u style="width:0.0%"></u></div></td><td class="v"><b>1</b></td></tr>
+      <tr><th scope="row">Ruby<small>explains 1</small></th><td><div class="bar two" title="0 caused for real, 1 replayed"><i style="width:0.0%"></i><u style="width:5.6%"></u></div></td><td class="v"><b>1</b></td></tr>
     </table>
-    <p class="fine">From the break test: 32 caused for real and 54 replayed. It fixes 11 and explains 75, each with the cause and the fix by hand.</p>
+    <p class="fine">From the break test: 32 caused for real and 79 replayed. It fixes 11 and explains 100, each with the cause and the fix by hand.</p>
 <!-- errors-chart:end -->
   </figure>
 </section>
 <section class="w elist">
-  <h2 id="packages">Packages <span>17</span></h2>
+  <h2 id="packages">Packages <span>18</span></h2>
   <ul class="egrid">
     <li><a href="error-cannot-find-module/"><code>Error: Cannot find module</code><span>fixes · caused for real</span></a></li>
     <li><a href="module-not-found-cant-resolve/"><code>Module not found: Error: Can&#x27;t resolve</code><span>explains · text replayed</span></a></li>
@@ -80,6 +87,7 @@
     <li><a href="could-not-load-the-sharp-module/"><code>Could not load the &quot;sharp&quot; module</code><span>explains · text replayed</span></a></li>
     <li><a href="cannot-find-module-rollup-rollup-linux-x64-gnu/"><code>Error: Cannot find module &#x27;@rollup/rollup-linux-x64-gnu&#x27;</code><span>explains · text replayed</span></a></li>
     <li><a href="the-engine-node-is-incompatible-with-this-module/"><code>The engine &quot;node&quot; is incompatible with this module</code><span>explains · text replayed</span></a></li>
+    <li><a href="err-pnpm-ignored-builds/"><code>ERR_PNPM_IGNORED_BUILDS Ignored build scripts</code><span>explains · text replayed</span></a></li>
   </ul>
   <h2 id="databases">Databases <span>15</span></h2>
   <ul class="egrid">
@@ -111,6 +119,17 @@
     <li><a href="package-is-not-in-goroot/"><code>is not in GOROOT</code><span>explains · caused for real</span></a></li>
     <li><a href="go-inconsistent-vendoring/"><code>go: inconsistent vendoring</code><span>fixes · caused for real</span></a></li>
     <li><a href="go-no-required-module-provides-package/"><code>no required module provides package</code><span>fixes · caused for real</span></a></li>
+  </ul>
+  <h2 id="more-languages">More languages <span>8</span></h2>
+  <ul class="egrid">
+    <li><a href="elixir-unchecked-dependencies-for-environment-dev/"><code>Unchecked dependencies for environment dev</code><span>explains · text replayed</span></a></li>
+    <li><a href="flutter-more-than-one-device-connected/"><code>More than one device connected; please specify a device with the &#x27;-d &lt;deviceId&gt;&#x27; flag</code><span>explains · text replayed</span></a></li>
+    <li><a href="swift-no-such-module-uikit/"><code>error: no such module &#x27;UIKit&#x27;</code><span>explains · text replayed</span></a></li>
+    <li><a href="r-there-is-no-package-called/"><code>Error in library(X) : there is no package called ‘X’</code><span>explains · text replayed</span></a></li>
+    <li><a href="perl-cant-locate-in-inc-you-may-need-to-install/"><code>Can&#x27;t locate X.pm in @INC (you may need to install the X module)</code><span>explains · text replayed</span></a></li>
+    <li><a href="lua-module-not-found/"><code>module &#x27;lpeg&#x27; not found: no field package.preload[&#x27;lpeg&#x27;]</code><span>explains · text replayed</span></a></li>
+    <li><a href="zig-unused-local-constant/"><code>error: unused local constant</code><span>explains · text replayed</span></a></li>
+    <li><a href="scala-object-is-not-a-member-of-package/"><code>object X is not a member of package Y</code><span>explains · text replayed</span></a></li>
   </ul>
   <h2 id="ports">Ports <span>7</span></h2>
   <ul class="egrid">
@@ -170,6 +189,20 @@
     <li><a href="module-not-found-cant-resolve-path-alias/"><code>Module not found: Can&#x27;t resolve &#x27;@</code><span>explains · text replayed</span></a></li>
     <li><a href="turbo-command-not-found/"><code>turbo: command not found</code><span>fixes · caused for real</span></a></li>
   </ul>
+  <h2 id="python">Python <span>4</span></h2>
+  <ul class="egrid">
+    <li><a href="requires-a-different-python/"><code>ERROR: Package &#x27;X&#x27; requires a different Python</code><span>explains · text replayed</span></a></li>
+    <li><a href="newer-than-pyo3s-maximum-supported-version/"><code>the configured Python version is newer than PyO3&#x27;s maximum supported version</code><span>explains · text replayed</span></a></li>
+    <li><a href="browsertype-launch-executable-doesnt-exist/"><code>BrowserType.launch: Executable doesn&#x27;t exist</code><span>explains · text replayed</span></a></li>
+    <li><a href="could-not-find-the-gdal-library/"><code>Could not find the GDAL library</code><span>explains · text replayed</span></a></li>
+  </ul>
+  <h2 id="java-and-net">Java and .NET <span>4</span></h2>
+  <ul class="egrid">
+    <li><a href="unsupported-class-file-major-version/"><code>Unsupported class file major version 69</code><span>explains · text replayed</span></a></li>
+    <li><a href="unable-to-find-a-suitable-main-class/"><code>Unable to find a suitable main class, please add a &#x27;mainClass&#x27; property</code><span>explains · text replayed</span></a></li>
+    <li><a href="netsdk1147-the-following-workloads-must-be-installed/"><code>error NETSDK1147: the following workloads must be installed</code><span>explains · text replayed</span></a></li>
+    <li><a href="dotnet-run-your-project-targets-multiple-frameworks/"><code>Your project targets multiple frameworks. Specify which framework to run using &#x27;--framework&#x27;</code><span>explains · text replayed</span></a></li>
+  </ul>
   <h2 id="typescript">TypeScript <span>3</span></h2>
   <ul class="egrid">
     <li><a href="typescript-error-ts2307-cannot-find-module/"><code>error TS2307: Cannot find module</code><span>explains · text replayed</span></a></li>
@@ -182,15 +215,35 @@
     <li><a href="next-image-invalid-src-prop-hostname-is-not-configured/"><code>Error: Invalid src prop</code><span>explains · text replayed</span></a></li>
     <li><a href="could-not-find-a-production-build/"><code>Could not find a production build in the</code><span>explains · text replayed</span></a></li>
   </ul>
+  <h2 id="c-and-c">C and C++ <span>3</span></h2>
+  <ul class="egrid">
+    <li><a href="cmake-could-not-find-a-package-configuration-file/"><code>Could not find a package configuration file provided by &quot;X&quot;</code><span>explains · text replayed</span></a></li>
+    <li><a href="compatibility-with-cmake-3-5-has-been-removed/"><code>Compatibility with CMake &lt; 3.5 has been removed from CMake</code><span>explains · text replayed</span></a></li>
+    <li><a href="package-was-not-found-in-the-pkg-config-search-path/"><code>Package X was not found in the pkg-config search path</code><span>explains · text replayed</span></a></li>
+  </ul>
+  <h2 id="desktop-apps">Desktop apps <span>2</span></h2>
+  <ul class="egrid">
+    <li><a href="electron-suid-sandbox-helper-binary-not-configured-correctly/"><code>The SUID sandbox helper binary was found, but is not configured correctly</code><span>explains · text replayed</span></a></li>
+    <li><a href="could-not-load-the-qt-platform-plugin-xcb/"><code>Could not load the Qt platform plugin &quot;xcb&quot; in &quot;&quot; even though it was found</code><span>explains · text replayed</span></a></li>
+  </ul>
+  <h2 id="go">Go <span>2</span></h2>
+  <ul class="egrid">
+    <li><a href="go-function-main-is-undeclared-in-the-main-package/"><code>function main is undeclared in the main package</code><span>explains · text replayed</span></a></li>
+    <li><a href="go-build-constraints-exclude-all-go-files/"><code>build constraints exclude all Go files</code><span>explains · text replayed</span></a></li>
+  </ul>
   <h2 id="windows">Windows <span>1</span></h2>
   <ul class="egrid">
     <li><a href="node-env-is-not-recognized-as-an-internal-or-external-command/"><code>&#x27;NODE_ENV&#x27; is not recognized as an internal or external command</code><span>explains · caused for real</span></a></li>
+  </ul>
+  <h2 id="ruby">Ruby <span>1</span></h2>
+  <ul class="egrid">
+    <li><a href="bundler-permissionerror-there-was-an-error-while-trying-to-write/"><code>Bundler::PermissionError: There was an error while trying to write to</code><span>explains · text replayed</span></a></li>
   </ul>
 </section>
 </main>
 <footer class="foot">
   <div class="w">
-    <span>MIT licence · v0.9.0</span>
+    <span>MIT licence · v0.10.0</span>
     <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
     <a href="../#install">Install unbotch</a>
     <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>

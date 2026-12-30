@@ -2,7 +2,9 @@
 
 The 100 setup and run problems this list covers, for Node (MERN, Next.js) and Go projects, and 5 more
 (101 to 105) found on 2026-12-29 by running fresh starter projects (Vite, Next.js, Angular, Express,
-Flask, Spring Boot and others) the way someone learning to code would. The 5 are scored as work on.
+Flask, Spring Boot and others) the way someone learning to code would. 25 more (106 to 130) are errors unbotch didn't
+know in 449 public projects it was run on, on 2026-12-30: Python, C and C++, Java, .NET, Ruby, Go and
+eight more languages. Those 30 are scored as work on.
 
 **Where the error text comes from.** Each error text was searched on GitHub issues, and is shown
 only where it was found word for word in the linked issue, its title or a comment. Where it
@@ -62,6 +64,7 @@ unbotch recognises it, not that it checks the machine well.
 | 24 | sharp can't load on this platform | `Could not load the "sharp" module` | [issue](https://github.com/janhq/jan/issues/9020) | sometimes | FIX | work on |
 | 25 | Rollup's platform package is missing (npm optional dependencies) | `Error: Cannot find module '@rollup/rollup-linux-x64-gnu'` | [issue](https://github.com/Guilhermefonseca2021/burguer-menu/issues/1) | rare | FIX | work on |
 | 26 | The installed Node.js is outside the package's engines range | `The engine "node" is incompatible with this module` | [issue](https://github.com/railwayapp-templates/strapi/issues/125) | common | EXPLAIN | work on |
+| 116 | pnpm won't run a package's install script | `ERR_PNPM_IGNORED_BUILDS` | [issue](https://github.com/KmrAnish04/Easy-Reachout-AI/issues/10) | sometimes | EXPLAIN | work on |
 
 ## Versions
 
@@ -197,11 +200,70 @@ unbotch recognises it, not that it checks the machine well.
 | 104 | Express 5 says it's listening, then quits: the port was taken | `app.listen() error behavior is different in Express 4 vs. 5, if port is occupied` | [issue](https://github.com/expressjs/express/issues/6191) | rare | EXPLAIN | work on |
 | 105 | A misspelled package name, which could install a look-alike (typosquatting) | `No matching distribution found for reqeusts` | [issue](https://github.com/pypa/pip/issues/10421) | rare | EXPLAIN | work on |
 
+## Python
+
+| # | Problem | Error text | Source | How often | unbotch | Set |
+|---|---|---|---|---|---|---|
+| 106 | A Python package wants another Python | `requires a different Python` | [issue](https://github.com/liyingyanUCAS/WoTE/issues/30) | common | EXPLAIN | work on |
+| 107 | A package written in Rust is too old for a new Python (PyO3) | `is newer than PyO3's maximum supported version` | [issue](https://github.com/todbot/CircuitPython_Custom/issues/2) | sometimes | EXPLAIN | work on |
+| 108 | Playwright's browsers were never downloaded | `Executable doesn't exist at` | [issue](https://github.com/BigThunderSR/node-red-contrib-onstar2/issues/428) | rare | EXPLAIN | work on |
+| 109 | GeoDjango can't find GDAL | `Could not find the GDAL library` | [issue](https://github.com/makinacorpus/django-leaflet/issues/299) | rare | EXPLAIN | work on |
+
+## C and C++
+
+| # | Problem | Error text | Source | How often | unbotch | Set |
+|---|---|---|---|---|---|---|
+| 110 | CMake can't find a library | `Could not find a package configuration file provided by` | [issue](https://github.com/ros-drivers/transport_drivers/issues/101) | common | EXPLAIN | work on |
+| 111 | An older project and CMake 4 | `Compatibility with CMake < 3.5 has been removed from CMake` | [issue](https://github.com/greenbone/boreas/issues/104) | sometimes | EXPLAIN | work on |
+| 112 | pkg-config doesn't know a library | `was not found in the pkg-config search path` | [issue](https://github.com/NixOS/nixpkgs/issues/436677) | common | EXPLAIN | work on |
+
+## Java and .NET
+
+| # | Problem | Error text | Source | How often | unbotch | Set |
+|---|---|---|---|---|---|---|
+| 113 | Gradle is too old for this Java | `Unsupported class file major version` | [issue](https://github.com/Akman/jpackage-maven-plugin/issues/23) | common | EXPLAIN | work on |
+| 114 | Spring Boot's Maven plugin finds nothing to run | `Unable to find a suitable main class` | [issue](https://github.com/kakawait/uaa-behind-zuul-sample/issues/38) | rare | EXPLAIN | work on |
+| 120 | .NET needs a workload | `the following workloads must be installed` | [issue](https://github.com/dotnet/aspnetcore/issues/36579) | rare | EXPLAIN | work on |
+| 121 | dotnet run wants to know which .NET version | `Your project targets multiple frameworks` | [issue](https://github.com/loic-sharma/BaGet/issues/608) | rare | EXPLAIN | work on |
+
+## Ruby
+
+| # | Problem | Error text | Source | How often | unbotch | Set |
+|---|---|---|---|---|---|---|
+| 115 | Bundler may not write in the system's gems folder | `There was an error while trying to write to` | [issue](https://github.com/simp/bolt-pulp3/issues/50) | rare | EXPLAIN | work on |
+
+## Desktop apps
+
+| # | Problem | Error text | Source | How often | unbotch | Set |
+|---|---|---|---|---|---|---|
+| 117 | Electron's sandbox on Linux | `The SUID sandbox helper binary was found, but is not configured correctly` | [issue](https://github.com/electron/electron/issues/42510) | sometimes | EXPLAIN | work on |
+| 130 | Qt can't open a window on Linux | `Could not load the Qt platform plugin` | [issue](https://github.com/kangabru/color-identifier/issues/2) | common | EXPLAIN | work on |
+
+## Go
+
+| # | Problem | Error text | Source | How often | unbotch | Set |
+|---|---|---|---|---|---|---|
+| 118 | Go finds no main function | `function main is undeclared in the main package` | [issue](https://github.com/turnforge/lilbattle/issues/205) | rare | EXPLAIN | work on |
+| 119 | Every Go file is for another system | `build constraints exclude all Go files in` | [issue](https://github.com/mumax/mumax3-fft/issues/2) | sometimes | EXPLAIN | work on |
+
+## More languages
+
+| # | Problem | Error text | Source | How often | unbotch | Set |
+|---|---|---|---|---|---|---|
+| 122 | Elixir's dependencies aren't there | `Unchecked dependencies for environment` | [issue](https://github.com/intellij-elixir/intellij-elixir/issues/4822) | rare | EXPLAIN | work on |
+| 123 | Flutter has several places to run the app | `More than one device connected; please specify a device` | [issue](https://github.com/amake/flutter.el/issues/27) | rare | EXPLAIN | work on |
+| 124 | Swift code that needs Apple's system | `no such module 'UIKit'` | [issue](https://github.com/emacs-lsp/lsp-sourcekit/issues/17) | rare | EXPLAIN | work on |
+| 125 | An R package isn't installed | `there is no package called` | [issue](https://github.com/amitvkulkarni/ProjectManagement/issues/1) | common | EXPLAIN | work on |
+| 126 | A Perl module isn't installed | `in @INC (you may need to install the` | [issue](https://github.com/oodler577/p5-PETSGI/issues/2) | common | EXPLAIN | work on |
+| 127 | A Lua module isn't installed | `module 'lpeg' not found` | [issue](https://github.com/martanne/vis/issues/1404) | rare | EXPLAIN | work on |
+| 128 | Zig refuses an unused constant | `error: unused local constant` | [issue](https://github.com/ZystemOS/pluto/issues/336) | sometimes | EXPLAIN | work on |
+| 129 | Scala can't find a library's package | `is not a member of package` | [issue](https://github.com/lihaoyi/test/issues/1950) | common | EXPLAIN | work on |
+
 ## Counts
 
 | | FIX | EXPLAIN | CAN'T SEE |
 |---|---|---|---|
-| work on (75) | 26 | 46 | 3 |
+| work on (100) | 26 | 71 | 3 |
 | held back (30) | 12 | 16 | 2 |
 
-Verified: 96 of 105. Unverified: 9.
+Verified: 121 of 130. Unverified: 9.

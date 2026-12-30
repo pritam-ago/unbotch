@@ -85,6 +85,7 @@ var langSays = map[string][]says{
 		{re: rx(`scala\.MatchError: (.+?) \(of class`), say: "no case fits the value ${1}", try: "add a case for it, or a last case _"},
 		{re: rx(`(?s)-- \[E007\] Type Mismatch Error: (?P<f>\S+?):(?P<l>\d+):\d+ .*?Found:\s+(?P<a>[^\n]+)\n\s*(?:\|\s*|\[error\]\s*\|?\s*)*Required: (?P<b>[^\n]+)`), say: "the types don't fit. Found: ${a}, Required: ${b}"},
 		{re: rx(`(?m)-- (?:\[E\d+\] )?(?P<k>[\w ]+ Error): (?P<f>\S+?):(?P<l>\d+):\d+ -*\n.*\n[^\n]*\^[^\n]*\n[^\n|]*\|\s*(?P<m>[^\n]+)`), say: "it doesn't compile: ${m}"},
+		{re: rx(`(?m)^\[error\] (?P<f>\S+\.scala):(?P<l>\d+):(?:\d+:)? (?P<m>(?:object|type|value) \S+ is not a member of package [^\n]+)`), say: "it doesn't compile: ${m}", try: "add the library to libraryDependencies in build.sbt, with %% before its name so it fits your Scala version, then reload the build"},
 		{re: rx(`(?m)^\[error\] (?P<f>\S+\.scala):(?P<l>\d+):(?:\d+:)? (?P<m>[^\n]+)`), say: "it doesn't compile: ${m}"},
 	},
 	"swift": {
