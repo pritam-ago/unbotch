@@ -39,6 +39,7 @@ Problems 101 to 130 were added later and aren't in this table; 0.10.0 explains a
 | 0.10.0 | 61, wrong 0 | 20, wrong 0 |
 
 Only the 10 is a score on problems it hadn't seen.
+
 **What "explained" means.** The answer had at least one word a right answer needs. It's a check a
 program can make, not a person's judgement. Most problems replay the error text, which tests that
 unbotch recognises it, not that it checks the machine well.
