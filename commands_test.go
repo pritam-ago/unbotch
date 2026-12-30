@@ -15,7 +15,7 @@ import (
 
 func TestHelpListsCommands(t *testing.T) {
 	out, code, _ := testkit.RunIn(t, t.TempDir(), "--help")
-	for _, c := range []string{"unbotch doctor", "unbotch explain", "--learn", "unbotch setup"} {
+	for _, c := range []string{"unbotch doctor", "unbotch explain", "--learn", "--json", "unbotch setup"} {
 		if code != 0 || !strings.Contains(out, c) {
 			t.Errorf("--help (exit %d) doesn't list %q:\n%s", code, c, out)
 		}

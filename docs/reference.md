@@ -19,7 +19,8 @@ Everything unbotch does, in detail. The [README](../README.md) is the short vers
     unbotch report app.py       run it once and write unbotch-report.md to share
 
     -y   apply fixes that change only this run (installs still ask)
-    -n   only diagnose
+    -n   only diagnose, and name the fix
+    --json   run once, change nothing, and print the diagnosis as JSON
     --learn  beginner mode: a plain line for each new word
 
 In a folder with nothing it knows how to run, a bare `unbotch` shows this help
@@ -288,6 +289,42 @@ on the line that broke when it's in the checkout. A step that passes adds nothin
 error unbotch doesn't recognise gets no annotation. The exit code is the command's own.
 A shell step works too: in `bash -ec "cd web && npm ci && npm test"`, unbotch looks at each
 command in turn, so the rules for `npm ci` still apply.
+
+## --json
+`unbotch --json <command>` is for scripts and coding agents. It runs the command once, like `-n`,
+and prints one JSON object on standard output. The program's own output isn't printed.
+
+    {
+      "unbotch": "0.10.0",
+      "command": "node app.js",
+      "result": "failed",
+      "exit": 1,
+      "diagnosis": {
+        "confidence": "known",
+        "cause": "it couldn't connect to 127.0.0.1:5432 (PostgreSQL's usual port)",
+        "checked": ["I tried connecting too: refused, so no server is running there"],
+        "try": ["start PostgreSQL, or point your app at the right address"]
+      }
+    }
+
+- **result** is `passed`, `failed`, `listening` or `stopped`. A server that listens for 3 seconds
+  has come up: unbotch stops it, gives its `ports` and exits 0. One that reports a problem and keeps
+  running is stopped too, and is `failed`. Commands that test, build or install are never stopped
+  for listening. `stopped` means something else ended it first.
+- **confidence** is `known` (a rule knows this error), `likely`, or `unknown`: no rule knows it, and
+  the cause only repeats the program's error. When it isn't `known`, `output_tail` has the last 40
+  lines. `checked` is what was confirmed on this machine; it can be empty.
+- **fixes** are ones unbotch could make; it makes none here. `ask_first` is false only for a fix
+  that changes a single run, and `apply` is then the command for it.
+- Values of secret-looking names in .env files and the environment, passwords in addresses, tokens
+  and crashed variables' values are taken out. Paths and other settings stay, so read it before you
+  post it anywhere; `unbotch report` is the one made for sharing.
+- The exit code is the program's own (1 for a problem in a program that kept running).
+
+`unbotch explain --json` gives `known`, the same `diagnosis`, and the error's `page`. A cause that
+comes only from a page is `likely`. `unbotch doctor --json` is described below.
+
+The [skill file](../skills/unbotch/SKILL.md) tells Claude Code, Cursor and other agents when to use these.
 
 ## doctor
 `unbotch doctor` checks the machine itself, with no project needed, the way you'd check a

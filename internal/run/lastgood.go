@@ -181,8 +181,16 @@ var errorFirst = regexp.MustCompile(`(?m)^\s*(?:[\w.$]*(?:Error|Exception)\b|err
 // changed since the last run that worked: facts, not a guess at the cause.
 func diagnoseWithChanges(t *rules.Target, r *rules.Result, tools func() map[string]string) *checks.Diagnosis {
 	d := rules.Diagnose(t, r)
-	if !d.Echo && !strings.HasPrefix(d.Cause, "I don't recognise") {
-		return d
+	if addChanges(d, t, r, tools) {
+		d.Advise("unbotch report writes all this to a file you can share, with secrets taken out")
+	}
+	return d
+}
+
+// addChanges adds those facts to a diagnosis no rule made, and says whether it was one.
+func addChanges(d *checks.Diagnosis, t *rules.Target, r *rules.Result, tools func() map[string]string) bool {
+	if !Unknown(d) {
+		return false
 	}
 	if m := errorFirst.FindString(r.Out); m != "" {
 		d.Check("first error line: %s", firstLineOf(m))
@@ -195,8 +203,7 @@ func diagnoseWithChanges(t *rules.Target, r *rules.Result, tools func() map[stri
 			}
 		}
 	}
-	d.Advise("unbotch report writes all this to a file you can share, with secrets taken out")
-	return d
+	return true
 }
 
 // firstLineOf is s's first line, trimmed and cut to 160 characters.

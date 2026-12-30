@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -23,10 +24,13 @@ import (
 // setting the program says is missing when .env has a value for it; and problems the
 // program reports while it keeps running, once per cause. It returns the last of those
 // that has a fix; with -y and a safe fix it stops the program for it, and says restart.
+// With t.Probe it stops the program, and says restart, once it has reported a problem (returned as
+// live, fix or none) or has listened for probeFor.
 func watch(t *rules.Target, pid int, buf *checks.Tail, done <-chan struct{}, w io.Writer, status bool, slow time.Duration) (live *checks.Diagnosis, restart bool) {
 	env := checks.ParseEnvFile(".env")
 	start := time.Now()
 	var seen int64
+	var up time.Time // since when it listens, under Probe
 	hinted, running, quietSaid := false, false, false
 	said := map[string]bool{}
 	tick := time.NewTicker(time.Second)
@@ -54,6 +58,10 @@ func watch(t *rules.Target, pid int, buf *checks.Tail, done <-chan struct{}, w i
 					said[d.Cause] = true
 					d.Live = true
 					d.Print(0)
+					if t.Probe {
+						live = d // the last one: what it says next may be nearer the cause
+						continue
+					}
 					if len(d.Fixes) > 0 && !t.Tried[d.Fixes[0].Desc] {
 						live = d
 						if f := d.Fixes[0]; t.Yes && f.Auto() {
@@ -65,6 +73,26 @@ func watch(t *rules.Target, pid int, buf *checks.Tail, done <-chan struct{}, w i
 					}
 				}
 			}
+		}
+		if t.Probe {
+			ports := ownPorts(pid)
+			if len(ports) == 0 {
+				up = time.Time{}
+			} else if up.IsZero() {
+				up = time.Now()
+			}
+			select {
+			case <-done:
+				return
+			default:
+			}
+			quiet := buf.Size() == seen
+			if live != nil && quiet || !up.IsZero() && time.Since(up) >= probeFor && !testCommand(t.Cmd) {
+				t.SeenPorts = ports
+				checks.StopTree(pid)
+				return live, true
+			}
+			continue
 		}
 		if !status || running {
 			continue
@@ -96,6 +124,28 @@ func watch(t *rules.Target, pid int, buf *checks.Tail, done <-chan struct{}, w i
 			fmt.Fprintln(w, term.Dim(fmt.Sprintf("still starting (%ds, no output yet)", int(slow.Seconds()))))
 		}
 	}
+}
+
+// probeFor is how long a server must have listened before --json calls it up and stops it: long
+// enough for a first failed connection to its database to show.
+const probeFor = 3 * time.Second
+
+// testWord finds a command that tests or builds: it may open ports of its own and isn't a server.
+var testWord = regexp.MustCompile(`(?i)(^|[^a-z])(e2e|specs?|tests?|pytest|vitest|jest|mocha|playwright|cypress|build|install|ci|check|verify|lint)($|[^a-z])`)
+
+func testCommand(cmd []string) bool {
+	words := strings.Fields(strings.Join(cmd, " "))
+	for i, w := range words {
+		if i == 0 {
+			w = checks.ToolName(w)
+		} else if strings.ContainsAny(w, `/\\`) {
+			continue // a path, like build/index.js, is what runs, not what it's for
+		}
+		if testWord.MatchString(w) {
+			return true
+		}
+	}
+	return false
 }
 
 // expectedPort is the port the plan reads from the project for a program unbotch picked itself:

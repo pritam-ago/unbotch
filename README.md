@@ -173,6 +173,18 @@ Status: early. The latest release is 0.10.0: [release notes and checksums](https
 `-y` applies fixes that change only this run, like a port or a variable, without asking (installs still ask); `-n` only diagnoses. `--learn` is beginner mode: it
 adds a plain line for each word that may be new, like PATH, a port or a lockfile.
 
+## Use it with a coding agent
+
+`unbotch --json <command>` runs a command once, changes nothing, and prints the cause, the line,
+what it checked and the fix as a few lines of JSON instead of the whole log. unbotch has no AI in
+it: the agent uses it as a tool, and does the fixing under its own permission questions.
+
+[skills/unbotch/SKILL.md](skills/unbotch/SKILL.md) tells the agent when to do that. Put that one
+file in your project, or in your home folder for every project:
+
+    .claude/skills/unbotch/SKILL.md     Claude Code, and Cursor reads it too
+    .agents/skills/unbotch/SKILL.md     Cursor and other agents
+
 ## Use it in CI
 
 The [unbotch GitHub Action](https://github.com/marketplace/actions/unbotch) runs a step, and

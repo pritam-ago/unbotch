@@ -13,6 +13,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/learn"
 	"github.com/pritam-ago/unbotch/internal/rules"
+	"github.com/pritam-ago/unbotch/internal/run"
 	"github.com/pritam-ago/unbotch/internal/term"
 )
 
@@ -187,7 +188,7 @@ func Clean(s string) string {
 	return s
 }
 
-const usage = `usage: unbotch explain "the error text"
+const usage = `usage: unbotch explain [--json] "the error text"
        some-command 2>&1 | unbotch explain
        unbotch explain build.log
 `
@@ -195,9 +196,12 @@ const usage = `usage: unbotch explain "the error text"
 // Command is unbotch explain. It exits 0 when it knew the error, 1 when it didn't.
 func Command(args []string) int {
 	var rest []string
+	asJSON := false
 	for _, a := range args {
 		if a == "--learn" {
 			learn.On = true
+		} else if a == "--json" {
+			asJSON = true
 		} else {
 			rest = append(rest, a)
 		}
@@ -212,11 +216,37 @@ func Command(args []string) int {
 		return 2
 	}
 	r := Explain(text)
-	Print(os.Stdout, r, term.StyledOut())
+	if asJSON {
+		run.WriteJSON(os.Stdout, ToJSON(r))
+	} else {
+		Print(os.Stdout, r, term.StyledOut())
+	}
 	if r.Known {
 		return 0
 	}
 	return 1
+}
+
+// JSON is what unbotch explain --json prints.
+type JSON struct {
+	Known     bool               `json:"known"`
+	Diagnosis *run.JSONDiagnosis `json:"diagnosis,omitempty"`
+	Page      string             `json:"page,omitempty"`
+}
+
+// ToJSON is r for programs to read. A cause that comes only from an error page is likely: nothing
+// on this machine was checked for it.
+func ToJSON(r Result) JSON {
+	j := JSON{Known: r.Known}
+	if r.Diagnosis != nil {
+		j.Diagnosis = run.ToJSON(r.Diagnosis, "none")
+	} else if r.Page != nil {
+		j.Diagnosis = &run.JSONDiagnosis{Confidence: "likely", Cause: r.Page.cause, Try: r.Page.fix}
+	}
+	if r.Page != nil {
+		j.Page = r.Page.URL()
+	}
+	return j
 }
 
 // input is the text: the arguments, a file named by the only argument, or what comes in on stdin.

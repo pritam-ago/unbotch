@@ -52,7 +52,13 @@ func Loop(t *rules.Target, o checks.Options) int {
 			last = d.Cause
 			d.Print(time.Since(start))
 		}
-		if o.Dry || round >= 8 {
+		if o.Dry {
+			for _, f := range d.Fixes {
+				term.Say("  " + term.Bold(term.Accent("fix")) + "      " + term.Accent(f.Desc) + term.Dim(" (not done: -n only diagnoses)"))
+			}
+			return r.Exit
+		}
+		if round >= 8 {
 			return r.Exit
 		}
 		fix := checks.ChooseFix(d, tried, o)

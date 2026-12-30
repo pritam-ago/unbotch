@@ -1,0 +1,116 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+
+	"github.com/pritam-ago/unbotch/internal/run"
+	"github.com/pritam-ago/unbotch/internal/testkit"
+)
+
+// runJSON runs unbotch --json in dir. Standard output must be one JSON object and nothing else,
+// and standard error empty.
+func runJSON(t *testing.T, dir string, args ...string) (run.JSONRun, string, int) {
+	t.Helper()
+	c := exec.Command(testkit.Bin(), append([]string{"--json"}, args...)...)
+	var out, errs bytes.Buffer
+	c.Dir, c.Stdout, c.Stderr = dir, &out, &errs
+	c.Env = append(os.Environ(), "HOME="+t.TempDir())
+	c.Run()
+	var r run.JSONRun
+	if err := json.Unmarshal(out.Bytes(), &r); err != nil || errs.Len() > 0 {
+		t.Fatalf("%v: not one JSON object alone (%v)\nstdout: %s\nstderr: %s", args, err, out.String(), errs.String())
+	}
+	return r, out.String(), c.ProcessState.ExitCode()
+}
+
+func TestJSONRun(t *testing.T) {
+	free := testkit.FreePort(t)
+	busy := testkit.Busy(t)
+	dir := testkit.Setup(t, map[string]string{
+		".env":        "API_KEY=hunter2hunter2\nDB_HOST=refused\n",
+		"ok.py":       "print('a long log')\n",
+		"refused.py":  fmt.Sprintf("import socket\nprint('noise')\nsocket.create_connection(('127.0.0.1', %d))\n", free),
+		"server.py":   fmt.Sprintf("import socket,time\ns=socket.socket()\ns.bind(('127.0.0.1',%d))\ns.listen()\nprint('up')\ntime.sleep(60)\n", free),
+		"unknown.py":  "import sys\nprint('key hunter2hunter2 for refused', file=sys.stderr)\nprint('Unexpected token something', file=sys.stderr)\nsys.exit(3)\n",
+		"variable.py": "password = 'opensesame99'\nd = {}\nd['x']\n",
+	})
+
+	r, raw, code := runJSON(t, dir, "ok.py")
+	if r.Result != "passed" || code != 0 || r.Diagnosis != nil || strings.Contains(raw, "a long log") {
+		t.Errorf("a program that works: exit %d\n%s", code, raw)
+	}
+
+	r, raw, code = runJSON(t, dir, "refused.py")
+	if r.Result != "failed" || code != 1 || r.Diagnosis == nil || r.Diagnosis.Confidence != "known" || r.Diagnosis.File != "refused.py" || r.Diagnosis.Line != 3 || r.Output != "" {
+		t.Errorf("a refused connection: exit %d\n%s", code, raw)
+	}
+
+	r, raw, code = runJSON(t, dir, "server.py")
+	if r.Result != "listening" || code != 0 || len(r.Ports) != 1 || r.Ports[0] != free || r.Exit != nil {
+		t.Errorf("a server that comes up: exit %d\n%s", code, raw)
+	}
+
+	alone := testkit.Setup(t, map[string]string{
+		"busy.py": fmt.Sprintf("import os,socket\ns=socket.socket()\ns.bind(('127.0.0.1',int(os.environ.get('PORT', %d))))\n", busy),
+	})
+	r, raw, _ = runJSON(t, alone, "busy.py")
+	if r.Diagnosis == nil || len(r.Diagnosis.Fixes) == 0 {
+		t.Fatalf("a busy port has no fix:\n%s", raw)
+	}
+	for _, f := range r.Diagnosis.Fixes {
+		if f.AskFirst == (f.Apply != "") {
+			t.Errorf("only a fix that needs no question has a command to apply it: %+v", f)
+		}
+	}
+	if f := r.Diagnosis.Fixes[0]; f.Apply != "unbotch -y busy.py" {
+		t.Errorf("moving to a free port changes this run only, so -y applies it: %+v", f)
+	}
+
+	r, raw, code = runJSON(t, dir, "unknown.py")
+	if code != 3 || r.Diagnosis == nil || r.Diagnosis.Confidence != "unknown" || !strings.Contains(r.Output, "Unexpected token something") {
+		t.Errorf("an unknown error must say so and show the output: exit %d\n%s", code, raw)
+	}
+	if strings.Contains(raw, "hunter2") || !strings.Contains(raw, "for refused") {
+		t.Errorf("a secret from .env must go, and a plain setting stay:\n%s", raw)
+	}
+
+	if _, raw, _ = runJSON(t, dir, "variable.py"); strings.Contains(raw, "opensesame99") {
+		t.Errorf("a variable's value is in the JSON:\n%s", raw)
+	}
+}
+
+func TestJSONOtherCommands(t *testing.T) {
+	dir := t.TempDir()
+	for _, args := range [][]string{{"explain", "--json"}, {"--json", "explain"}} {
+		out, code, _ := testkit.RunIn(t, dir, append(args, "Error: listen EADDRINUSE: address already in use :::3000")...)
+		var e struct {
+			Known     bool
+			Diagnosis *run.JSONDiagnosis
+			Page      string
+		}
+		if err := json.Unmarshal([]byte(out), &e); err != nil || code != 0 || !e.Known || e.Diagnosis == nil || e.Page == "" {
+			t.Errorf("%v (exit %d): %v\n%s", args, code, err, out)
+		}
+	}
+	if out, code, _ := testkit.RunIn(t, dir, "explain", "--json", "the flux capacitor is out of sync"); code != 1 || !strings.Contains(out, `"known": false`) {
+		t.Errorf("explain --json on an unknown error exited %d:\n%s", code, out)
+	}
+	if out, code, _ := testkit.RunIn(t, dir, "--json", "up"); code != 2 || !strings.Contains(out, "no --json") {
+		t.Errorf("--json up exited %d:\n%s", code, out)
+	}
+}
+
+// -n used to leave out the fix it knew.
+func TestDryRunNamesTheFix(t *testing.T) {
+	dir := testkit.Setup(t, map[string]string{"app.py": fmt.Sprintf("import os,socket\ns=socket.socket()\ns.bind(('127.0.0.1',int(os.environ.get('PORT', %d))))\n", testkit.Busy(t))})
+	out, _, _ := testkit.RunIn(t, dir, "-n", "app.py")
+	if !strings.Contains(out, "(not done: -n only diagnoses)") || strings.Contains(out, "Fixing:") {
+		t.Errorf("-n must name the fix and leave it:\n%s", out)
+	}
+}

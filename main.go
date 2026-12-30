@@ -50,6 +50,8 @@ const usage = `unbotch - run it, find out why it failed, fix the setup, run it a
 Options (put them first):
   -y    apply fixes that change only this run (installs and others still ask)
   -n    only diagnose, never change anything
+  --json  run once, change nothing, and print the diagnosis as JSON instead of the
+        output: for scripts and coding agents (also: explain --json, doctor --json)
   --learn  beginner mode: a plain line for each new word, like PATH,
         port or lockfile (or set UNBOTCH_LEARN=1)
   -h    help        -v  version
@@ -57,6 +59,7 @@ Options (put them first):
 
 func main() {
 	var o checks.Options
+	asJSON := false
 	args := os.Args[1:]
 	for len(args) > 0 && strings.HasPrefix(args[0], "-") {
 		switch args[0] {
@@ -64,6 +67,8 @@ func main() {
 			o.Yes = true
 		case "-n", "--dry-run":
 			o.Dry = true
+		case "--json":
+			asJSON = true
 		case "--learn":
 			learn.On = true
 		case "-v", "--version":
@@ -83,6 +88,15 @@ func main() {
 			os.Exit(2)
 		}
 		args = args[1:]
+	}
+	if asJSON && len(args) > 0 {
+		switch args[0] {
+		case "doctor", "explain":
+			args = append([]string{args[0], "--json"}, args[1:]...)
+		case "port", "setup", "services", "up", "plan", "init", "report":
+			fmt.Fprintf(os.Stderr, "unbotch %s has no --json. It works with a command to run, explain and doctor.\n", args[0])
+			os.Exit(2)
+		}
 	}
 	if len(args) == 2 && args[0] == "port" {
 		p, err := strconv.Atoi(args[1])
@@ -164,7 +178,12 @@ func main() {
 		fmt.Fprintln(os.Stderr, term.Red("unbotch: ")+err.Error())
 		os.Exit(2)
 	}
-	code := run.Loop(t, o)
+	var code int
+	if asJSON {
+		code = run.JSON(t, args, version)
+	} else {
+		code = run.Loop(t, o)
+	}
 	t.Cleanup()
 	os.Exit(code)
 }

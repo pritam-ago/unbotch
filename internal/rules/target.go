@@ -23,6 +23,7 @@ type Target struct {
 	SeenPorts []int           // where the program listened, as the watcher saw
 	Yes       bool            // -y: safe fixes found while it runs may stop and restart it
 	Tried     map[string]bool // fixes already applied: not worth stopping it again for
+	Probe     bool            // --json: stop it once it listens, or once it reports a problem and keeps running
 	AllOut    bool            // keep stdout too, whatever the tool: unbotch report, where go test and pytest print failures there
 
 	Runner func(*Target) *Result // tests replace running the program

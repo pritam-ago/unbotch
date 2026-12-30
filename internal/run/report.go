@@ -248,17 +248,21 @@ var (
 	email = regexp.MustCompile(`\b[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b`)
 )
 
-// redact removes secrets and personal details from s: .env values, secret-looking
-// environment variables, passwords in URLs, tokens and keys, the user's name in paths,
-// the computer's name and email addresses.
-func redact(s string, env map[string]string) (string, removed) {
+// secretName is what a variable that holds a secret is called.
+var secretName = regexp.MustCompile(`(?i)TOKEN|SECRET|PASSWORD|PASSWD|KEY|AUTH|CREDENTIAL|PRIVATE|SESSION|COOKIE`)
+
+func replaceCounting(s string, re *regexp.Regexp, with string, count *int) string {
+	return re.ReplaceAllStringFunc(s, func(m string) string {
+		*count++
+		return re.ReplaceAllString(m, with)
+	})
+}
+
+// redactSecrets is the part of redact that takes out secrets: env's values, secret-looking
+// environment variables, passwords in URLs, tokens and keys. auth finds the ones in headers.
+func redactSecrets(s string, env map[string]string, auth *regexp.Regexp) (string, removed) {
 	var n removed
-	replace := func(re *regexp.Regexp, with string, count *int) {
-		s = re.ReplaceAllStringFunc(s, func(m string) string {
-			*count++
-			return re.ReplaceAllString(m, with)
-		})
-	}
+	replace := func(re *regexp.Regexp, with string, count *int) { s = replaceCounting(s, re, with, count) }
 	replace(privateKey, "<private key removed>", &n.secrets)
 	replace(urlLogin, "$1:<redacted>@", &n.urls)
 
@@ -269,7 +273,6 @@ func redact(s string, env map[string]string) (string, removed) {
 			vals = append(vals, v)
 		}
 	}
-	secretName := regexp.MustCompile(`(?i)TOKEN|SECRET|PASSWORD|PASSWD|KEY|AUTH|CREDENTIAL|PRIVATE|SESSION|COOKIE`)
 	for _, e := range os.Environ() {
 		if k, v, _ := strings.Cut(e, "="); secretName.MatchString(k) && len(v) >= 6 {
 			vals = append(vals, v)
@@ -286,9 +289,17 @@ func redact(s string, env map[string]string) (string, removed) {
 		}
 	}
 	replace(tokens, "<redacted>", &n.secrets)
-	replace(authHeader, "$1<redacted>", &n.secrets)
+	replace(auth, "$1<redacted>", &n.secrets)
 	replace(keyValue, "$1$2<redacted>", &n.secrets)
+	return s, n
+}
 
+// redact removes secrets and personal details from s: .env values, secret-looking
+// environment variables, passwords in URLs, tokens and keys, the user's name in paths,
+// the computer's name and email addresses.
+func redact(s string, env map[string]string) (string, removed) {
+	s, n := redactSecrets(s, env, authHeader)
+	replace := func(re *regexp.Regexp, with string, count *int) { s = replaceCounting(s, re, with, count) }
 	// Personal details: the home folder, user names in paths, the user and computer names.
 	if home, err := os.UserHomeDir(); err == nil && len(home) > 3 {
 		for _, h := range []string{home, strings.ReplaceAll(home, `\`, "/")} {
