@@ -289,7 +289,7 @@ scoop install unbotch/unbotch</code></pre></td><td class="c"><button type="butto
   <div class="cx" id="cx">
     <button type="button" class="c-b" aria-expanded="true" aria-controls="c-run"><code><b>unbotch</b> app.py</code><span>Run it. If it fails: diagnose, fix, run again.</span></button>
     <div class="term c-o" id="c-run">
-      <p class="cap"><span>~/shop $ unbotch app.py</span><span>real output · Linux</span></p>
+      <p class="cap"><span>~/shop $ unbotch app.py</span><span>real output, shortened · Linux</span></p>
 <pre tabindex="0"><span class="e">KeyError: 'PORT'</span>
 
 <span class="s">Why it failed:</span> the environment variable PORT isn't set
@@ -303,9 +303,9 @@ scoop install unbotch/unbotch</code></pre></td><td class="c"><button type="butto
     </div>
     <button type="button" class="c-b" aria-expanded="true" aria-controls="c-up"><code><b>unbotch</b> up</code><span>Start every part of a project, in order.</span></button>
     <div class="term c-o" id="c-up">
-      <p class="cap"><span>~/shop $ unbotch up</span><span>real output · Linux</span></p>
+      <p class="cap"><span>~/shop $ unbotch up</span><span>real output, shortened · Linux</span></p>
 <pre tabindex="0"><span class="b">shop</span>       <span class="d">needs</span>    Redis on port 6379
-<span class="b">shop</span>       <span class="d">check</span>    Redis isn't answering on port 6379 (.env:2 REDIS_URL)
+<span class="b">shop</span>       <span class="d">check</span>    Redis isn't answering on port 6379
 services: Start Redis in a new Docker container,
   unbotch-shop-redis, on 127.0.0.1:6379? [y/N] y
 services: unbotch-shop-redis is ready
@@ -316,7 +316,7 @@ services: unbotch-shop-redis is ready
     </div>
     <button type="button" class="c-b" aria-expanded="true" aria-controls="c-plan"><code><b>unbotch</b> plan</code><span>How to run a project, worked out from its files.</span></button>
     <div class="term c-o" id="c-plan">
-      <p class="cap"><span>~/unbotch/try-it/mern $ unbotch plan</span><span>real output · Linux</span></p>
+      <p class="cap"><span>~/unbotch/try-it/mern $ unbotch plan</span><span>real output, shortened · Linux</span></p>
 <pre tabindex="0">Plan for mern (worked out by reading files; nothing was run)
 
 <span class="s">client</span>
@@ -332,7 +332,7 @@ services: unbotch-shop-redis is ready
     </div>
     <button type="button" class="c-b" aria-expanded="true" aria-controls="c-n"><code><b>unbotch</b> -n app.py</code><span>Only diagnose. Nothing is changed.</span></button>
     <div class="term c-o" id="c-n">
-      <p class="cap"><span>~/shop $ unbotch -n sum.py</span><span>real output · Linux</span></p>
+      <p class="cap"><span>~/shop $ unbotch -n sum.py</span><span>real output, shortened · Linux</span></p>
 <pre tabindex="0"><span class="e">IndexError: list index out of range</span>
 
 <span class="s">Why it failed:</span> it asked for a position past the end of a list
@@ -346,7 +346,7 @@ services: unbotch-shop-redis is ready
     </div>
     <button type="button" class="c-b" aria-expanded="true" aria-controls="c-setup"><code><b>unbotch</b> setup <i>experimental</i></code><span>Install what a project needs and this machine lacks.</span></button>
     <div class="term c-o" id="c-setup">
-      <p class="cap"><span>~/links $ unbotch setup</span><span>real output · Linux</span></p>
+      <p class="cap"><span>~/links $ unbotch setup</span><span>real output, shortened · Linux</span></p>
 <pre tabindex="0">what links needs, and what this machine has. I only read
 its files; nothing in it runs.
 
@@ -358,7 +358,7 @@ its files; nothing in it runs.
     </div>
     <button type="button" class="c-b" aria-expanded="true" aria-controls="c-doctor"><code><b>unbotch</b> doctor</code><span>Check this machine, no project needed.</span></button>
     <div class="term c-o" id="c-doctor">
-      <p class="cap"><span>~ $ unbotch doctor</span><span>real output · Linux</span></p>
+      <p class="cap"><span>~ $ unbotch doctor</span><span>real output, shortened · Linux</span></p>
 <pre tabindex="0"><span class="s">Tools</span>
   <span class="f">ok</span>        git       2.43.0
   <span class="f">ok</span>        Node.js   22.24.0
@@ -377,7 +377,7 @@ All good. Nothing installed is broken.</pre>
     </div>
     <button type="button" class="c-b" aria-expanded="true" aria-controls="c-explain"><code><b>unbotch</b> explain "…"</code><span>What an error means, with nothing to run.</span></button>
     <div class="term c-o" id="c-explain">
-      <p class="cap"><span>~ $ unbotch explain "ModuleNotFoundError: …"</span><span>real output · Linux</span></p>
+      <p class="cap"><span>~ $ unbotch explain "ModuleNotFoundError: …"</span><span>real output, shortened · Linux</span></p>
 <pre tabindex="0"><span class="s">What it means:</span> Python can't find the module "tomlkit"
   <span class="k">checked</span>  tomlkit isn't in a requirements file
   <span class="k">unbotch</span>  can do this itself when it runs your program:
@@ -385,7 +385,7 @@ All good. Nothing installed is broken.</pre>
     </div>
     <button type="button" class="c-b" aria-expanded="true" aria-controls="c-services"><code><b>unbotch</b> services</code><span>List, stop and start the containers <code>up</code> made.</span></button>
     <div class="term c-o" id="c-services">
-      <p class="cap"><span>~ $ unbotch services</span><span>real output · Linux</span></p>
+      <p class="cap"><span>~ $ unbotch services</span><span>real output, shortened · Linux</span></p>
 <pre tabindex="0"><span class="d">CONTAINER           IMAGE    STATE   DATA IN</span>
 unbotch-shop-redis  redis:7  exited  unbotch-shop-redis-data
 
@@ -394,7 +394,7 @@ start take names too.</pre>
     </div>
     <button type="button" class="c-b" aria-expanded="true" aria-controls="c-learn"><code><b>unbotch</b> --learn app.py</code><span>Beginner mode: a plain line for each new word.</span></button>
     <div class="term c-o" id="c-learn">
-      <p class="cap"><span>~/shop $ unbotch --learn app.py</span><span>real output · Linux</span></p>
+      <p class="cap"><span>~/shop $ unbotch --learn app.py</span><span>real output, shortened · Linux</span></p>
 <pre tabindex="0"><span class="s">Why it failed:</span> the environment variable PORT isn't set
   <span class="k">checked</span>  PORT is in your .env file, but nothing loaded that file
 
