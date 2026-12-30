@@ -9,8 +9,7 @@ What changed in each release of unbotch. The format follows
 
 ### Docs and website
 
-- The home page lists languages and services in a table by kind, and shows which of them unbotch
-  finds in an example project's files.
+- The home page lists languages and services in a table by kind.
 
 ## [0.10.0] - 2026-12-30
 

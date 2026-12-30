@@ -76,15 +76,3 @@ STARTS = [
         ("Compose files", "docker"),
     ]),
 ]
-
-# What the bar above the table reads, one example project at a time: a file, the language that
-# lights up, then packages in it and the service each one means. Use only packages unbotch looks
-# for (internal/plan/scan_*.go), and names from the lists above: the build checks the names.
-SCENES = [
-    ("package.json", "JavaScript", [("mongoose", "MongoDB"), ("ioredis", "Redis"), ("meilisearch", "Meilisearch")]),
-    ("requirements.txt", "Python", [("psycopg", "PostgreSQL"), ("redis", "Redis"), ("pika", "RabbitMQ")]),
-    ("go.mod", "Go", [("lib/pq", "PostgreSQL"), ("kafka-go", "Kafka"), ("nats.go", "NATS")]),
-    ("Gemfile", "Ruby", [("mysql2", "MySQL"), ("sidekiq", "Redis")]),
-    ("package.json", "TypeScript", [("mssql", "SQL Server"), ("@temporalio/client", "Temporal"), ("mqtt", "MQTT")]),
-    ("requirements.txt", "Python", [("qdrant-client", "Qdrant"), ("neo4j", "Neo4j"), ("influxdb-client", "InfluxDB")]),
-]

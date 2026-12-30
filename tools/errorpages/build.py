@@ -9,7 +9,7 @@ that has no page, or a page that claims more or less than its score."""
 import html, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from errors import E
-from covers import READS, SCENES, STARTS
+from covers import READS, STARTS
 import docs
 
 repo = sys.argv[1]
@@ -308,16 +308,6 @@ def covers(label, groups):
     return f'    <h2>{label} <b>{sum(len(items) for _, items in groups)}</b></h2>\n{rows}'
 
 
-def reading():
-    # The bar that sections.js plays; without scripts it stays hidden.
-    known = {n for g in READS + STARTS for n, _ in g[1]}
-    named = {n for _, lang, deps in SCENES for n in [lang] + [s for _, s in deps]}
-    if named - known:
-        sys.exit(f"covers.py: SCENES names what no list has: {sorted(named - known)}")
-    return (f'    <div class="read" hidden data-scenes="{esc(json.dumps(SCENES))}"><span class="f" aria-hidden="true"></span>'
-            '<ol aria-hidden="true"></ol><button type="button">Pause</button></div>\n')
-
-
 def put(page, name, block):
     # Replaces what's between a pair of markers in the home page, which is otherwise written by hand.
     start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
@@ -327,7 +317,7 @@ def put(page, name, block):
 home = os.path.join(repo, "site/index.html")
 page = open(home, encoding="utf-8").read()
 page = put(page, "errors-chart", chart)
-page = put(page, "covers", "<!-- covers:start -->\n" + reading() + covers("Reads errors from", READS) + covers("Starts for you", STARTS) + "<!-- covers:end -->")
+page = put(page, "covers", "<!-- covers:start -->\n" + covers("Reads errors from", READS) + covers("Starts for you", STARTS) + "<!-- covers:end -->")
 with open(home, "w", encoding="utf-8") as f:
     f.write(docs.new_tab(page))
 
