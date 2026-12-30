@@ -116,6 +116,9 @@ func newFunction(t *Target, r *Result) *checks.Diagnosis {
 
 // wantsCommand: a command line tool, run with nothing after it, printed its help and stopped.
 func wantsCommand(t *Target, r *Result) *checks.Diagnosis {
+	if d := usageLines(r); d != nil {
+		return d
+	}
 	m := checks.Find(`(?im)^usage: (\S+)[^\n]*(?:<COMMAND>|\[command\]|<command>)[^\n]*$`, r.Out)
 	list := checks.Find(`(?im)^(?:available )?commands:\n((?:[ \t]+\S[^\n]*\n)+)`, r.Out)
 	if m == nil || list == nil {
@@ -132,5 +135,37 @@ func wantsCommand(t *Target, r *Result) *checks.Diagnosis {
 	}
 	d := &checks.Diagnosis{Cause: filepath.Base(m[1]) + " is a command line tool, and it wants a command: " + strings.Join(names, ", ")}
 	d.Advise("add one after the command you ran. With cargo or npm it goes after --")
+	return d
+}
+
+// usageLines: the help lists its commands as whole lines, "tool build [--root <dir>]".
+func usageLines(r *Result) *checks.Diagnosis {
+	if m := checks.Find(`(?im)^usage: (\S+) ([a-z][\w-]*(?:\|[a-z][\w-]*)+)\s*$`, r.Out); m != nil {
+		d := &checks.Diagnosis{Cause: filepath.Base(m[1]) + " is a command line tool, and it wants a command: " + strings.ReplaceAll(m[2], "|", ", ")}
+		d.Advise("add one after the command you ran. With cargo or npm it goes after --")
+		return d
+	}
+	m := checks.Find(`(?im)^usage:[ \t]*\n((?:[ \t]+\S[^\n]*\n){2,})`, r.Out)
+	if m == nil {
+		return nil
+	}
+	tool, names := "", []string{}
+	for _, l := range strings.Split(strings.TrimRight(m[1], "\n"), "\n") {
+		w := strings.Fields(l)
+		if tool == "" {
+			tool = w[0]
+		}
+		if w[0] != tool || len(w) < 2 || !rx(`^[a-z][\w-]*$`).MatchString(w[1]) {
+			return nil
+		}
+		if w[1] != "help" && !checks.Contains(names, w[1]) {
+			names = append(names, w[1])
+		}
+	}
+	if len(names) < 2 {
+		return nil
+	}
+	d := &checks.Diagnosis{Cause: filepath.Base(tool) + " is a command line tool, and it wants a command: " + strings.Join(names, ", ")}
+	d.Advise("add one after the command you ran")
 	return d
 }

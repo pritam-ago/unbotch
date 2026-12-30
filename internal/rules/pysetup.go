@@ -137,6 +137,14 @@ func pythonSetup(t *Target, r *Result) *checks.Diagnosis {
 // noRelease: pip found the package, but not a release that fits. A name it doesn't know at all
 // ("from versions: none", with nothing left out for this Python) stays with the rule for typos.
 func noRelease(r *Result, pkg, spec, versions string) *checks.Diagnosis {
+	if versions == "none" && onlyWindows[strings.ToLower(pkg)] && libOS != "windows" {
+		d := &checks.Diagnosis{Cause: pkg + " is only for Windows, so pip finds nothing to install here"}
+		if f, line := reqLine(pkg); f != "" {
+			d.File, d.Line = f, line
+		}
+		d.Advise("if the project runs without it, ask for it only on Windows: %s; sys_platform == \"win32\"", pkg+spec)
+		return d
+	}
 	needs := ""
 	if m := checks.Find(`Ignored the following versions that require a different python version: ([^\n]+)`, r.Out); m != nil {
 		all := strings.Split(m[1], ";")
@@ -150,7 +158,7 @@ func noRelease(r *Result, pkg, spec, versions string) *checks.Diagnosis {
 	if needs == "" && (versions == "none" || versions == "") {
 		return nil
 	}
-	d := &checks.Diagnosis{Cause: fmt.Sprintf("%s has no release that fits %s%s on this Python", pkg, pkg, spec)}
+	d := &checks.Diagnosis{Cause: fmt.Sprintf("%s has no release that fits this Python", pkg+spec)}
 	if f, line := reqLine(pkg); f != "" {
 		d.File, d.Line = f, line
 	}

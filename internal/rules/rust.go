@@ -12,6 +12,9 @@ func rustRules(t *Target, r *Result) *checks.Diagnosis {
 		return &checks.Diagnosis{Cause: "panic: " + m[3], File: m[1], Line: checks.Atoi(m[2])}
 	}
 	if m := checks.Find(`(?m)^error(?:\[(E\d+)\])?: (.+)$`, r.Out); m != nil {
+		if bunError.MatchString(r.Out) {
+			return nil // Bun prints a program's own error that way too
+		}
 		d := &checks.Diagnosis{Cause: "it doesn't compile: " + m[2]}
 		if m[1] != "" {
 			d.Advise("for the full explanation: rustc --explain %s", m[1])

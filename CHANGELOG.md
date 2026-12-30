@@ -49,6 +49,12 @@ What changed in each release of unbotch. The format follows
 - 20 more: a command line tool run without the command or arguments it wants, cargo with several programs,
   a crate that needs protoc, libclang or CMake, functions newer than this Node, types too new for the
   project's TypeScript, a WPF app off Windows, a program Python tried to start, an OCaml library.
+- The failing test is named in ten more runners: cargo test, minitest, RSpec, PHPUnit, Maven, Gradle,
+  dotnet test, bun test, GoogleTest and CTest, and in Perl's, Elixir's, Swift's and Dart's.
+- 25 more errors from public projects: packages whose versions don't fit together, a package that's too
+  old for this Python or only for Windows, Playwright without its browsers, Jest's module names and
+  environment, a package of the project that wasn't built, which task failed in Turborepo, Nx or pnpm,
+  Flutter with several devices, cabal without its package list, code that only builds on Apple's systems.
 
 ### Fixed
 
@@ -66,6 +72,8 @@ What changed in each release of unbotch. The format follows
 - A Rust project with several programs is planned with `--bin`, as cargo run alone would refuse.
 - .NET parts that share a project are built one after another in `unbotch up`: started together, they
   stopped each other's builds.
+- An error a Bun program stopped on was called a compile error.
+- When Node only says that a command it ran failed, the cause is read from what that command printed.
 - A .NET stack trace with `openPermissions` in it was read as a refused file, whatever the real error was.
 - A folder that's only a part of a CMake project, or a Flutter app's runner, was planned as a program.
 - A Java class name with "eAcces" and a line number in it was read as a port already in use.

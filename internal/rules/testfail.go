@@ -31,7 +31,35 @@ var testRunners = []aRunner{
 	{failed: rx(`(?m)^=+ .*?\b(\d+) failed\b.* in [\d.]+s`), passed: rx(`(?m)^=+ .*?\b(\d+) passed\b.* in [\d.]+s`), first: rx(`(?m)^FAILED (\S+::.+)$`), at: rx(`(?m)^([^\s:]+\.py):(\d+): \w+`)},
 	{failed: rx(`(?m)^FAILED \((?:.*?)(?:failures|errors)=(\d+)`), total: rx(`(?m)^Ran (\d+) tests? in`), first: rx(`(?m)^(?:FAIL|ERROR): (.+)$`), at: rx(`File "([^"]+)", line (\d+), in test`)},
 	{first: rx(`(?m)^\s*--- FAIL: (\S+)`), at: rx(`(?m)^\s+(\S+_test\.go):(\d+):`)},
+	// cargo test
+	{failed: rx(`(?m)^test result: FAILED\. \d+ passed; (\d+) failed`), passed: rx(`(?m)^test result: FAILED\. (\d+) passed`), first: rx(`(?m)^failures:\n    (\S.*)$`), at: rx(`panicked at ([^\s:]+\.rs):(\d+)`)},
+	// minitest, also under Rails, then RSpec
+	{failed: rx(`(?m)^\d+ (?:runs|tests), \d+ assertions, (\d+) failures, (\d+) errors`), total: rx(`(?m)^(\d+) (?:runs|tests), \d+ assertions`), first: rx(`(?m)^(?:\s+1\) )?(?:Failure|Error):\n(\w[\w:]*#\S+?):?(?: \[|$)`), at: rx(`(?m)\[([^\s:\]]+\.rb):(\d+)\]|^\s+([^\s:]+\.rb):(\d+):in`)},
+	{failed: rx(`(?m)^\d+ examples?, (\d+) failures?`), total: rx(`(?m)^(\d+) examples?,`), first: rx(`(?m)^\s+1\) (.+)$`), at: rx(`(?m)^\s+# (?:\./)?([^\s:]+_spec\.rb):(\d+)`)},
+	// PHPUnit
+	{failed: rx(`(?m)^Tests: \d+, Assertions: \d+(?:, Errors: (\d+))?(?:, Failures: (\d+))?`), total: rx(`(?m)^Tests: (\d+), Assertions:`), first: rx(`(?m)^1\) (\S+::.+)$`), at: rx(`(?m)^(\S+\.php):(\d+)$`)},
+	// Maven's Surefire, then Gradle
+	{failed: rx(`(?m)^\[ERROR\] Tests run: \d+, Failures: (\d+), Errors: (\d+), Skipped: \d+\s*$`), total: rx(`(?m)^\[ERROR\] Tests run: (\d+), Failures: \d+, Errors: \d+, Skipped: \d+\s*$`), first: rx(`(?m)^\[ERROR\]\s+(\w[\w.$]*\.\w+)(?::\d+| »|->| -- Time)|^\[ERROR\] (\w+\([\w.$]+\))\s+Time elapsed`)},
+	{failed: rx(`(?m)^\d+ tests? completed, (\d+) failed`), total: rx(`(?m)^(\d+) tests? completed`), first: rx(`(?m)^(\S.*? > .+) FAILED$`)},
+	// dotnet test
+	{failed: rx(`(?m)^\s*Failed!\s+- Failed:\s+(\d+)`), total: rx(`(?m)^\s*Failed!\s+- Failed:.*?Total:\s+(\d+)`), first: rx(`(?m)^\s+Failed (\S.*?) \[[^\]]*\]\s*$`), at: rx(`(?m) in ([^\n]+\.(?:cs|fs|vb)):line (\d+)`)},
+	// bun test
+	{failed: rx(`(?m)^\s*(\d+) fail$`), passed: rx(`(?m)^\s*(\d+) pass$`), first: rx(`(?m)^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$`), at: rx(`(?m)\(([^\s()]+\.(?:test|spec)\.[cm]?[jt]sx?):(\d+):\d+\)`)},
+	// GoogleTest, then CTest, which may run it
+	{failed: rx(`(?m)^\[  FAILED  \] (\d+) tests?, listed`), total: rx(`(?m)^\[=+\] (\d+) tests? from .* ran`), first: rx(`(?m)^\[  FAILED  \] ([^\s,]+\.[^\s,]+)`), at: rx(`(?m)^([^\s:]+\.\w+):(\d+): Failure`)},
+	{failed: rx(`(?m)tests passed, (\d+) tests? failed out of \d+`), total: rx(`(?m)tests passed, \d+ tests? failed out of (\d+)`), first: rx(`(?s)The following tests FAILED:\n\s+\d+ - ([^\n]+?) \([\w ]+\)`)},
+	// dart test and flutter test, in a terminal and in GitHub Actions
+	{failed: rx(`(?m)^\d\d:\d\d \+\d+(?: ~\d+)? -(\d+): Some tests failed\.`), passed: rx(`(?m)^\d\d:\d\d \+(\d+)(?: ~\d+)? -\d+: Some tests failed\.`), first: rx(`(?m)^\d\d:\d\d [^:\n]*: (.+) \[E\]$`), at: rx(`(?m)^\s+(\S+_test\.dart) (\d+):\d+ `)},
+	{failed: rx(`(?m)^\S*?\d+ tests? passed, (\d+) failed`), passed: rx(`(?m)^\S*?(\d+) tests? passed, \d+ failed`), first: rx(`(?m)^\S*?❌ (.+?)(?: \(failed\))?$`)},
+	// Perl's Test::More, ExUnit, XCTest
+	{failed: rx(`(?m)^# Looks like you failed (\d+) tests? of`), total: rx(`(?m)^# Looks like you failed \d+ tests? of (\d+)`), first: rx(`(?m)^#\s+Failed test '(.+)'$`), at: rx(`(?m)^#\s+at (\S+) line (\d+)`)},
+	{failed: rx(`(?m)^(?:\d+ \w+, )*?\d+ tests?, (\d+) failures?`), total: rx(`(?m)^(?:\d+ (?:doctests?|properties|property), )*(\d+) tests?, \d+ failure`), first: rx(`(?m)^\s+1\) (.+?) \([\w.]+\)$`), at: rx(`(?m)^\s+(\S+_test\.exs):(\d+)`)},
+	{failed: rx(`Executed \d+ tests?, with (?:\d+ tests? skipped and )?(\d+) failures?`), total: rx(`Executed (\d+) tests?, with`), first: rx(`error: (?:-\[)?([\w.]+[. ]\w+)\]? : `), at: rx(`(?m)^(\S+\.swift):(\d+): error`)},
 }
+
+// ownWords is a cause that is only an exception's own line. When a test runner says which test it
+// was in, that tells more.
+var ownWords = rx(`^(?:panic: |\w*(?:Error|Exception): |\S+ crashed while the tests ran)`)
 
 var (
 	noTestsJest   = rx(`(?m)^No tests found, exiting with code 1`)
@@ -88,16 +116,20 @@ func testsFailed(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
+	var counted *checks.Diagnosis // a runner said how many, and the names were cut off
 	for _, k := range testRunners {
 		first := k.first.FindStringSubmatch(out)
-		if first == nil {
+		if first == nil && (k.failed == nil || counted != nil) {
 			continue
 		}
 		n, total := 0, 0
 		if k.failed == nil {
 			n = len(k.first.FindAllString(out, -1))
 		} else if m := k.failed.FindStringSubmatch(out); m != nil {
-			n, _ = strconv.Atoi(m[1])
+			for _, g := range m[1:] { // some count failures and errors apart
+				f, _ := strconv.Atoi(g)
+				n += f
+			}
 		}
 		if n == 0 {
 			continue
@@ -114,18 +146,25 @@ func testsFailed(t *Target, r *Result) *checks.Diagnosis {
 			}
 		}
 		many := fmt.Sprintf("%d of %d tests failed", n, total)
-		if total < n {
+		if total < n || total == 1 && first == nil {
 			many = fmt.Sprintf("%d tests failed", n)
 			if n == 1 {
 				many = "1 test failed"
 			}
+		}
+		if first == nil {
+			counted = &checks.Diagnosis{Cause: many}
+			counted.Advise("the program itself ran: its tests expect something else from it. The names of the ones that failed are further up")
+			continue
 		}
 		name := strings.TrimSpace(strings.Join(first[1:], " "))
 		if n > 1 {
 			many += ", the first"
 		}
 		d := &checks.Diagnosis{Cause: many + ": " + name}
-		if m := k.at.FindStringSubmatch(out); m != nil {
+		if k.at == nil {
+			// it names the test, and no file
+		} else if m := k.at.FindStringSubmatch(out); m != nil {
 			f, l := m[1], m[2]
 			if f == "" && len(m) > 4 {
 				f, l = m[3], m[4]
@@ -138,5 +177,5 @@ func testsFailed(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("the program itself ran: this test expects something else from it. Its own message above says what it got")
 		return d
 	}
-	return nil
+	return counted
 }

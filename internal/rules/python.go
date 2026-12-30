@@ -13,7 +13,13 @@ import (
 var pipName = map[string]string{"cv2": "opencv-python", "PIL": "Pillow", "yaml": "PyYAML", "sklearn": "scikit-learn",
 	"bs4": "beautifulsoup4", "dotenv": "python-dotenv", "serial": "pyserial", "Crypto": "pycryptodome", "jwt": "PyJWT",
 	"dateutil": "python-dateutil", "MySQLdb": "mysqlclient", "psycopg2": "psycopg2-binary", "docx": "python-docx",
-	"fitz": "PyMuPDF", "skimage": "scikit-image", "telegram": "python-telegram-bot", "OpenSSL": "pyOpenSSL"}
+	"fitz": "PyMuPDF", "skimage": "scikit-image", "telegram": "python-telegram-bot", "OpenSSL": "pyOpenSSL",
+	"decouple": "python-decouple", "environ": "django-environ", "rest_framework": "djangorestframework", "corsheaders": "django-cors-headers",
+	"dns": "dnspython", "jose": "python-jose", "multipart": "python-multipart", "magic": "python-magic", "slugify": "python-slugify",
+	"git": "GitPython", "zmq": "pyzmq", "discord": "discord.py", "socks": "PySocks", "nacl": "PyNaCl", "ldap": "python-ldap", "pptx": "python-pptx",
+	"websocket": "websocket-client", "socketio": "python-socketio", "engineio": "python-engineio", "attr": "attrs", "ruamel": "ruamel.yaml",
+	"usb": "pyusb", "Xlib": "python-xlib", "wx": "wxPython", "gi": "PyGObject", "cairo": "pycairo", "mpl_toolkits": "matplotlib",
+	"win32api": "pywin32", "win32con": "pywin32", "win32gui": "pywin32", "win32com": "pywin32", "pythoncom": "pywin32", "pywintypes": "pywin32"}
 
 func norm(s string) string {
 	return regexp.MustCompile(`[-_.]+`).ReplaceAllString(strings.ToLower(s), "-")

@@ -170,6 +170,11 @@ func cBuild(t *Target, r *Result) *checks.Diagnosis {
 			Apply: func() error { t.setEnv("CMAKE_POLICY_VERSION_MINIMUM", "3.5"); return nil }}}
 		return d
 	}
+	if m := checks.Find(`(\w+) language not supported by "([^"]+)" generator`, r.Out); m != nil {
+		d := &checks.Diagnosis{Cause: "CMake can't build " + m[1] + " code through " + m[2]}
+		d.Advise("use Ninja: install it, delete the build folder, then cmake -B build -G Ninja")
+		return d
+	}
 	if m := checks.Find(`CMake ([\d.]+) or higher is required\.\s+You are running version ([\d.]+)`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "the project needs CMake " + m[1] + ", and this is CMake " + m[2]}
 		d.Advise("get a newer one from https://cmake.org/download, or: pipx install cmake")

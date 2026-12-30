@@ -144,6 +144,8 @@ func withoutSource(out string) string {
 	})
 }
 
+var childFailed = regexp.MustCompile(`(?m)^Error: Command failed: `)
+
 func known(d *checks.Diagnosis) bool { return d != nil && !d.Echo }
 
 // findCause asks the rules about what the program stopped on. A problem it only mentioned
@@ -175,6 +177,11 @@ func findCause(t *Target, r *Result) *checks.Diagnosis {
 	b := r.part(before)
 	b.Py = nil
 	early := firstMatch(t, b)
+	// Node's execSync says only that a command failed. What that command printed is the reason.
+	if d != nil && d.Echo && known(early) && childFailed.MatchString(last) {
+		early.Likely = true
+		return early
+	}
 	if !known(d) {
 		// Some rules need both halves, like the npm script's name above and the error below.
 		if all := firstMatch(t, r); known(all) && (!known(early) || early.Cause != all.Cause) {

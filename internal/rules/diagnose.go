@@ -51,7 +51,7 @@ func firstMatch(t *Target, r *Result) *checks.Diagnosis {
 	rules := []rule{notFound, watchLimit, wrongManager, npmScriptRule, nodeTooOld, portRule, envFileRule, envRule, mongooseUndefinedRule, composeNameRule, patternRules, ipv6Local, refused, dbRules, netRules, dockerRules, infraRules}
 	switch t.Lang {
 	case "python":
-		rules = append(rules, moreLangs("python"), pythonSetup, pythonMore, pythonRules)
+		rules = append(rules, moreLangs("python"), pipClash, pyo3TooOld, pythonSetup, pythonMore, pythonRules)
 	case "node":
 		rules = append(rules, newFunction, nodeMore, moreLangs("node"), installRule, installOutput, resolveRules, tsImport, nodeRules)
 	case "go":
@@ -73,7 +73,7 @@ func firstMatch(t *Target, r *Result) *checks.Diagnosis {
 	case "dotnet":
 		rules = append(rules, moreLangs("dotnet"), dotnetRules)
 	default: // unknown command: let each language have a look
-		rules = append(rules, moreLangs(moreLangOrder...), dotnetRules, rubyRules, phpRules, newFunction, pythonSetup, pythonMore, pythonRules, nodeMore, installOutput, resolveRules, tsImport, nodeRules, goMore, goRules, springRules, javaMore, javaRules, rustSetup, rustRules, cBuild, cRules)
+		rules = append(rules, moreLangs(moreLangOrder...), dotnetRules, rubyRules, phpRules, newFunction, pipClash, pyo3TooOld, pythonSetup, pythonMore, pythonRules, nodeMore, installOutput, resolveRules, tsImport, nodeRules, goMore, goRules, springRules, javaMore, javaRules, rustSetup, rustRules, cBuild, cRules)
 	}
 	rules = append(rules, missingFile, moreLangs("any"), wantsCommand, system)
 	for _, f := range rules {
@@ -85,6 +85,10 @@ func firstMatch(t *Target, r *Result) *checks.Diagnosis {
 			if more := saysMore(t, r); more != nil {
 				return more
 			}
+		} else if ownWords.MatchString(d.Cause) {
+			if test := testsFailed(t, r); test != nil {
+				return test
+			}
 		}
 		return d
 	}
@@ -94,7 +98,7 @@ func firstMatch(t *Target, r *Result) *checks.Diagnosis {
 // saysMore are the rules for what test runners, type checkers, bundlers and settings checkers
 // report. They come last: when a test fails because a package is missing, that's the cause.
 func saysMore(t *Target, r *Result) *checks.Diagnosis {
-	for _, f := range []rule{settingsRule, ownScriptLoop, bundlerCantResolve, tsErrors, testsFailed} {
+	for _, f := range []rule{settingsRule, ownScriptLoop, bundlerCantResolve, tsErrors, testsFailed, taskFailed} {
 		if d := f(t, r); d != nil {
 			return d
 		}
@@ -239,12 +243,12 @@ var ReadsPort = regexp.MustCompile(`process\.env\.PORT\b|process\.env\[["']PORT[
 	`\b(?i:(?:get|lookup|must|read|load|default)\w*env|env)\w*\(\s*["']PORT["']|\benv(?:config)?:"PORT[",]`)
 
 func portRule(t *Target, r *Result) *checks.Diagnosis {
-	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|already running on port \d+|port \d+ (is|was) (already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|\bEACCES\b.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated|Failed to create server socket \(|A server is already running on port`).MatchString(r.Out) {
+	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|already running on port \d+|port \d+ (?:(is|was) )?(already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|\bEACCES\b.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated|Failed to create server socket \(|A server is already running on port`).MatchString(r.Out) {
 		return nil
 	}
 	port := 0
 	for _, re := range []string{`Failed to create server socket [^\n]*port = (\d{2,5})`, `(?i)EADDRINUSE[^\n]*?:(\d{2,5})\b`, `EACCES[^\n]*?:(\d{2,5})\b`, `listen tcp[^\n]*?:(\d{2,5}): bind`, `Bind for [^\s]*?:(\d{2,5}) failed`,
-		`(?i)Failed to listen on \S+?:(\d{2,5}) `, `(?i)port (\d{2,5}) (?:is|was)`, `(?i)already running on port (\d{2,5})`, `(?i)in use[^\n]*?:(\d{2,5})\b`, `(?i):(\d{2,5})[^\n]*in use`, `\('[^']*', (\d{2,5})\)`} {
+		`(?i)Failed to listen on \S+?:(\d{2,5}) `, `(?i)port (\d{2,5}) (?:is|was|already) `, `(?i)already running on port (\d{2,5})`, `(?i)in use[^\n]*?:(\d{2,5})\b`, `(?i):(\d{2,5})[^\n]*in use`, `\('[^']*', (\d{2,5})\)`} {
 		if m := checks.Find(re, r.Out); m != nil {
 			port, _ = strconv.Atoi(m[1])
 			break

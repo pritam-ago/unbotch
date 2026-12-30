@@ -43,6 +43,9 @@ func nodeRules(t *Target, r *Result) *checks.Diagnosis {
 		name := m[1]
 		d := &checks.Diagnosis{Cause: fmt.Sprintf("Node can't find the module %q", name)}
 		if strings.HasPrefix(name, ".") || filepath.IsAbs(name) || regexp.MustCompile(`^[A-Za-z]:`).MatchString(name) {
+			if notBuilt(d, name) {
+				return d
+			}
 			d.Check("that's a path to a file, and nothing is there")
 			dir := filepath.Dir(name)
 			if f, _ := Where(t, r); !filepath.IsAbs(name) && f != "" {
@@ -129,6 +132,9 @@ func nodeRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		// No rule knows it: say so, and repeat the program's own words rather than guess.
 		return &checks.Diagnosis{Cause: "the program stopped with its own error: " + m[1] + ": " + m[2], Echo: true}
+	}
+	if m := bunError.FindStringSubmatch(r.Out); m != nil {
+		return &checks.Diagnosis{Cause: "the program stopped with its own error: " + m[1], Echo: true}
 	}
 	return nil
 }

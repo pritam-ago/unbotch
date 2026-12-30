@@ -71,9 +71,9 @@ func lookupAgain(host string) (found, known bool) {
 
 // lookupFailed finds the host name a failed DNS lookup was for.
 func lookupFailed(out string) string {
-	m := checks.Find(`getaddrinfo (?:ENOTFOUND|EAI_AGAIN) ([\w.-]+)|lookup ([\w.-]+)(?: on [^\s]+:\d+)?: (?:no such host|server misbehaving)|([\w-]+(?:\.[\w-]+)+): Name or service not known|could not translate host name "([^"]+)"|UnknownHostException: ([\w.-]+)`, out)
+	m := checks.Find(`getaddrinfo (?:ENOTFOUND|EAI_AGAIN) ([\w.-]+)|lookup ([\w.-]+)(?: on [^\s]+:\d+)?: (?:no such host|server misbehaving)|([\w-]+(?:\.[\w-]+)+): Name or service not known|could not translate host name "([^"]+)"|UnknownHostException: ([\w.-]+)|tcp connect \(([\w.-]+):\d+\): non-existing domain`, out)
 	if m == nil {
 		return ""
 	}
-	return m[1] + m[2] + m[3] + m[4] + m[5]
+	return m[1] + m[2] + m[3] + m[4] + m[5] + m[6]
 }
