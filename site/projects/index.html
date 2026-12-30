@@ -21,17 +21,17 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://pritam-ago.github.io/unbotch/og-2026-12-29.png">
 <link rel="preload" href="../fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../style.css?v=12">
+<link rel="stylesheet" href="../style.css?v=13">
 </head>
 <body>
 <header class="w top">
   <a class="logo" href="../">unbotch</a>
-  <nav aria-label="Links"><a href="../errors/">Errors</a><a href="../docs/">Docs</a><a href="https://github.com/pritam-ago/unbotch">GitHub</a></nav>
+  <nav aria-label="Links"><button type="button" class="find" data-find hidden><span>Search<i> docs and errors</i></span><kbd>/</kbd></button><a href="../errors/">Errors</a><a href="../docs/">Docs</a><a href="../releases/">Releases</a><a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a></nav>
 </header>
 <main>
 <article class="doc w has-toc">
   <header class="doc-h">
-    <p class="kicker"><a href="../">unbotch</a> · from <a href="https://github.com/pritam-ago/unbotch/blob/main/docs/scores/scan-scores.md">docs/scores/scan-scores.md</a></p>
+    <p class="kicker"><a href="../">unbotch</a> · from <a href="https://github.com/pritam-ago/unbotch/blob/main/docs/scores/scan-scores.md" target="_blank" rel="noopener">docs/scores/scan-scores.md</a></p>
     <h1>The 30 projects</h1>
   </header>
   <nav class="toc" aria-label="On this page"><span class="lab">on this page</span><a href="#unseen-set-a-chosen-before-scanning">Unseen set A: chosen before scanning</a><a href="#unseen-set-b-chosen-before-scanning-scored-once">Unseen set B: chosen before scanning, scored once</a><a href="#unseen-set-c-larger-projects-chosen-before-scanning">Unseen set C: larger projects, chosen before scanning</a><a href="#unseen-set-d-ruby-and-php-chosen-before-scanning">Unseen set D: Ruby and PHP, chosen before scanning</a><a href="#unseen-set-e-net-chosen-before-scanning">Unseen set E: .NET, chosen before scanning</a><a href="#unseen-set-f-mixed-chosen-before-scanning">Unseen set F: mixed, chosen before scanning</a><a href="#seen-set-the-projects-the-first-fixes-were-made-for">Seen set: the projects the first fixes were made for</a><a href="#summary">Summary</a><a href="#the-21-general-fixes-the-scan-led-to">The 21 general fixes the scan led to</a><a href="#project-by-project">Project by project</a></nav>
@@ -45,11 +45,11 @@
 <p>MERN or Next.js:</p>
 <ol class="cols"><li>bradtraversy/proshop-v2</li><li>bradtraversy/mern-tutorial</li><li>burakorkmez/mern-ecommerce</li><li>piyush-eon/mern-chat-app</li><li>shadcn-ui/next-template</li><li>vercel/nextjs-postgres-auth-starter</li></ol>
 <p>Go:</p>
-<ol start="7" class="cols"><li>traefik/whoami</li><li>eddycjy/go-gin-example</li><li>qiangxue/go-rest-api</li><li>ThreeDotsLabs/wild-workouts-go-ddd-example</li><li>charmbracelet/glow</li><li>thangchung/go-coffeeshop</li></ol>
+<ol start="7" style="counter-reset: n 6" class="cols"><li>traefik/whoami</li><li>eddycjy/go-gin-example</li><li>qiangxue/go-rest-api</li><li>ThreeDotsLabs/wild-workouts-go-ddd-example</li><li>charmbracelet/glow</li><li>thangchung/go-coffeeshop</li></ol>
 <p>Python:</p>
-<ol start="13" class="cols"><li>nsidnev/fastapi-realworld-example-app</li><li>testdrivenio/django-on-docker</li><li>greyli/bluelog</li><li>taigaio/taiga-back</li></ol>
+<ol start="13" style="counter-reset: n 12" class="cols"><li>nsidnev/fastapi-realworld-example-app</li><li>testdrivenio/django-on-docker</li><li>greyli/bluelog</li><li>taigaio/taiga-back</li></ol>
 <p>Java:</p>
-<ol start="17" class="cols"><li>spring-guides/gs-rest-service</li><li>jhipster/jhipster-sample-app</li><li>callicoder/spring-boot-mysql-rest-api-tutorial</li><li>apache/commons-lang</li></ol>
+<ol start="17" style="counter-reset: n 16" class="cols"><li>spring-guides/gs-rest-service</li><li>jhipster/jhipster-sample-app</li><li>callicoder/spring-boot-mysql-rest-api-tutorial</li><li>apache/commons-lang</li></ol>
 <p>Replaced before scanning, without looking at their contents: helloflask/bluelog (gone; its author&#x27;s greyli/bluelog instead), square/okhttp (it now resolves to another owner&#x27;s repository), and saleor/saleor (very large; taigaio/taiga-back instead).</p>
 <h3 id="set-a-result-7-of-20-fully-right-unseen-no-code-changes">Set A result: 7 of 20 fully right (unseen, no code changes)</h3>
 <p>Scanned with the code at commit 5a38381, exactly as committed with the list above. <strong>This is the real score: 7 fully right, 11 partly right, 2 wrong.</strong> The seen set&#x27;s 13 of 20 was flattered by fixes made for those projects.</p>
@@ -89,7 +89,7 @@
 <p>20 public projects, cloned with <code>git clone --depth 1</code> into a temporary folder outside this repository, scanned with <code>unbotch plan</code>, and then deleted. Nothing in them was installed, built or run. Each plan was judged against the project&#x27;s own README (or, where the README says nothing, its config files).</p>
 <p>The scan was run twice: once to find mistakes, then again after fixing them. Every fix is general, never a special case for one project. Each has its own made-up test in <code>scanfix_test.go</code>, and was seen failing first.</p>
 <h2 id="summary">Summary</h2>
-<ul><li><strong>Before the fixes:</strong> 6 of 20 plans were fully right.</li><li><strong>After:</strong> 13 are fully right, 3 more are right except for a one-time setup step (RUN.md has no key for those yet), and 4 are partly right. None is wholly wrong.</li><li><strong>What it can&#x27;t do yet:</strong> setup steps (migrations, seed data, copying <code>.env.example</code>) aren&#x27;t captured, and a part has only one port, so a root script that starts both a frontend and a backend shows only one of them.</li></ul>
+<dl class="defs"><div><dt>Before the fixes</dt><dd>6 of 20 plans were fully right.</dd></div><div><dt>After</dt><dd>13 are fully right, 3 more are right except for a one-time setup step (RUN.md has no key for those yet), and 4 are partly right. None is wholly wrong.</dd></div><div><dt>What it can&#x27;t do yet</dt><dd>Setup steps (migrations, seed data, copying <code>.env.example</code>) aren&#x27;t captured, and a part has only one port, so a root script that starts both a frontend and a backend shows only one of them.</dd></div></dl>
 <h2 id="the-21-general-fixes-the-scan-led-to">The 21 general fixes the scan led to</h2>
 <ol><li>Parts started by a root script keep their own install when there are no workspaces (proshop).</li><li>A port at the end of a fallback chain, <code>PORT || OTHER || 8080</code> (hackathon-starter).</li><li>The Prisma schema where package.json says it is (Node RealWorld).</li><li>A <code>setup</code> script runs after the install (Remix indie stack).</li><li><code>bun.lock</code>, bun&#x27;s text lockfile (FastAPI template).</li><li>Test files don&#x27;t give ports (gin RealWorld took one from a <code>_test.go</code>).</li><li>Only direct Go requirements are needs, not <code>// indirect</code> ones (go-clean-template).</li><li>Go ports kept in variables and config defaults (go-clean-arch, gin RealWorld, ardanlabs).</li><li>Go programs under tools, scripts and examples folders aren&#x27;t parts (ardanlabs).</li><li>A Makefile <code>run</code> target is a C part only next to C or C++ sources (go-clean-template, ardanlabs).</li><li>Python requirements included with <code>-r</code> (flasky).</li><li><code>FLASK_APP</code> from <code>.flaskenv</code>, and a package&#x27;s <code>__init__</code> named as the package (microblog).</li><li>uv and poetry lockfiles at the project root (FastAPI template).</li><li>With H2 or HSQLDB in the build, database servers are optional (petclinic).</li><li>A plain Maven project is a program only if its build names a main class (gson).</li><li>Development requirements, not every file in <code>requirements/</code> (bakerydemo, flasky).</li><li>The top-level file that builds the Flask app is what <code>flask --app</code> names (flasky).</li><li>The same project always gives the same plan (Go&#x27;s map order made reasons move).</li><li>NATS is a known service (go-clean-template).</li><li>A <code>sqlite:///</code> fallback makes PostgreSQL and MySQL drivers optional (microblog).</li><li>A program&#x27;s port from <code>HTTP_PORT</code>, <code>SERVER_PORT</code> and similar (go-clean-template).</li></ol>
 <h2 id="project-by-project">Project by project</h2>
@@ -126,10 +126,12 @@
     <span>MIT licence · v0.9.0</span>
     <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
     <a href="../#install">Install unbotch</a>
-    <a href="https://github.com/pritam-ago/unbotch/issues">Report a missed error</a>
+    <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>
     <a href="../problems/">How it was scored</a>
-    <a href="https://github.com/pritam-ago/unbotch">GitHub</a>
+    <a href="../releases/">Release notes</a>
+    <a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a>
   </div>
 </footer>
+<script src="../site.js?v=1" data-up="../"></script>
 </body>
 </html>

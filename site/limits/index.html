@@ -21,23 +21,23 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://pritam-ago.github.io/unbotch/og-2026-12-29.png">
 <link rel="preload" href="../fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../style.css?v=12">
+<link rel="stylesheet" href="../style.css?v=13">
 </head>
 <body>
 <header class="w top">
   <a class="logo" href="../">unbotch</a>
-  <nav aria-label="Links"><a href="../errors/">Errors</a><a href="../docs/">Docs</a><a href="https://github.com/pritam-ago/unbotch">GitHub</a></nav>
+  <nav aria-label="Links"><button type="button" class="find" data-find hidden><span>Search<i> docs and errors</i></span><kbd>/</kbd></button><a href="../errors/">Errors</a><a href="../docs/">Docs</a><a href="../releases/">Releases</a><a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a></nav>
 </header>
 <main>
 <article class="doc w has-side">
   <header class="doc-h">
-    <p class="kicker"><a href="../">unbotch</a> · from <a href="https://github.com/pritam-ago/unbotch#what-it-cant-do">README.md</a></p>
+    <p class="kicker"><a href="../">unbotch</a> · from <a href="https://github.com/pritam-ago/unbotch#what-it-cant-do" target="_blank" rel="noopener">README.md</a></p>
     <h1>What it can&#x27;t do yet</h1>
   </header>
   <div class="doc-b">
-<ul><li>Start a service without asking. <code>unbotch up</code> offers to start what a project needs: with the project&#x27;s compose file, or a new container for one of the services above. The question names everything that will start, including what those depend on. Ctrl+C at any moment, even while they start, stops what it started.</li><li>Replace or remove a container or volume. A container that exists but can&#x27;t work as it is, like one on another port, is left alone, and unbotch says what you can do. A command it suggests that could replace one carries a warning saying what would be lost. When it ends, it stops what it started and nothing else.</li><li>Run parts that aren&#x27;t Node, Go, Python, Java, Rust, Ruby, PHP or .NET with <code>unbotch up</code>.</li><li>Always read a project right: on 30 public projects it had never seen, its plan was fully right for 13. With 30 projects, the true rate could be anywhere from 27% to 61%. On 36 harder ones (larger, or in Ruby, PHP and .NET) it was fully right for 6, before the fixes that followed.</li><li>Notice a wrong answer, or recognise every error. It never edits your code.</li></ul>
+<ul class="nots"><li><strong>Start a service without asking</strong><span><code>unbotch up</code> offers to start what a project needs: with the project&#x27;s compose file, or a new container for one of the services above. The question names everything that will start, including what those depend on. Ctrl+C at any moment, even while they start, stops what it started.</span></li><li><strong>Replace or remove a container or volume</strong><span>A container that exists but can&#x27;t work as it is, like one on another port, is left alone, and unbotch says what you can do. A command it suggests that could replace one carries a warning saying what would be lost. When it ends, it stops what it started and nothing else.</span></li><li><strong>Run parts that aren&#x27;t Node, Go, Python, Java, Rust, Ruby, PHP or .NET with <code>unbotch up</code></strong></li><li><strong>Always read a project right</strong><span>On 30 public projects it had never seen, its plan was fully right for 13. With 30 projects, the true rate could be anywhere from 27% to 61%. On 36 harder ones (larger, or in Ruby, PHP and .NET) it was fully right for 6, before the fixes that followed.</span></li><li><strong>Notice a wrong answer, or recognise every error</strong><span>It never edits your code.</span></li></ul>
   </div>
-  <aside class="doc-side" aria-label="More docs"><span class="lab">more docs</span><a href="../problems/">The 100 problems</a><a href="../projects/">The 30 projects</a><a href="../starters/">Starters</a><a href="../docs/">Reference</a><a href="../how-it-works/">How unbotch works</a><a href="../adding-a-language/">Adding a language</a><a href="../install/">Steps for each system</a><a href="../errors/">The errors it knows</a></aside>
+  <aside class="doc-side" aria-label="More docs"><span class="lab">more docs</span><a href="../problems/">The 100 problems</a><a href="../projects/">The 30 projects</a><a href="../starters/">Starters</a><a href="../docs/">Reference</a><a href="../how-it-works/">How unbotch works</a><a href="../adding-a-language/">Adding a language</a><a href="../install/">Steps for each system</a><a href="../errors/">The errors it knows</a><a href="../releases/">Release notes</a></aside>
 </article>
 </main>
 <footer class="foot">
@@ -45,10 +45,12 @@
     <span>MIT licence · v0.9.0</span>
     <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
     <a href="../#install">Install unbotch</a>
-    <a href="https://github.com/pritam-ago/unbotch/issues">Report a missed error</a>
+    <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>
     <a href="../problems/">How it was scored</a>
-    <a href="https://github.com/pritam-ago/unbotch">GitHub</a>
+    <a href="../releases/">Release notes</a>
+    <a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a>
   </div>
 </footer>
+<script src="../site.js?v=1" data-up="../"></script>
 </body>
 </html>

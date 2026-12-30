@@ -21,17 +21,17 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://pritam-ago.github.io/unbotch/og-2026-12-29.png">
 <link rel="preload" href="../fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../style.css?v=12">
+<link rel="stylesheet" href="../style.css?v=13">
 </head>
 <body>
 <header class="w top">
   <a class="logo" href="../">unbotch</a>
-  <nav aria-label="Links"><a href="../errors/">Errors</a><a href="../docs/">Docs</a><a href="https://github.com/pritam-ago/unbotch">GitHub</a></nav>
+  <nav aria-label="Links"><button type="button" class="find" data-find hidden><span>Search<i> docs and errors</i></span><kbd>/</kbd></button><a href="../errors/">Errors</a><a href="../docs/">Docs</a><a href="../releases/">Releases</a><a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a></nav>
 </header>
 <main>
 <article class="doc w has-side">
   <header class="doc-h">
-    <p class="kicker"><a href="../">unbotch</a> · from <a href="https://github.com/pritam-ago/unbotch/blob/main/docs/scores/starters.md">docs/scores/starters.md</a></p>
+    <p class="kicker"><a href="../">unbotch</a> · from <a href="https://github.com/pritam-ago/unbotch/blob/main/docs/scores/starters.md" target="_blank" rel="noopener">docs/scores/starters.md</a></p>
     <h1>Starters</h1>
   </header>
   <div class="doc-b">
@@ -45,7 +45,7 @@
 <h2 id="beginners-mistakes-on-these-starters">Beginners&#x27; mistakes, on these starters</h2>
 <div class="tbl"><table><thead><tr><th>Mistake</th><th>Before</th><th>After</th></tr></thead><tbody><tr><td>Packages not installed yet (every Node starter)</td><td>explained only, on Linux and macOS</td><td>installs them (it already did on Windows)</td></tr><tr><td>Node too old (Node 18, Vite 8)</td><td>repeated the crash: <code>... does not provide an export named &#x27;styleText&#x27;</code></td><td>&quot;this Node is too old for vite: it needs Node ^20.19.0 \</td><td>\</td><td>&gt;=22.12.0&quot;, and the version to install</td></tr><tr><td>No .env (.env.example has the key)</td><td>offers to create .env, then says which value to fill in</td><td>same (with --learn, a line on what an environment variable is)</td></tr><tr><td>Port taken, Express 5 hello world</td><td>nothing: Express 5 prints &quot;listening&quot; and quits</td><td>names the program holding the port its code uses</td></tr><tr><td>Package name typo in package.json (<code>expresss</code>)</td><td>offered <code>npm add express</code>, which failed on the typo</td><td>names the typo and the line to fix</td></tr><tr><td>Package name typo in requirements.txt (<code>flsk</code>)</td><td>offers to pip install flask (asks), which works</td><td>same: the typo in requirements.txt isn&#x27;t named</td></tr><tr><td>Import typo (<code>import reqeusts</code>)</td><td>offers to pip install reqeusts (asks), which fails</td><td>same</td></tr><tr><td>Packages in .venv, run with the system Python</td><td>runs with .venv, fixed</td><td>same (with --learn, a line on what a virtual environment is)</td></tr><tr><td>Run from the folder above the project</td><td>&quot;I can&#x27;t tell how to run this folder&quot;; with <code>npm run dev</code>, &quot;change the path in your code&quot;</td><td>&quot;frontend/ has a project: cd frontend&quot;</td></tr><tr><td>Command typo (<code>nmp</code>, <code>pyhton</code>)</td><td>&quot;isn&#x27;t installed, or isn&#x27;t on your PATH&quot;</td><td>&quot;npm is installed: a typo?&quot;, with a fix to run it</td></tr><tr><td>Windows PATH problems</td><td>not tried: these runs were on Linux</td><td></td></tr></tbody></table></div>
   </div>
-  <aside class="doc-side" aria-label="More docs"><span class="lab">more docs</span><a href="../problems/">The 100 problems</a><a href="../projects/">The 30 projects</a><a href="../docs/">Reference</a><a href="../how-it-works/">How unbotch works</a><a href="../adding-a-language/">Adding a language</a><a href="../install/">Steps for each system</a><a href="../limits/">What it can&#x27;t do yet</a><a href="../errors/">The errors it knows</a></aside>
+  <aside class="doc-side" aria-label="More docs"><span class="lab">more docs</span><a href="../problems/">The 100 problems</a><a href="../projects/">The 30 projects</a><a href="../docs/">Reference</a><a href="../how-it-works/">How unbotch works</a><a href="../adding-a-language/">Adding a language</a><a href="../install/">Steps for each system</a><a href="../limits/">What it can&#x27;t do yet</a><a href="../errors/">The errors it knows</a><a href="../releases/">Release notes</a></aside>
 </article>
 </main>
 <footer class="foot">
@@ -53,10 +53,12 @@
     <span>MIT licence · v0.9.0</span>
     <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
     <a href="../#install">Install unbotch</a>
-    <a href="https://github.com/pritam-ago/unbotch/issues">Report a missed error</a>
+    <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>
     <a href="../problems/">How it was scored</a>
-    <a href="https://github.com/pritam-ago/unbotch">GitHub</a>
+    <a href="../releases/">Release notes</a>
+    <a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a>
   </div>
 </footer>
+<script src="../site.js?v=1" data-up="../"></script>
 </body>
 </html>

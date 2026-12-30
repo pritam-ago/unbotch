@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Builds site/errors/ (one page per error unbotch fixed or explained in the break test),
-site/errors/index.html and site/sitemap.xml. Run from the repo root: python3 tools/errorpages/build.py .
+site/errors/index.html, the doc and release pages (docs.py),
+site/search.json and site/sitemap.xml. Run from the repo root: python3 tools/errorpages/build.py .
 
 With --check SCORE.md [SCORE.md...] it builds nothing. It reads the break test's score tables
 (UNBOTCH_BREAK_OUT) and fails if the pages no longer match them: a problem now fixed or explained
@@ -8,6 +9,7 @@ that has no page, or a page that claims more or less than its score."""
 import html, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from errors import E
+from covers import READS, STARTS
 import docs
 
 repo = sys.argv[1]
@@ -108,12 +110,12 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="{base}og-2026-12-29.png">
 <link rel="preload" href="{up}fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{up}style.css?v=12">
+<link rel="stylesheet" href="{up}style.css?v=13">
 </head>
 <body>
 <header class="w top">
   <a class="logo" href="{up}">unbotch</a>
-  <nav aria-label="Links"><a href="{up}errors/">Errors</a><a href="{up}docs/">Docs</a><a href="https://github.com/pritam-ago/unbotch">GitHub</a></nav>
+  <nav aria-label="Links"><button type="button" class="find" data-find hidden><span>Search<i> docs and errors</i></span><kbd>/</kbd></button><a href="{up}errors/">Errors</a><a href="{up}docs/">Docs</a><a href="{up}releases/">Releases</a><a href="https://github.com/pritam-ago/unbotch">GitHub</a></nav>
 </header>
 <main>
 """
@@ -126,9 +128,11 @@ FOOT = """</main>
     <a href="{up}#install">Install unbotch</a>
     <a href="https://github.com/pritam-ago/unbotch/issues">Report a missed error</a>
     <a href="{up}problems/">How it was scored</a>
+    <a href="{up}releases/">Release notes</a>
     <a href="https://github.com/pritam-ago/unbotch">GitHub</a>
   </div>
 </footer>
+<script src="{up}site.js?v=1" data-up="{up}"></script>
 </body>
 </html>
 """
@@ -223,9 +227,7 @@ for n in sorted(E):
     d = os.path.join(out_dir, e["slug"])
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
-        f.write(HEAD.format(title=esc(f"{t}: cause and fix"), desc=esc(desc), url=url, up="../../", base=BASE))
-        f.write(body)
-        f.write(FOOT.format(up="../../"))
+        f.write(docs.new_tab(HEAD.format(title=esc(f"{t}: cause and fix"), desc=esc(desc), url=url, up="../../", base=BASE) + body + FOOT.format(up="../../")))
 
 # The home page's chart of the errors it knows, by kind: kept in step with the pages above.
 counts = sorted(by_sec.items(), key=lambda kv: -len(kv[1]))
@@ -271,17 +273,34 @@ idx = f"""<section class="ehero solo w">
 </section>
 """
 with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as f:
-    f.write(HEAD.format(title="Errors unbotch knows: causes and fixes", desc=esc(f"{len(E)} common setup errors from Node, Go, Docker and databases, with the cause, the fix by hand, and what unbotch does."), url=BASE + "errors/", up="../", base=BASE))
-    f.write(idx)
-    f.write(FOOT.format(up="../"))
+    f.write(docs.new_tab(HEAD.format(title="Errors unbotch knows: causes and fixes", desc=esc(f"{len(E)} common setup errors from Node, Go, Docker and databases, with the cause, the fix by hand, and what unbotch does."), url=BASE + "errors/", up="../", base=BASE) + idx + FOOT.format(up="../")))
+
+def covers(label, kind, items):
+    lis = "".join(f'<li><svg aria-hidden="true"><use href="icons.svg#{icon}"/></svg>{esc(name)}</li>' for name, icon in items)
+    return f'    <div><h2 class="lab" id="cov-{kind}">{label} <b>{len(items)}</b></h2>\n    <ul aria-labelledby="cov-{kind}">{lis}</ul></div>\n'
+
+
+def put(page, name, block):
+    # Replaces what's between a pair of markers in the home page, which is otherwise written by hand.
+    start, end = f"<!-- {name}:start -->", f"<!-- {name}:end -->"
+    return page[:page.index(start)] + block + page[page.index(end) + len(end):]
+
 
 home = os.path.join(repo, "site/index.html")
 page = open(home, encoding="utf-8").read()
-a, b = page.index("<!-- errors-chart:start -->"), page.index("<!-- errors-chart:end -->") + len("<!-- errors-chart:end -->")
+page = put(page, "errors-chart", chart)
+page = put(page, "covers", "<!-- covers:start -->\n" + covers("Reads errors from", "reads", READS) + covers("Starts for you", "starts", STARTS) + "<!-- covers:end -->")
 with open(home, "w", encoding="utf-8") as f:
-    f.write(page[:a] + chart + page[b:])
+    f.write(docs.new_tab(page))
 
-doc_urls = docs.build(repo, HEAD, FOOT, BASE)
+doc_urls, index = docs.build(repo, HEAD, FOOT, BASE, VERSION)
+# What the search box looks through: each error page, then each part of the docs and each release.
+# k: which kind, t: title, p: the page it's part of, u: its address from the site's top, x: its text.
+import json
+errs = [dict(k="fixes" if n in FIXED else "explains", t=title_of(n), p=rows[n]["section"], u=f"errors/{E[n]['slug']}/",
+             x=docs.plain(inline(f"{rows[n]['problem']}. {E[n]['cause']} {' '.join(E[n]['fix'])}"))) for n in sorted(E)]
+with open(os.path.join(repo, "site/search.json"), "w", encoding="utf-8", newline="\n") as f:
+    f.write("[\n" + ",\n".join(json.dumps(e, ensure_ascii=False) for e in errs + index) + "\n]\n")
 urls = [BASE, BASE + "errors/"] + doc_urls + [f"{BASE}errors/{E[n]['slug']}/" for n in sorted(E)]
 with open(os.path.join(repo, "site/sitemap.xml"), "w", encoding="utf-8") as f:
     f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
@@ -290,7 +309,6 @@ with open(os.path.join(repo, "site/sitemap.xml"), "w", encoding="utf-8") as f:
     f.write("</urlset>\n")
 # unbotch explain links a pasted error to its page and, when no rule knows it, gives the
 # page's cause and fix: the same table, written as Go.
-import json
 # Other real wordings of a page's error, for the match: the break test replays Node's for 64.
 ALSO = {64: ["connect ECONNREFUSED 127.0.0.1:3306"]}
 go = ["// Code generated by tools/errorpages/build.py from tools/errorpages/errors.py and docs/problems.md. DO NOT EDIT.",

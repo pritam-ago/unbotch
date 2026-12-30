@@ -12,6 +12,15 @@ What changed in each release of unbotch. The format follows
 - A database container that answers during its first setup and then stops is no longer called ready:
   `unbotch up` gives its exit code and the end of its log.
 
+### Docs and website
+
+- The website has search on every page (press `/` or Ctrl+K). It finds error pages, docs and
+  releases, and you can paste a whole error into it.
+- [Release notes](https://pritam-ago.github.io/unbotch/releases/) are on the website, with every
+  change in each release.
+- The home page shows what each main command prints. In the docs, the list at the side marks the
+  part you're reading. Links to GitHub open in a new tab.
+
 ## [0.9.0] - 2026-12-30
 
 `unbotch up` runs Python, Java, Rust, Ruby, PHP and .NET projects. It still asks before it installs or creates anything.

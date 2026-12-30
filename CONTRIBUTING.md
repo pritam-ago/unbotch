@@ -170,6 +170,10 @@ Then rebuild the pages and commit `site/`:
 
     python3 tools/errorpages/build.py .
 
+The same command rebuilds the rest of the site from the repo: the doc pages, the search index,
+the release notes (from `CHANGELOG.md` and `docs/releases/`) and the home page's lists of
+languages and services (from `tools/errorpages/covers.py`).
+
 CI checks both: the `error-pages` job fails if `site/` wasn't rebuilt, and the `break`
 job fails if a problem is now fixed or explained with no page, or a page says more or
 less than its score.

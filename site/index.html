@@ -24,26 +24,26 @@
 <meta name="twitter:image" content="https://pritam-ago.github.io/unbotch/og-2026-12-29.png">
 <link rel="preload" href="fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <header class="w top">
   <a class="logo" href="#top" id="top">unbotch</a>
-  <nav aria-label="Links"><a href="errors/">Errors</a><a href="docs/">Docs</a><a href="https://github.com/pritam-ago/unbotch">GitHub</a></nav>
+  <nav aria-label="Links"><button type="button" class="find" data-find hidden><span>Search<i> docs and errors</i></span><kbd>/</kbd></button><a href="errors/">Errors</a><a href="docs/">Docs</a><a href="releases/">Releases</a><a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a></nav>
 </header>
 
 <main>
 <section class="hero w" aria-labelledby="hero-h">
   <div class="hero-l">
-    <p class="rel"><a href="https://github.com/pritam-ago/unbotch/releases/latest"><b>v0.9.0</b> Now runs Python, Java, Rust, Ruby, PHP and .NET →</a></p>
+    <p class="rel"><a href="releases/"><b>v0.9.0</b> Now runs Python, Java, Rust, Ruby, PHP and .NET →</a></p>
     <h1 id="hero-h"><span>Your project broke.</span> <span>unbotch finds out <em>why.</em></span></h1>
     <p class="lede">It reads the error, checks your machine, fixes the setup and runs it again. No LLM inside, and nothing leaves your machine. For macOS, Linux and Windows.</p>
     <div class="get">
-      <div class="cmd" id="hero-cmd"><pre tabindex="0"><code><span class="ln">brew install pritam-ago/tap/unbotch</span></code></pre><button type="button" data-copy hidden>Copy<span class="vh"> the install command</span></button></div>
-      <div class="getbar">
-        <div class="ways-tabs" role="tablist" aria-label="Ways to install" hidden><button type="button" role="tab" aria-selected="true" data-way="brew">Homebrew</button><button type="button" role="tab" aria-selected="false" data-way="script">Script</button><button type="button" role="tab" aria-selected="false" data-way="scoop">Scoop</button><button type="button" role="tab" aria-selected="false" data-way="go">Go</button></div>
-        <a class="view" href="https://github.com/pritam-ago/unbotch/blob/main/install.sh">View install script ↗</a>
+      <div class="cmd" id="hero-cmd">
+        <div class="cmd-bar" hidden><div class="ways-tabs" role="group" aria-label="Ways to install"><button type="button" aria-pressed="true" data-way="brew">Homebrew</button><button type="button" aria-pressed="false" data-way="script">Script</button><button type="button" aria-pressed="false" data-way="scoop">Scoop</button><button type="button" aria-pressed="false" data-way="go">Go</button></div><button type="button" class="cp" data-copy>Copy<span class="vh"> the install command</span></button></div>
+        <pre><code><span class="ln">brew install pritam-ago/tap/unbotch</span></code></pre>
       </div>
+      <a class="view" href="https://github.com/pritam-ago/unbotch/blob/main/install.sh" target="_blank" rel="noopener">View install script</a>
     </div>
     <p class="ctas"><a class="btn pri" href="#run">See a real run →</a><a class="btn" href="docs/">Read the docs</a></p>
   </div>
@@ -64,10 +64,12 @@
 
 <section class="strip" aria-label="What it covers">
   <div class="w">
-    <span class="lab" id="cov-reads">reads errors from</span>
-    <ul aria-labelledby="cov-reads"><li>JavaScript</li><li>TypeScript</li><li>Python</li><li>Go</li><li>Java</li><li>C, C++</li><li>Rust</li><li>Ruby</li><li>PHP</li><li>C#</li></ul>
-    <span class="lab" id="cov-starts">starts</span>
-    <ul aria-labelledby="cov-starts"><li>MongoDB</li><li>PostgreSQL</li><li>MySQL</li><li>Redis</li><li>RabbitMQ</li><li>Kafka</li><li>Elasticsearch</li><li>NATS</li><li>Meilisearch</li><li>Memcached</li><li>Mailpit</li><li>S3 storage</li><li>ClickHouse</li><li>Qdrant</li><li>Compose files</li></ul>
+<!-- covers:start -->
+    <div><h2 class="lab" id="cov-reads">Reads errors from <b>10</b></h2>
+    <ul aria-labelledby="cov-reads"><li><svg aria-hidden="true"><use href="icons.svg#js"/></svg>JavaScript</li><li><svg aria-hidden="true"><use href="icons.svg#ts"/></svg>TypeScript</li><li><svg aria-hidden="true"><use href="icons.svg#python"/></svg>Python</li><li><svg aria-hidden="true"><use href="icons.svg#go"/></svg>Go</li><li><svg aria-hidden="true"><use href="icons.svg#java"/></svg>Java</li><li><svg aria-hidden="true"><use href="icons.svg#cpp"/></svg>C, C++</li><li><svg aria-hidden="true"><use href="icons.svg#rust"/></svg>Rust</li><li><svg aria-hidden="true"><use href="icons.svg#ruby"/></svg>Ruby</li><li><svg aria-hidden="true"><use href="icons.svg#php"/></svg>PHP</li><li><svg aria-hidden="true"><use href="icons.svg#dotnet"/></svg>C#</li></ul></div>
+    <div><h2 class="lab" id="cov-starts">Starts for you <b>15</b></h2>
+    <ul aria-labelledby="cov-starts"><li><svg aria-hidden="true"><use href="icons.svg#mongodb"/></svg>MongoDB</li><li><svg aria-hidden="true"><use href="icons.svg#postgres"/></svg>PostgreSQL</li><li><svg aria-hidden="true"><use href="icons.svg#mysql"/></svg>MySQL</li><li><svg aria-hidden="true"><use href="icons.svg#redis"/></svg>Redis</li><li><svg aria-hidden="true"><use href="icons.svg#rabbitmq"/></svg>RabbitMQ</li><li><svg aria-hidden="true"><use href="icons.svg#kafka"/></svg>Kafka</li><li><svg aria-hidden="true"><use href="icons.svg#elastic"/></svg>Elasticsearch</li><li><svg aria-hidden="true"><use href="icons.svg#nats"/></svg>NATS</li><li><svg aria-hidden="true"><use href="icons.svg#meili"/></svg>Meilisearch</li><li><svg aria-hidden="true"><use href="icons.svg#memory"/></svg>Memcached</li><li><svg aria-hidden="true"><use href="icons.svg#mail"/></svg>Mailpit</li><li><svg aria-hidden="true"><use href="icons.svg#bucket"/></svg>S3 storage</li><li><svg aria-hidden="true"><use href="icons.svg#clickhouse"/></svg>ClickHouse</li><li><svg aria-hidden="true"><use href="icons.svg#qdrant"/></svg>Qdrant</li><li><svg aria-hidden="true"><use href="icons.svg#docker"/></svg>Compose files</li></ul></div>
+<!-- covers:end -->
   </div>
 </section>
 
@@ -110,7 +112,7 @@ Apply it and run again? [y/N] y
       <pre class="mini-term" tabindex="0"><span class="f">$</span> unbotch up
 <span class="f">$</span> unbotch up api   <span class="d"># one part</span>
 <span class="f">$</span> unbotch plan     <span class="d"># how it would run it</span></pre>
-      <a class="more-l" href="https://github.com/pritam-ago/unbotch/tree/main/try-it/mern">Try it on try-it/mern →</a>
+      <a class="more-l" href="https://github.com/pritam-ago/unbotch/tree/main/try-it/mern" target="_blank" rel="noopener">Try it on try-it/mern</a>
     </div>
     <div class="term" aria-label="unbotch up, replayed from the recording">
       <p class="cap"><span>~/unbotch/try-it/mern</span><button class="again" type="button" id="again" hidden>replay</button></p>
@@ -166,7 +168,7 @@ server: there's no .env, only .env.example. Create .env from it? [y/N] y
       <div class="mini-term step"><pre tabindex="0"><code>- uses: pritam-ago/unbotch-action@v1
   with:
     run: python3 app/settings.py</code></pre><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the GitHub Actions step</span></button></div>
-      <a class="more-l" href="https://github.com/marketplace/actions/unbotch">On the GitHub Marketplace →</a>
+      <a class="more-l" href="https://github.com/marketplace/actions/unbotch" target="_blank" rel="noopener">On the GitHub Marketplace</a>
     </div>
     <div class="term" aria-label="Real output: a failed step in GitHub Actions">
       <p class="cap"><span>run: python3 app/settings.py</span><span>real output · unbotch report --github</span></p>
@@ -264,7 +266,7 @@ taken, but it's free on this machine now
 </section>
 
 <section class="sec w" id="install" aria-labelledby="install-h">
-  <div class="hrow"><h2 id="install-h">Install it.</h2><p class="hmeta"><span>v0.9.0</span><a href="https://github.com/pritam-ago/unbotch/releases/latest">Release notes and checksums</a></p></div>
+  <div class="hrow"><h2 id="install-h">Install it.</h2><p class="hmeta"><span>v0.9.0</span><a href="releases/">Release notes</a><a href="https://github.com/pritam-ago/unbotch/releases/latest" target="_blank" rel="noopener">Checksums</a></p></div>
   <table class="ways">
     <tr><th scope="row">Homebrew<small>macOS, Linux</small></th><td><pre tabindex="0"><code>brew install pritam-ago/tap/unbotch</code></pre></td><td class="c"><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the Homebrew command</span></button></td></tr>
     <tr><th scope="row">Script<small>checks the checksum</small></th><td><pre tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/pritam-ago/unbotch/main/install.sh | sh</code></pre></td><td class="c"><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the install script command</span></button></td></tr>
@@ -272,27 +274,140 @@ taken, but it's free on this machine now
 scoop install unbotch/unbotch</code></pre></td><td class="c"><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the Scoop commands</span></button></td></tr>
     <tr><th scope="row">Go<small>1.22 or newer</small></th><td><pre tabindex="0"><code>go install github.com/pritam-ago/unbotch@latest</code></pre></td><td class="c"><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the Go command</span></button></td></tr>
   </table>
-  <p class="dl">Or a binary:
-    <a data-dl="windows-amd64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-windows-amd64.zip">Windows</a>
-    <a data-dl="windows-arm64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-windows-arm64.zip">Windows on ARM</a>
-    <a data-dl="darwin-arm64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-darwin-arm64.tar.gz">Mac, Apple chip</a>
-    <a data-dl="darwin-amd64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-darwin-amd64.tar.gz">Mac, Intel</a>
-    <a data-dl="linux-amd64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-linux-amd64.tar.gz">Linux</a>
-    <a data-dl="linux-arm64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-linux-arm64.tar.gz">Linux on ARM</a>
-  </p>
+  <h3 class="dl-h">Or download it. <span>No package manager needed.</span></h3>
+  <div class="dls">
+    <div><h4><svg aria-hidden="true"><use href="icons.svg#windows"/></svg>Windows</h4><a data-dl="windows-amd64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-windows-amd64.zip" aria-label="Windows, Most PCs">Most PCs<small>zip</small></a><a data-dl="windows-arm64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-windows-arm64.zip" aria-label="Windows, ARM">ARM<small>zip</small></a></div>
+    <div><h4><svg aria-hidden="true"><use href="icons.svg#apple"/></svg>macOS</h4><a data-dl="darwin-arm64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-darwin-arm64.tar.gz" aria-label="macOS, Apple chip">Apple chip<small>tar.gz</small></a><a data-dl="darwin-amd64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-darwin-amd64.tar.gz" aria-label="macOS, Intel">Intel<small>tar.gz</small></a></div>
+    <div><h4><svg aria-hidden="true"><use href="icons.svg#linux"/></svg>Linux</h4><a data-dl="linux-amd64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-linux-amd64.tar.gz" aria-label="Linux, Most PCs">Most PCs<small>tar.gz</small></a><a data-dl="linux-arm64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-linux-arm64.tar.gz" aria-label="Linux, ARM">ARM<small>tar.gz</small></a></div>
+  </div>
   <p class="dl">They aren't signed yet, so Windows and macOS may warn you. <a href="install/">Steps for each system</a></p>
-  <h3 class="mini">the main commands</h3>
-  <dl class="then">
-    <dt><code>unbotch app.py</code></dt><dd>run it; if it fails, diagnose, fix, run again</dd>
-    <dt><code>unbotch up</code></dt><dd>start every part of a project, in order</dd>
-    <dt><code>unbotch plan</code></dt><dd>how to run this project, from its files</dd>
-    <dt><code>unbotch -n app.py</code></dt><dd>only diagnose</dd>
-    <dt><code>unbotch setup</code></dt><dd>install what this project needs and this machine lacks (experimental)</dd>
-    <dt><code>unbotch doctor</code></dt><dd>check this machine, no project needed</dd>
-    <dt><code>unbotch explain "…"</code></dt><dd>what an error means, with nothing to run</dd>
-    <dt><code>unbotch services</code></dt><dd>list, stop and start the containers <code>up</code> made</dd>
-    <dt><code>--learn</code></dt><dd>beginner mode: a plain line for each new word</dd>
-  </dl>
+</section>
+
+<section class="sec paper" id="commands" aria-labelledby="cmds-h">
+  <div class="w">
+  <div class="hrow"><h2 id="cmds-h">The main commands. <span>Pick one to see it.</span></h2><p class="hmeta"><a href="docs/#use">Every command and option</a></p></div>
+  <div class="cx" id="cx">
+    <button type="button" class="c-b" aria-expanded="true" aria-controls="c-run"><code><b>unbotch</b> app.py</code><span>Run it. If it fails: diagnose, fix, run again.</span></button>
+    <div class="term c-o" id="c-run">
+      <p class="cap"><span>~/shop $ unbotch app.py</span><span>real output · Linux</span></p>
+<pre tabindex="0"><span class="e">KeyError: 'PORT'</span>
+
+<span class="s">Why it failed:</span> the environment variable PORT isn't set
+  app.py:3
+  >    3 | port = int(os.environ["PORT"])
+  <span class="k">checked</span>  PORT is in your .env file, but nothing loaded that file
+
+<span class="f">Fixing: load .env for this run (2 variables)</span>
+<span class="d">&gt;</span> [PORT=8000 DATABASE_URL] python3 app.py
+<span class="f">connected to localhost:5432/shop</span></pre>
+    </div>
+    <button type="button" class="c-b" aria-expanded="true" aria-controls="c-up"><code><b>unbotch</b> up</code><span>Start every part of a project, in order.</span></button>
+    <div class="term c-o" id="c-up">
+      <p class="cap"><span>~/shop $ unbotch up</span><span>real output · Linux</span></p>
+<pre tabindex="0"><span class="b">shop</span>       <span class="d">needs</span>    Redis on port 6379
+<span class="b">shop</span>       <span class="d">check</span>    Redis isn't answering on port 6379 (.env:2 REDIS_URL)
+services: Start Redis in a new Docker container,
+  unbotch-shop-redis, on 127.0.0.1:6379? [y/N] y
+services: unbotch-shop-redis is ready
+<span class="b">shop</span>       <span class="d">install</span>  npm install  <span class="d">(node_modules is missing)</span>
+<span class="b">shop</span>       <span class="d">run</span>      npm start
+<span class="b">shop</span> <span class="d">|</span> api listening on 4000
+<span class="b">shop</span>       <span class="d">ready</span>    <span class="f">✓ http://localhost:4000</span></pre>
+    </div>
+    <button type="button" class="c-b" aria-expanded="true" aria-controls="c-plan"><code><b>unbotch</b> plan</code><span>How to run a project, worked out from its files.</span></button>
+    <div class="term c-o" id="c-plan">
+      <p class="cap"><span>~/unbotch/try-it/mern $ unbotch plan</span><span>real output · Linux</span></p>
+<pre tabindex="0">Plan for mern (worked out by reading files; nothing was run)
+
+<span class="s">client</span>
+  <span class="d">install</span>  npm install   <span class="d">from package.json</span>
+  <span class="d">run</span>      npm run dev   <span class="d">from package.json script "dev"</span>
+  <span class="d">port</span>     5173          <span class="d">from Vite's default</span>
+  <span class="d">after</span>    server        <span class="d">it's a frontend, and server is the only backend</span>
+
+<span class="s">server</span>
+  <span class="d">install</span>  npm install   <span class="d">from package.json</span>
+  <span class="d">run</span>      npm start     <span class="d">from package.json script "start"</span>
+  <span class="d">port</span>     4000          <span class="d">from server/.env.example PORT</span></pre>
+    </div>
+    <button type="button" class="c-b" aria-expanded="true" aria-controls="c-n"><code><b>unbotch</b> -n app.py</code><span>Only diagnose. Nothing is changed.</span></button>
+    <div class="term c-o" id="c-n">
+      <p class="cap"><span>~/shop $ unbotch -n sum.py</span><span>real output · Linux</span></p>
+<pre tabindex="0"><span class="e">IndexError: list index out of range</span>
+
+<span class="s">Why it failed:</span> it asked for a position past the end of a list
+  sum.py:4
+       3 | for i in range(3):
+  >    4 |     total += x[i]
+  <span class="k">checked</span>  when it crashed, x was [1, 2] (list)
+  <span class="k">checked</span>  when it crashed, total was 3 (int)
+  <span class="k">checked</span>  when it crashed, i was 2 (int)
+  I can only explain this one: the change is yours to make</pre>
+    </div>
+    <button type="button" class="c-b" aria-expanded="true" aria-controls="c-setup"><code><b>unbotch</b> setup <i>experimental</i></code><span>Install what a project needs and this machine lacks.</span></button>
+    <div class="term c-o" id="c-setup">
+      <p class="cap"><span>~/links $ unbotch setup</span><span>real output · Linux</span></p>
+<pre tabindex="0">what links needs, and what this machine has. I only read
+its files; nothing in it runs.
+
+  <span class="e">missing</span>  Go 1.22+   not installed   <span class="d">go.mod</span>
+
+<span class="s">To install, with apt:</span>
+  apt-get update
+  apt-get install -y golang-go</pre>
+    </div>
+    <button type="button" class="c-b" aria-expanded="true" aria-controls="c-doctor"><code><b>unbotch</b> doctor</code><span>Check this machine, no project needed.</span></button>
+    <div class="term c-o" id="c-doctor">
+      <p class="cap"><span>~ $ unbotch doctor</span><span>real output · Linux</span></p>
+<pre tabindex="0"><span class="s">Tools</span>
+  <span class="f">ok</span>        git       2.43.0
+  <span class="f">ok</span>        Node.js   22.24.0
+  <span class="f">ok</span>        Python    3.13.18
+  <span class="f">ok</span>        Java      21.0.13.1
+  <span class="f">ok</span>        Go        1.27.5
+  <span class="f">ok</span>        Docker    29.10.2   running
+
+<span class="s">PATH</span>
+  <span class="f">ok</span>        no tools folder is missing from it
+
+<span class="s">Ports</span>
+  <span class="f">free</span>      3000 5173 5432 8000 8080
+
+All good. Nothing installed is broken.</pre>
+    </div>
+    <button type="button" class="c-b" aria-expanded="true" aria-controls="c-explain"><code><b>unbotch</b> explain "…"</code><span>What an error means, with nothing to run.</span></button>
+    <div class="term c-o" id="c-explain">
+      <p class="cap"><span>~ $ unbotch explain "ModuleNotFoundError: …"</span><span>real output · Linux</span></p>
+<pre tabindex="0"><span class="s">What it means:</span> Python can't find the module "tomlkit"
+  <span class="k">checked</span>  tomlkit isn't in a requirements file
+  <span class="k">unbotch</span>  can do this itself when it runs your program:
+           pip install tomlkit into a virtual environment</pre>
+    </div>
+    <button type="button" class="c-b" aria-expanded="true" aria-controls="c-services"><code><b>unbotch</b> services</code><span>List, stop and start the containers <code>up</code> made.</span></button>
+    <div class="term c-o" id="c-services">
+      <p class="cap"><span>~ $ unbotch services</span><span>real output · Linux</span></p>
+<pre tabindex="0"><span class="d">CONTAINER           IMAGE    STATE   DATA IN</span>
+unbotch-shop-redis  redis:7  exited  unbotch-shop-redis-data
+
+unbotch services logs &lt;name&gt; shows one's log; stop and
+start take names too.</pre>
+    </div>
+    <button type="button" class="c-b" aria-expanded="true" aria-controls="c-learn"><code><b>unbotch</b> --learn app.py</code><span>Beginner mode: a plain line for each new word.</span></button>
+    <div class="term c-o" id="c-learn">
+      <p class="cap"><span>~/shop $ unbotch --learn app.py</span><span>real output · Linux</span></p>
+<pre tabindex="0"><span class="s">Why it failed:</span> the environment variable PORT isn't set
+  <span class="k">checked</span>  PORT is in your .env file, but nothing loaded that file
+
+<span class="s">New to these words?</span>
+  <span class="k">port</span>  a number, like 3000, that a program listens on
+        for connections. Only one program can hold a port
+        at a time.
+  <span class="k">environment variable</span>  a named setting, like DATABASE_URL
+        or PORT, that a program reads when it starts. A .env
+        file keeps them for one project.</pre>
+    </div>
+  </div>
+  </div>
 </section>
 </main>
 
@@ -301,13 +416,15 @@ scoop install unbotch/unbotch</code></pre></td><td class="c"><button type="butto
     <span>MIT licence · v0.9.0</span>
     <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
     <a href="errors/">Errors it knows</a>
-    <a href="https://github.com/pritam-ago/unbotch/issues">Report a missed error</a>
+    <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>
     <a href="limits/">What it can't do yet</a>
     <a href="how-it-works/">How it works</a>
-    <a href="https://github.com/pritam-ago/unbotch">GitHub</a>
+    <a href="releases/">Release notes</a>
+    <a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a>
   </div>
 </footer>
 <p class="vh" id="copied" aria-live="polite"></p>
-<script src="sections.js?v=11"></script>
+<script src="site.js?v=1" data-up=""></script>
+<script src="sections.js?v=12"></script>
 </body>
 </html>

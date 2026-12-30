@@ -21,17 +21,17 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://pritam-ago.github.io/unbotch/og-2026-12-29.png">
 <link rel="preload" href="../fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../style.css?v=12">
+<link rel="stylesheet" href="../style.css?v=13">
 </head>
 <body>
 <header class="w top">
   <a class="logo" href="../">unbotch</a>
-  <nav aria-label="Links"><a href="../errors/">Errors</a><a href="../docs/">Docs</a><a href="https://github.com/pritam-ago/unbotch">GitHub</a></nav>
+  <nav aria-label="Links"><button type="button" class="find" data-find hidden><span>Search<i> docs and errors</i></span><kbd>/</kbd></button><a href="../errors/">Errors</a><a href="../docs/">Docs</a><a href="../releases/">Releases</a><a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a></nav>
 </header>
 <main>
 <article class="doc w has-toc">
   <header class="doc-h">
-    <p class="kicker"><a href="../">unbotch</a> · from <a href="https://github.com/pritam-ago/unbotch/blob/main/docs/adding-a-language.md">docs/adding-a-language.md</a></p>
+    <p class="kicker"><a href="../">unbotch</a> · from <a href="https://github.com/pritam-ago/unbotch/blob/main/docs/adding-a-language.md" target="_blank" rel="noopener">docs/adding-a-language.md</a></p>
     <h1>Adding a language</h1>
   </header>
   <nav class="toc" aria-label="On this page"><span class="lab">on this page</span><a href="#1-detect">1. Detect</a><a href="#2-rules">2. Rules</a><a href="#3-plan">3. plan</a><a href="#4-up">4. up</a><a href="#5-score">5. Score</a><a href="#and-a-try-it-example">And a try-it example</a></nav>
@@ -42,7 +42,7 @@
 <h2 id="1-detect">1. Detect</h2>
 <p><code>LangOfExt</code> maps a file extension to a language, and <code>LangOfCmd</code> maps a command (<code>python</code>, <code>cargo</code>, <code>mvn</code>...) to one. <code>Diagnose</code> in <code>internal/rules/diagnose.go</code> uses that name to pick which rules to ask, in its <code>switch t.Lang</code>. A new language adds a line to each, and its own case in the switch. Until then, the <code>default</code> case lets every language&#x27;s rules have a look.</p>
 <h2 id="2-rules">2. Rules</h2>
-<p><a href="https://github.com/pritam-ago/unbotch/blob/main/CONTRIBUTING.md">CONTRIBUTING</a> walks through one rule from start to finish: the real error text, a test that fails first, the rule, a test that a near miss stays quiet, and its page on the site. A new language puts its rules in its own file, <code>internal/rules/&lt;lang&gt;.go</code>, as one function per group of errors, added to the language&#x27;s case in <code>Diagnose</code>. Its test cases go in <code>more_rules_test.go</code>, with <code>lang</code> set to the new name.</p>
+<p><a href="https://github.com/pritam-ago/unbotch/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">CONTRIBUTING</a> walks through one rule from start to finish: the real error text, a test that fails first, the rule, a test that a near miss stays quiet, and its page on the site. A new language puts its rules in its own file, <code>internal/rules/&lt;lang&gt;.go</code>, as one function per group of errors, added to the language&#x27;s case in <code>Diagnose</code>. Its test cases go in <code>more_rules_test.go</code>, with <code>lang</code> set to the new name.</p>
 <p>Start with the errors a newcomer hits before their code even runs: the tool isn&#x27;t installed, the wrong version, a package not installed, a port taken, a service not running. Those are where checking the machine helps most.</p>
 <h2 id="3-plan">3. plan</h2>
 <p><code>scanDir</code> in <code>internal/plan/scan.go</code> asks each scanner in turn about each folder. A scanner is <code>func(root, dir string) ([]*Part, bool)</code>: it returns the parts it found, and <code>true</code> when the folder is a library (something to build, but nothing to run).</p>
@@ -65,10 +65,12 @@
     <span>MIT licence · v0.9.0</span>
     <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
     <a href="../#install">Install unbotch</a>
-    <a href="https://github.com/pritam-ago/unbotch/issues">Report a missed error</a>
+    <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>
     <a href="../problems/">How it was scored</a>
-    <a href="https://github.com/pritam-ago/unbotch">GitHub</a>
+    <a href="../releases/">Release notes</a>
+    <a href="https://github.com/pritam-ago/unbotch" target="_blank" rel="noopener">GitHub</a>
   </div>
 </footer>
+<script src="../site.js?v=1" data-up="../"></script>
 </body>
 </html>

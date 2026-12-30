@@ -23,10 +23,10 @@
   var heroCode = d.querySelector('#hero-cmd code'), tabs = d.querySelector('.ways-tabs');
   function pick(way) {
     heroCode.innerHTML = WAYS[way].map(function (l) { return '<span class="ln">' + l + '</span>'; }).join('');
-    if (tabs) $$('[data-way]', tabs).forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-way') === way ? 'true' : 'false'); });
+    if (tabs) $$('[data-way]', tabs).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-way') === way ? 'true' : 'false'); });
   }
   if (tabs) {
-    tabs.hidden = false;
+    tabs.parentNode.hidden = false;
     $$('[data-way]', tabs).forEach(function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-way')); }); });
   }
   if (os === 'windows') pick('scoop');
@@ -55,6 +55,32 @@
       else select();
     });
   });
+
+  // ---------- the main commands: a list, and the picked one's output beside it (under it on a phone) ----------
+  var cx = d.getElementById('cx');
+  if (cx) {
+    var cbs = $$('.c-b', cx), narrow = matchMedia('(max-width: 980px)');
+    var pickCmd = function (b, user) {
+      // On a phone a second tap closes it; beside the list there is always one open.
+      var shut = user && narrow.matches && b.getAttribute('aria-expanded') === 'true', y = b.getBoundingClientRect().top;
+      cbs.forEach(function (o) {
+        var on = o === b && !shut;
+        o.setAttribute('aria-expanded', on ? 'true' : 'false');
+        d.getElementById(o.getAttribute('aria-controls')).hidden = !on;
+      });
+      if (user) scrollBy(0, b.getBoundingClientRect().top - y); // one above it closed: keep it under the finger
+    };
+    cx.classList.add('live');
+    pickCmd(cbs[0]);
+    cbs.forEach(function (b, i) {
+      b.addEventListener('click', function () { pickCmd(b, true); });
+      b.addEventListener('keydown', function (e) {
+        var to = e.key === 'ArrowDown' ? cbs[i + 1] : e.key === 'ArrowUp' ? cbs[i - 1] : null;
+        if (to) { e.preventDefault(); to.focus(); if (!narrow.matches) pickCmd(to); }
+      });
+    });
+    narrow.addEventListener('change', function () { if (!cx.querySelector('[aria-expanded="true"]')) pickCmd(cbs[0]); });
+  }
 
   // ---------- the replay ----------
   var box = d.getElementById('replay'), tx = d.getElementById('tx'), again = d.getElementById('again');
