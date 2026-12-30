@@ -9,7 +9,7 @@ What changed in each release of unbotch. The format follows
 
 ### Added
 
-- `unbotch --json <command>` runs a command once, changes nothing, and prints the cause, the line,
+- `unbotch --json <command>` runs a command, applies no fix, and prints the cause, the line,
   what was checked and the fixes as JSON instead of the program's output, with secrets taken out. A
   server that comes up is stopped and reported as listening. `unbotch explain` has `--json` too.
 - A skill for coding agents, [skills/unbotch/SKILL.md](skills/unbotch/SKILL.md): one file that tells

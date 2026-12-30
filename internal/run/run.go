@@ -125,7 +125,9 @@ func execProgram(t *rules.Target, cmd []string, tee bool) *rules.Result {
 	if term.AskParent {
 		c.Stdin = nil // run by unbotch up: stdin carries its answers, not the program's input
 	}
-	if st, err := os.Stdin.Stat(); err == nil && st.Mode().IsRegular() {
+	if st, err := os.Stdin.Stat(); t.Probe && (err != nil || !st.Mode().IsRegular()) {
+		c.Stdin = nil // nobody sees its questions, so nobody can answer them
+	} else if err == nil && st.Mode().IsRegular() {
 		os.Stdin.Seek(0, io.SeekStart) // `unbotch x < input.txt`: replay input on every run
 	}
 	c.Stdout = os.Stdout
@@ -166,9 +168,15 @@ func execProgram(t *rules.Target, cmd []string, tee bool) *rules.Result {
 	done := make(chan struct{})
 	watched := make(chan struct{})
 	var live *checks.Diagnosis
-	var restart bool
+	var restart, limited bool
 	go func() {
-		live, restart = watch(t, c.Process.Pid, &buf, done, os.Stderr, t.Auto && term.IsTTY(os.Stderr), 15*time.Second)
+		if t.Probe {
+			if p := probe(t, c.Process.Pid, &buf, done); p != nil {
+				live, restart, limited, t.SeenPorts = p.live, true, p.limited, p.ports
+			}
+		} else {
+			live, restart = watch(t, c.Process.Pid, &buf, done, os.Stderr, t.Auto && term.IsTTY(os.Stderr), 15*time.Second)
+		}
 		close(watched)
 	}()
 	go func() {
@@ -191,7 +199,7 @@ func execProgram(t *rules.Target, cmd []string, tee bool) *rules.Result {
 	<-watched // nothing from the watcher may appear after the program's end
 	r := rules.Finish(c, err, &buf, false)
 	r.Interrupted = stopped.Load()
-	r.Live, r.Restart = live, restart
+	r.Live, r.Restart, r.Limited = live, restart, limited
 	if crash != "" {
 		if b, err := os.ReadFile(crash); err == nil {
 			var p rules.PyCrash

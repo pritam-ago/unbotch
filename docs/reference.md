@@ -20,7 +20,7 @@ Everything unbotch does, in detail. The [README](../README.md) is the short vers
 
     -y   apply fixes that change only this run (installs still ask)
     -n   only diagnose, and name the fix
-    --json   run once, change nothing, and print the diagnosis as JSON
+    --json   only diagnose, and print it as JSON
     --learn  beginner mode: a plain line for each new word
 
 In a folder with nothing it knows how to run, a bare `unbotch` shows this help
@@ -291,8 +291,8 @@ A shell step works too: in `bash -ec "cd web && npm ci && npm test"`, unbotch lo
 command in turn, so the rules for `npm ci` still apply.
 
 ## --json
-`unbotch --json <command>` is for scripts and coding agents. It runs the command once, like `-n`,
-and prints one JSON object on standard output. The program's own output isn't printed.
+`unbotch --json <command>` is for scripts and coding agents. It runs the command and applies
+no fix, like `-n`, and prints one JSON object on standard output. The program's own output isn't printed.
 
     {
       "unbotch": "0.10.0",
@@ -308,14 +308,17 @@ and prints one JSON object on standard output. The program's own output isn't pr
     }
 
 - **result** is `passed`, `failed`, `listening` or `stopped`. A server that listens for 3 seconds
-  has come up: unbotch stops it, gives its `ports` and exits 0. One that reports a problem and keeps
-  running is stopped too, and is `failed`. Commands that test, build or install are never stopped
-  for listening. `stopped` means something else ended it first.
+  has come up: unbotch stops it, gives its `ports` and exits 0. One that reports a problem and gets
+  no further in 5 seconds is stopped too, and is `failed`. Commands that test, build or install are
+  left to end by themselves. `stopped` means it was cut short: anything still running after 100
+  seconds is stopped, and `note` says so. `--timeout 10m` before the command gives it longer.
 - **confidence** is `known` (a rule knows this error), `likely`, or `unknown`: no rule knows it, and
   the cause only repeats the program's error. When it isn't `known`, `output_tail` has the last 40
   lines. `checked` is what was confirmed on this machine; it can be empty.
+- To find the line of a crash in C or C++, or of a Go map race, unbotch runs the program again, as
+  it does without `--json`.
 - **fixes** are ones unbotch could make; it makes none here. `ask_first` is false only for a fix
-  that changes a single run, and `apply` is then the command for it.
+  that changes a single run, and `apply` then says how to have unbotch make it.
 - Values of secret-looking names in .env files and the environment, passwords in addresses, tokens
   and crashed variables' values are taken out. Paths and other settings stay, so read it before you
   post it anywhere; `unbotch report` is the one made for sharing.

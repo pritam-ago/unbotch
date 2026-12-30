@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/run"
 	"github.com/pritam-ago/unbotch/internal/testkit"
 )
@@ -68,7 +69,7 @@ func TestJSONRun(t *testing.T) {
 			t.Errorf("only a fix that needs no question has a command to apply it: %+v", f)
 		}
 	}
-	if f := r.Diagnosis.Fixes[0]; f.Apply != "unbotch -y busy.py" {
+	if f := r.Diagnosis.Fixes[0]; !strings.Contains(f.Apply, "-y") {
 		t.Errorf("moving to a free port changes this run only, so -y applies it: %+v", f)
 	}
 
@@ -82,6 +83,52 @@ func TestJSONRun(t *testing.T) {
 
 	if _, raw, _ = runJSON(t, dir, "variable.py"); strings.Contains(raw, "opensesame99") {
 		t.Errorf("a variable's value is in the JSON:\n%s", raw)
+	}
+}
+
+// A program that keeps running is stopped only when it's up or stuck, never when it recovers.
+func TestJSONKeepsRunning(t *testing.T) {
+	free, other := testkit.FreePorts(t)
+	dir := testkit.Setup(t, map[string]string{
+		"retry.py":     fmt.Sprintf("import time\nprint('connect ECONNREFUSED 127.0.0.1:%d, trying again', flush=True)\ntime.sleep(3)\nprint('connected', flush=True)\ntime.sleep(4)\n", free),
+		"stuck.py":     fmt.Sprintf("import time\nprint('connect ECONNREFUSED 127.0.0.1:%d', flush=True)\ntime.sleep(60)\n", free),
+		"quiet.py":     "import time\nprint('thinking', flush=True)\ntime.sleep(60)\n",
+		"test_slow.py": fmt.Sprintf("import socket,time,unittest\nclass T(unittest.TestCase):\n    def test_it(self):\n        s=socket.socket()\n        s.bind(('127.0.0.1',%d))\n        s.listen()\n        time.sleep(5)\n        self.assertEqual(1, 2)\n", other),
+	})
+	for _, c := range []struct {
+		args   []string
+		result string
+		exit   int
+	}{
+		{[]string{"retry.py"}, "passed", 0},
+		{[]string{"stuck.py"}, "failed", 1},
+		{[]string{"--timeout", "2s", "quiet.py"}, "stopped", 1},
+		{[]string{checks.Python(), "-m", "unittest"}, "failed", 1},
+	} {
+		r, raw, code := runJSON(t, dir, c.args...)
+		if r.Result != c.result || code != c.exit {
+			t.Errorf("%v: exit %d, want %s\n%s", c.args, code, c.result, raw)
+		}
+		if (r.Note != "") != (c.result == "stopped") {
+			t.Errorf("%v: only running out of time needs a note\n%s", c.args, raw)
+		}
+	}
+}
+
+func TestJSONSecrets(t *testing.T) {
+	long := strings.Repeat("k9", 30)
+	dir := testkit.Setup(t, map[string]string{
+		".env":   "DB_PASS=hunter3hunter3\nREDIS_URL=redis://:redispw99@h:1\nSESSION_DRIVER=database\nAPI_KEY=" + long + "\n",
+		"app.py": "import sys\nprint('login hunter3hunter3 failed at redis://:redispw99@h:1')\nprint('cannot open database file')\nprint('x'*271 + '" + long + "')\nsys.exit(1)\n",
+	})
+	_, raw, _ := runJSON(t, dir, "app.py")
+	for _, secret := range []string{"hunter3", "redispw99", "k9k9"} {
+		if strings.Contains(raw, secret) {
+			t.Errorf("%s is in the JSON:\n%s", secret, raw)
+		}
+	}
+	if !strings.Contains(raw, "cannot open database file") {
+		t.Errorf("an ordinary word went too:\n%s", raw)
 	}
 }
 

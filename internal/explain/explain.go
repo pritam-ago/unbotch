@@ -239,7 +239,7 @@ type JSON struct {
 func ToJSON(r Result) JSON {
 	j := JSON{Known: r.Known}
 	if r.Diagnosis != nil {
-		j.Diagnosis = run.ToJSON(r.Diagnosis, "none")
+		j.Diagnosis = run.ToJSON(r.Diagnosis, false)
 	} else if r.Page != nil {
 		j.Diagnosis = &run.JSONDiagnosis{Confidence: "likely", Cause: r.Page.cause, Try: r.Page.fix}
 	}

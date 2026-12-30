@@ -12,7 +12,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/rules"
 )
 
-// unbotch --json runs a command once, changes nothing, and prints one JSON object in place of the
+// unbotch --json runs a command, applies no fix, and prints one JSON object in place of the
 // program's output: for scripts and coding agents, which would otherwise read the whole log.
 
 // What a run came to, in JSONRun.Result.
@@ -31,6 +31,7 @@ type JSONRun struct {
 	Exit      *int           `json:"exit,omitempty"` // the program's own, when it ended by itself
 	Ports     []int          `json:"ports,omitempty"`
 	Diagnosis *JSONDiagnosis `json:"diagnosis,omitempty"`
+	Note      string         `json:"note,omitempty"`
 	Output    string         `json:"output_tail,omitempty"` // only when the cause isn't known for sure
 }
 
@@ -52,7 +53,7 @@ type JSONFix struct {
 	Fix      string `json:"fix"`
 	AskFirst bool   `json:"ask_first"`       // it changes more than one run, or isn't certain
 	Does     string `json:"does,omitempty"`  // what it does beyond this run
-	Apply    string `json:"apply,omitempty"` // the command that applies it, for one that needs no question
+	Apply    string `json:"apply,omitempty"` // how to have unbotch make it, for one that needs no question
 	Keep     string `json:"keep,omitempty"`  // how to make it permanent
 }
 
@@ -61,9 +62,13 @@ func Unknown(d *checks.Diagnosis) bool {
 	return d.Echo || strings.HasPrefix(d.Cause, "I don't recognise")
 }
 
-// ToJSON turns d into its JSON form, secrets taken out. command is what unbotch was asked to run, or
-// "none" when there is nothing to run again.
-func ToJSON(d *checks.Diagnosis, command string) *JSONDiagnosis {
+// withY is how a fix that changes one run is applied. It names no command: the one that ran may
+// hold a secret, or need other quotes.
+const withY = "run the same command with -y in place of --json"
+
+// ToJSON turns d into its JSON form, secrets taken out. rerun says whether unbotch -y would meet
+// the same error and make its fix.
+func ToJSON(d *checks.Diagnosis, rerun bool) *JSONDiagnosis {
 	clean := secretsOut()
 	all := func(in []string) (out []string) {
 		for _, s := range in {
@@ -87,8 +92,8 @@ func ToJSON(d *checks.Diagnosis, command string) *JSONDiagnosis {
 	}
 	for _, f := range d.Fixes {
 		x := JSONFix{Fix: clean(f.Desc), AskFirst: !f.Auto(), Does: f.Does, Keep: clean(f.Keep)}
-		if f.Auto() && command != "none" {
-			x.Apply = strings.TrimSpace("unbotch -y " + clean(command))
+		if f.Auto() && rerun {
+			x.Apply = withY
 		}
 		j.Fixes = append(j.Fixes, x)
 	}
@@ -103,7 +108,7 @@ func WriteJSON(w io.Writer, v any) {
 	e.Encode(v)
 }
 
-// JSON runs t once and writes what came of it to standard output, with nothing else around it.
+// JSON runs t and writes what came of it to standard output, with nothing else around it.
 // args are the command as it was typed. It returns the exit code: the program's own, 0 for a
 // server that came up.
 func JSON(t *rules.Target, args []string, version string) int {
@@ -113,7 +118,7 @@ func JSON(t *rules.Target, args []string, version string) int {
 		os.Stdout, os.Stderr = null, null // the program's output and unbotch's own words
 		defer null.Close()
 	}
-	j, code := jsonRun(t, command)
+	j, code := jsonRun(t)
 	os.Stdout, os.Stderr = out, errs
 	j.Unbotch, j.Command = version, secretsOut()(command)
 	if command == "" {
@@ -123,7 +128,7 @@ func JSON(t *rules.Target, args []string, version string) int {
 	return code
 }
 
-// quoted joins args as a shell would need them typed.
+// quoted joins args so that a reader sees where each begins and ends.
 func quoted(args []string) string {
 	out := make([]string, len(args))
 	for i, a := range args {
@@ -134,7 +139,7 @@ func quoted(args []string) string {
 	return strings.Join(out, " ")
 }
 
-func jsonRun(t *rules.Target, command string) (JSONRun, int) {
+func jsonRun(t *rules.Target) (JSONRun, int) {
 	t.AllOut, t.Probe = true, true
 	r := runOnce(t)
 	if r.Ok() && quietCrash(t, r) {
@@ -143,7 +148,7 @@ func jsonRun(t *rules.Target, command string) (JSONRun, int) {
 	j := JSONRun{Exit: &r.Exit}
 	var d *checks.Diagnosis
 	switch {
-	case r.Live != nil && (r.Restart || r.Interrupted):
+	case r.Live != nil:
 		d = r.Live
 		// It has stopped, so the whole output is there. The watcher explained one line at a time, and
 		// a later line of the same error ("code: 'ECONNREFUSED'") can say less than the first.
@@ -152,7 +157,13 @@ func jsonRun(t *rules.Target, command string) (JSONRun, int) {
 				d = whole
 			}
 		}
-		j.Exit, j.Ports = nil, t.SeenPorts
+		j.Exit = nil
+		if r.Limited {
+			j.Note = limitNote(t.Limit)
+		}
+	case r.Limited:
+		j.Result, j.Exit, j.Note, j.Output = stopped, nil, limitNote(t.Limit), tailOf(r.Out)
+		return j, 1
 	case r.Restart:
 		j.Result, j.Exit, j.Ports = listening, nil, t.SeenPorts
 		recordGood(t, toolVersions(t.Lang))
@@ -167,16 +178,20 @@ func jsonRun(t *rules.Target, command string) (JSONRun, int) {
 			return j, 0
 		}
 	}
+	rerun := true
 	if d == nil {
 		if shellScript(t.Cmd) != "" {
 			d = diagnoseScript(t, r)
+			rerun = false // -y looks at the whole script, and may not see this command in it
 		}
 		if d == nil || Unknown(d) {
 			d = rules.Diagnose(t, r)
-			addChanges(d, t, r, toolVersions(t.Lang))
+			shown := *r
+			shown.Out = secretsOut()(r.Out) // before a line is cut: half a secret isn't recognised
+			addChanges(d, t, &shown, toolVersions(t.Lang))
 		}
 	}
-	j.Result, j.Diagnosis = failed, ToJSON(d, command)
+	j.Result, j.Diagnosis = failed, ToJSON(d, rerun)
 	if j.Diagnosis.Confidence != "known" {
 		j.Output = tailOf(r.Out)
 	}
@@ -188,7 +203,7 @@ func jsonRun(t *rules.Target, command string) (JSONRun, int) {
 
 // tailOf is the last 40 lines of the output, long lines cut.
 func tailOf(s string) string {
-	lines := strings.Split(strings.TrimSpace(s), "\n")
+	lines := strings.Split(strings.TrimSpace(secretsOut()(s)), "\n") // secrets first: a cut would hide half of one
 	if len(lines) > 40 {
 		lines = lines[len(lines)-40:]
 	}
@@ -197,26 +212,45 @@ func tailOf(s string) string {
 			lines[i] = string(r[:300]) + "..."
 		}
 	}
-	return secretsOut()(strings.Join(lines, "\n"))
+	return strings.Join(lines, "\n")
 }
 
 // authValue is authHeader without its bare "token" and "basic", which are also words in ordinary
 // errors: "Unexpected token something".
 var authValue = regexp.MustCompile(`(?i)\b(Bearer\s+|Authorization["']?\s*[:=]\s*["']?\w+\s+)[\w.~+/=-]{6,}`)
 
+// More names of secrets, for .env files and the environment. PWD alone is the working folder.
+var alsoSecret = regexp.MustCompile(`(?i)PASS|DSN|_PWD|PWD_|DBPWD`)
+
+// Settings whose names look secret and whose values are ordinary words: SESSION_DRIVER=database.
+var (
+	choiceName = regexp.MustCompile(`(?i)_(DRIVER|TYPE|STORE|CONNECTION|LIFETIME|DOMAIN|NAME|PATH|DIR|FILE|HOST|URL|URI|PORT|MODE|METHOD|ALGORITHM|EXPIRY|EXPIRES_IN|DESKTOP|CLASS|SOCK)$`)
+	plainWord  = regexp.MustCompile(`(?i)^(postgres|postgresql|root|admin|user|guest|mysql|mongo|redis|database|cookie|file|array|memcached|password|secret|example|change[-_]?me)$`)
+)
+
+func secretSetting(name, value string) bool {
+	return (secretName.MatchString(name) || alsoSecret.MatchString(name)) && !choiceName.MatchString(name) &&
+		len(value) >= 4 && !harmless.MatchString(value) && !plainWord.MatchString(value)
+}
+
 // secretsOut takes secrets out of what a coding agent will read, since it may send that on. Paths,
 // names and plain settings stay: without them the answer can't be acted on.
 func secretsOut() func(string) string {
-	env := map[string]string{}
+	var vals []string
 	for _, f := range envFiles(".") {
 		for k, v := range checks.ParseEnvFile(f) {
-			if secretName.MatchString(k) {
-				env[k] = v
+			if secretSetting(k, v) {
+				vals = append(vals, v)
 			}
 		}
 	}
+	for _, e := range os.Environ() {
+		if k, v, _ := strings.Cut(e, "="); secretSetting(k, v) && len(v) >= 6 {
+			vals = append(vals, v)
+		}
+	}
 	return func(s string) string {
-		s, _ = redactSecrets(s, env, authValue)
+		s, _ = redactSecrets(s, vals, authValue)
 		return s
 	}
 }

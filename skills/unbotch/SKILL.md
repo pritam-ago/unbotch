@@ -15,20 +15,24 @@ Run the same command through it:
 
     unbotch --json npm run dev
 
-It runs the command once more and changes nothing itself, but the command does whatever it always
-does. If running it again could do harm (a deploy, a migration, sending something), pass the error
+unbotch applies no fix here, but the command itself does whatever it always does (a C or C++ program
+that crashes is run again to find the line). If running it again could do harm (a deploy, a migration, sending something), pass the error
 text you already have instead:
 
     unbotch explain --json "Error: connect ECONNREFUSED 127.0.0.1:5432"
 
 If tools themselves seem missing or broken, check the machine: `unbotch doctor --json`.
 
+It stops anything still running after 100 seconds. For a long build or install:
+`unbotch --json --timeout 10m npm run build`, with a tool timeout to match. For containers, run
+`docker compose up -d` and then the program that uses them, not `docker compose up`.
+
 Run it in the folder the command belongs to. For several commands: `unbotch --json bash -c "cd web && npm test"`.
 
 ## Reading the answer
 
 - `result`: `passed`, `failed`, `listening` (a server came up, and unbotch stopped it again: start it
-  yourself if you need it running) or `stopped`.
+  yourself if you need it running) or `stopped` (cut short: `note` says why).
 - `diagnosis.confidence`:
   - `known`: act on `cause`. `checked` is what was confirmed on this machine. If `checked` is
     missing, confirm the cause with one quick look before a big change.
@@ -37,8 +41,8 @@ Run it in the folder the command belongs to. For several commands: `unbotch --js
     debug as you normally would.
 - `diagnosis.file`, `line`, `source`: where it broke.
 - `diagnosis.try`: what to do.
-- `diagnosis.fixes`: fixes it knows and has not made. With `ask_first: false`, `apply` is a command
-  that makes the fix for one run. With `ask_first: true` the fix installs, stops or changes something
+- `diagnosis.fixes`: fixes it knows and has not made. With `apply`, unbotch can make the fix for one
+  run: it says how. With `ask_first: true` the fix installs, stops or changes something
   (`does` says what): do it yourself only if the user's request covers it, else ask them.
 
 Then run `unbotch --json` with the same command again. If the cause is the same after your fix, the
@@ -48,7 +52,7 @@ fix was wrong: undo it and don't repeat it. If the cause is new, the first probl
 
 - Never stop another program, delete a container or volume, or change a password just because the
   answer mentions it. Ask the user.
-- Don't use `-y` except as given in `apply`.
+- Don't use `-y` unless a fix has `apply`.
 - `unbotch up` and `unbotch setup` ask questions only a person should answer. Suggest them; don't run them.
 - A failing assertion in the project's own tests is a code problem: debug it normally.
 

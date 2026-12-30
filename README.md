@@ -175,7 +175,7 @@ adds a plain line for each word that may be new, like PATH, a port or a lockfile
 
 ## Use it with a coding agent
 
-`unbotch --json <command>` runs a command once, changes nothing, and prints the cause, the line,
+`unbotch --json <command>` runs a command, applies no fix, and prints the cause, the line,
 what it checked and the fix as a few lines of JSON instead of the whole log. unbotch has no AI in
 it: the agent uses it as a tool, and does the fixing under its own permission questions.
 

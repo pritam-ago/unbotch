@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 )
@@ -23,7 +24,8 @@ type Target struct {
 	SeenPorts []int           // where the program listened, as the watcher saw
 	Yes       bool            // -y: safe fixes found while it runs may stop and restart it
 	Tried     map[string]bool // fixes already applied: not worth stopping it again for
-	Probe     bool            // --json: stop it once it listens, or once it reports a problem and keeps running
+	Probe     bool            // --json: stop it once it has shown enough
+	Limit     time.Duration   // under Probe, how long it may run: 0 is the usual limit
 	AllOut    bool            // keep stdout too, whatever the tool: unbotch report, where go test and pytest print failures there
 
 	Runner func(*Target) *Result // tests replace running the program
@@ -40,6 +42,7 @@ type Result struct {
 	Py          *PyCrash
 	Live        *checks.Diagnosis // a problem with a fix, found while it ran
 	Restart     bool              // we stopped it to apply live's fix
+	Limited     bool              // --json stopped it because it ran too long
 	inCode      map[string]bool   // environment variables looked for in the code, and whether they're there
 }
 
