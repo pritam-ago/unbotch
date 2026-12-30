@@ -31,13 +31,35 @@
 <main>
 <article class="doc w has-toc rels">
   <header class="doc-h">
-    <p class="kicker"><a href="../">unbotch</a> · 7 releases</p>
+    <p class="kicker"><a href="../">unbotch</a> · 8 releases</p>
     <h1>Release notes</h1>
   </header>
-  <nav class="toc" aria-label="Releases"><span class="lab">releases</span><a href="#v0-10-0">0.10.0 <small>30 Dec</small></a><a href="#v0-9-0">0.9.0 <small>30 Dec</small></a><a href="#v0-8-0">0.8.0 <small>29 Dec</small></a><a href="#v0-7-0">0.7.0 <small>29 Dec</small></a><a href="#v0-6-0">0.6.0 <small>27 Dec</small></a><a href="#v0-6-0-beta-1">0.6.0-beta.1 <small>24 Dec</small></a><a href="#v0-4-0">0.4.0 <small>23 Dec</small></a></nav>
+  <nav class="toc" aria-label="Releases"><span class="lab">releases</span><a href="#v0-11-0">0.11.0 <small>30 Dec</small></a><a href="#v0-10-0">0.10.0 <small>30 Dec</small></a><a href="#v0-9-0">0.9.0 <small>30 Dec</small></a><a href="#v0-8-0">0.8.0 <small>29 Dec</small></a><a href="#v0-7-0">0.7.0 <small>29 Dec</small></a><a href="#v0-6-0">0.6.0 <small>27 Dec</small></a><a href="#v0-6-0-beta-1">0.6.0-beta.1 <small>24 Dec</small></a><a href="#v0-4-0">0.4.0 <small>23 Dec</small></a></nav>
   <div class="doc-b">
+<section class="release" aria-labelledby="v0-11-0">
+<header><h2 id="v0-11-0">0.11.0</h2><span class="tag fix">Latest</span><p><time datetime="2026-12-30">30 December 2026</time><a href="https://github.com/pritam-ago/unbotch/releases/tag/v0.11.0" target="_blank" rel="noopener">Downloads and checksums</a></p></header>
+<p class="lede">Coding agents and scripts can use unbotch now. There is still no AI in it, and it still runs offline.</p>
+<h3 id="v0-11-0-for-coding-agents-and-scripts">For coding agents and scripts</h3>
+<dl class="defs"><div><dt><code>unbotch --json &lt;command&gt;</code></dt><dd>Runs a command, applies no fix, and prints the cause, the line, what it checked on your machine and the fixes it knows, instead of the whole log.</dd></div><div><dt>It says how sure it is</dt><dd>The answer is <code>known</code>, <code>likely</code> or <code>unknown</code>. When no rule knows the error, it says so and gives the last lines of the output.</dd></div><div><dt>It doesn&#x27;t hang on a server</dt><dd>One that comes up is stopped and reported as listening, and so is one that&#x27;s stuck on a problem. Anything else is stopped after 100 seconds, or later with <code>--timeout 10m</code>.</dd></div><div><dt>Secrets are taken out</dt><dd>Passwords, tokens and keys from <code>.env</code>, the environment and addresses.</dd></div><div><dt><code>unbotch explain --json</code></dt><dd>Does the same for an error you already have.</dd></div><div><dt>A skill file</dt><dd><a href="https://github.com/pritam-ago/unbotch/blob/v0.11.0/skills/unbotch/SKILL.md" target="_blank" rel="noopener">SKILL.md</a>, tells Claude Code, Cursor and other agents when to ask unbotch. <a href="https://github.com/pritam-ago/unbotch#use-it-with-a-coding-agent" target="_blank" rel="noopener">How to add it</a>.</dd></div></dl>
+<h3 id="v0-11-0-changed">Changed</h3>
+<ul><li><code>unbotch -n</code> names the fix it knows. Before, it left it out.</li></ul>
+<h3 id="v0-11-0-fixed">Fixed</h3>
+<ul><li><code>unbotch report</code> takes out a password in an address with no user name, like <code>redis://:password@host</code>, and the values of C and C++ variables it reads with gdb.</li></ul>
+<p>The rules are the same as in 0.10.0, and so are <a href="https://github.com/pritam-ago/unbotch/blob/main/docs/problems.md" target="_blank" rel="noopener">the scores</a>.</p>
+<details class="full"><summary>Every change in 0.11.0 <span>7</span></summary>
+<p>unbotch for coding agents: the diagnosis as JSON, and a skill file that tells an agent when to ask for it.</p>
+<h3 id="v0-11-0-all-added">Added</h3>
+<ul><li><code>unbotch --json &lt;command&gt;</code> runs a command, applies no fix, and prints the cause, the line, what was checked and the fixes as JSON instead of the program&#x27;s output, with secrets taken out. A server that comes up is stopped and reported as listening. <code>unbotch explain</code> has <code>--json</code> too.</li><li>A skill for coding agents, <a href="https://github.com/pritam-ago/unbotch/blob/main/skills/unbotch/SKILL.md" target="_blank" rel="noopener">skills/unbotch/SKILL.md</a>: one file that tells Claude Code, Cursor and others to ask unbotch when a command fails.</li></ul>
+<h3 id="v0-11-0-all-changed">Changed</h3>
+<ul><li><code>-n</code> names the fix it knows, and still doesn&#x27;t apply it.</li></ul>
+<h3 id="v0-11-0-all-fixed">Fixed</h3>
+<ul><li><code>unbotch report</code> takes out a password in an address with no user name, like <code>redis://:password@host</code>, and the values of C and C++ variables it reads with gdb.</li></ul>
+<h3 id="v0-11-0-all-docs-and-website">Docs and website</h3>
+<ul><li>The home page lists languages and services in a table by kind.</li><li>The scores are the current ones, and say what they count. The held-back score is 10 of 28, from before any rule was written for those problems; the 13 of 28 shown before counted three that were answered only after later changes. On the 62 problems with rules, 0.10.0 gets 61. <a href="../problems/">docs/problems.md</a> has the scores of each release.</li><li>The home page counts all 111 errors, and 34 services: a compose file isn&#x27;t one. The README no longer says <code>unbotch up</code> can&#x27;t run C and C++, which it does since 0.10.0.</li></ul>
+</details>
+</section>
 <section class="release" aria-labelledby="v0-10-0">
-<header><h2 id="v0-10-0">0.10.0</h2><span class="tag fix">Latest</span><p><time datetime="2026-12-30">30 December 2026</time><a href="https://github.com/pritam-ago/unbotch/releases/tag/v0.10.0" target="_blank" rel="noopener">Downloads and checksums</a></p></header>
+<header><h2 id="v0-10-0">0.10.0</h2><p><time datetime="2026-12-30">30 December 2026</time><a href="https://github.com/pritam-ago/unbotch/releases/tag/v0.10.0" target="_blank" rel="noopener">Downloads and checksums</a></p></header>
 <p class="lede">Ten more languages, 20 more services, and well over 200 more errors, most of them found by running 449 public projects. unbotch still asks before it installs or creates anything.</p>
 <h3 id="v0-10-0-more-languages">More languages</h3>
 <ul><li><strong>Elixir, Dart and Flutter, Scala, Swift, Clojure, Haskell, Zig, Perl, Lua and R.</strong> unbotch runs their files, explains their usual errors, plans their projects and starts them with <code>unbotch up</code>.</li><li><strong>C and C++ projects start with <code>unbotch up</code></strong> too: CMake, Meson, autotools and makefiles.</li></ul>
@@ -192,7 +214,7 @@
 </main>
 <footer class="foot">
   <div class="w">
-    <span>MIT licence · v0.10.0</span>
+    <span>MIT licence · v0.11.0</span>
     <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
     <a href="../#install">Install unbotch</a>
     <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>

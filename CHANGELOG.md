@@ -7,6 +7,10 @@ What changed in each release of unbotch. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-30
+
+unbotch for coding agents: the diagnosis as JSON, and a skill file that tells an agent when to ask for it.
+
 ### Added
 
 - `unbotch --json <command>` runs a command, applies no fix, and prints the cause, the line,
@@ -18,6 +22,11 @@ What changed in each release of unbotch. The format follows
 ### Changed
 
 - `-n` names the fix it knows, and still doesn't apply it.
+
+### Fixed
+
+- `unbotch report` takes out a password in an address with no user name, like `redis://:password@host`,
+  and the values of C and C++ variables it reads with gdb.
 
 ### Docs and website
 
@@ -525,7 +534,8 @@ The first public release.
 - `unbotch up`: starts every part of a project, in order.
 - Windows support: questions in a real console, working colours, Ctrl+C with npm.
 
-[Unreleased]: https://github.com/pritam-ago/unbotch/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/pritam-ago/unbotch/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/pritam-ago/unbotch/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/pritam-ago/unbotch/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/pritam-ago/unbotch/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/pritam-ago/unbotch/compare/v0.7.0...v0.8.0
