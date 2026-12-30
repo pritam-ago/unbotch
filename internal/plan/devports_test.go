@@ -18,6 +18,9 @@ func TestDevServerPorts(t *testing.T) {
 		{"astro 2", map[string]string{"package.json": `{"name":"a","scripts":{"dev":"astro dev"},"dependencies":{"astro":"^2.7.0"}}`}, 3000},
 		{"astro 7", map[string]string{"package.json": `{"name":"a","scripts":{"dev":"astro dev"},"dependencies":{"astro":"^7.1.0"}}`}, 4321},
 		{"wrangler", map[string]string{"package.json": `{"name":"a","scripts":{"dev":"wrangler dev"},"devDependencies":{"wrangler":"4","vite":"8"}}`}, 8787},
+		{"expo", map[string]string{"package.json": `{"name":"a","scripts":{"start":"expo start"},"dependencies":{"expo":"54"}}`, ".env": "PORT=5000\n"}, 8081},
+		{"react native", map[string]string{"package.json": `{"name":"a","scripts":{"start":"react-native start"},"dependencies":{"react-native":"0.82"}}`}, 8081},
+		{"expo with a port", map[string]string{"package.json": `{"name":"a","scripts":{"start":"expo start --port 8090"},"dependencies":{"expo":"54"}}`}, 8090},
 	} {
 		pl := ScanProject(testkit.Setup(t, c.files))
 		if len(pl.Parts) != 1 || pl.Parts[0].Port != c.want {

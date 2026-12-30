@@ -82,6 +82,9 @@ var devServer = regexp.MustCompile(`(?:^|[\s&;|(])(?:vite(?:\s+(?:dev|serve)\b|\
 // notAProgram matches a dev script that only rebuilds a library or runs a database tool.
 var notAProgram = regexp.MustCompile(`^\s*(?:(?:vite|vp|rollup|tsup|tsdown|tsc|unbuild|babel|swc|esbuild|microbundle)\b[^&|;]*(?:--watch|\s-w)\b[^&|;]*|prisma\s+(?:migrate|generate|studio|db)\b[^&|;]*)$`)
 
+// metro is React Native's bundler, which Expo starts too. It doesn't read PORT.
+const metro = "Metro"
+
 // scriptServer is the framework whose dev server a script runs, when the port can only be its
 // default or a flag: these don't take it from the project's own code.
 func scriptServer(script string) (d struct {
@@ -91,7 +94,7 @@ func scriptServer(script string) (d struct {
 	for _, s := range []struct {
 		re, name string
 		port     int
-	}{{`next\s+dev`, "Next.js", 3000}, {`nux[ti]\s+dev`, "Nuxt", 3000}, {`astro\s+dev`, "Astro", 4321}, {`gatsby\s+develop`, "Gatsby", 8000}, {`wrangler\s+dev`, "Wrangler", 8787}, {`wrangler\s+pages\s+dev`, "Wrangler Pages", 8788}} {
+	}{{`next\s+dev`, "Next.js", 3000}, {`nux[ti]\s+dev`, "Nuxt", 3000}, {`astro\s+dev`, "Astro", 4321}, {`gatsby\s+develop`, "Gatsby", 8000}, {`wrangler\s+dev`, "Wrangler", 8787}, {`wrangler\s+pages\s+dev`, "Wrangler Pages", 8788}, {`expo\s+start`, metro, 8081}, {`react-native\s+start`, metro, 8081}} {
 		if regexp.MustCompile(`(?:^|[\s&;|])`+s.re+`\b`).MatchString(script) && !strings.Contains(script, "concurrently") {
 			d.name, d.port = s.name, s.port
 		}
@@ -202,7 +205,7 @@ func scanNode(root, dir string) ([]*Part, bool) {
 	} else if n, why := vitePortFor(root, dir, pkg.Scripts[p.script]); n > 0 {
 		p.Port = n
 		p.guess("port", why)
-	} else if n, why := envPort(root, dir); n > 0 {
+	} else if n, why := envPort(root, dir); n > 0 && scriptServer(pkg.Scripts[p.script]).name != metro {
 		p.Port = n
 		p.guess("port", why)
 	} else if d := scriptServer(pkg.Scripts[p.script]); d.port > 0 {

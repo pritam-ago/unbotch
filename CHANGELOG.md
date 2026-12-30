@@ -63,7 +63,8 @@ What changed in each release of unbotch. The format follows
 - `unbotch up` stops tests that take over a minute and starts the app: some projects' tests held it back
   for five minutes or more.
 - The port of React Router and Remix apps comes from Vite's config, Astro 1 and 2 use 3000, and Wrangler
-  uses 8787.
+  uses 8787. Expo and React Native apps have Metro's 8081.
+- Sample apps in a Perl module's tests were planned as programs.
 - `unbotch plan` builds a Maven module together with the project's modules it needs, and no longer
   calls a library for Spring Boot apps an app.
 - A Spring Boot app that failed to start while Maven ended with exit 0 is explained, and `unbotch up`
