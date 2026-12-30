@@ -305,7 +305,7 @@ def covers(label, groups):
     for name, items in groups:
         lis = "".join(f'<li><svg aria-hidden="true"><use href="icons.svg#{icon}"/></svg><span>{esc(n)}</span></li>' for n, icon in items)
         rows += f'    <div class="r"><h3>{esc(name)}</h3><ul>{lis}</ul></div>\n'
-    return f'    <h2>{label} <b>{sum(len(items) for _, items in groups)}</b></h2>\n{rows}'
+    return f'    <h2>{label} <b>{sum(not n.startswith('+') for _, items in groups for n, _ in items)}</b></h2>\n{rows}'
 
 
 def put(page, name, block):
@@ -317,6 +317,7 @@ def put(page, name, block):
 home = os.path.join(repo, "site/index.html")
 page = open(home, encoding="utf-8").read()
 page = put(page, "errors-chart", chart)
+page = put(page, "errors-count", f"<!-- errors-count:start -->{len(E)}<!-- errors-count:end -->")
 page = put(page, "covers", "<!-- covers:start -->\n" + covers("Reads errors from", READS) + covers("Starts for you", STARTS) + "<!-- covers:end -->")
 with open(home, "w", encoding="utf-8") as f:
     f.write(docs.new_tab(page))

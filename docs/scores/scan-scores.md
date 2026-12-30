@@ -149,6 +149,9 @@ own process.
 | Set E, .NET, scanned once | **unseen** | **0 of 10** |
 | Set F, mixed, scanned once | **unseen** | **1 of 6** |
 
+Sets A and B together are the README's 13 of 30, and sets C to F its 6 of 36. Counting only the Ruby,
+PHP and .NET projects of C to F, it's 4 of 22. All were unseen when scored; none is any more.
+
 ## Unseen set C: larger projects, chosen before scanning
 
 Picked and committed on 2026-12-29, after the fixes for 0.9 and before any of them was cloned

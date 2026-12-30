@@ -10,6 +10,12 @@ What changed in each release of unbotch. The format follows
 ### Docs and website
 
 - The home page lists languages and services in a table by kind.
+- The scores are the current ones, and say what they count. The held-back score is 10 of 28, from before
+  any rule was written for those problems; the 13 of 28 shown before counted three that were
+  answered only after later changes. On the 62 problems with rules, 0.10.0 gets 61.
+  [docs/problems.md](docs/problems.md) has the scores of each release.
+- The home page counts all 111 errors, and 34 services: a compose file isn't one. The README no longer
+  says `unbotch up` can't run C and C++, which it does since 0.10.0.
 
 ## [0.10.0] - 2026-12-30
 

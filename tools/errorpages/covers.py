@@ -1,6 +1,7 @@
 # The home page's table of languages and services, in rows by kind. To add one, add a line to its
 # kind: its name and its mark, the id of a <symbol> in site/icons.svg ("any" is a plain square,
 # when it has none). The rows wrap, so they can keep growing.
+# A name that starts with "+" is shown but not counted: it isn't a service of its own.
 # Rebuild with python3 tools/errorpages/build.py .
 READS = [
     ("Scripting", [
@@ -73,6 +74,6 @@ STARTS = [
         ("Temporal", "temporal"),
         ("Mailpit", "mail"),
         ("Gotenberg", "page"),
-        ("Compose files", "docker"),
+        ("+ your compose file", "docker"),
     ]),
 ]

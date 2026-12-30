@@ -20,11 +20,25 @@ setup to fix it, asking first), **EXPLAIN** (it can say the cause; the change is
 **Work on / held back.** A random 70 are worked on; 30 are held back to score once, untouched.
 The split was made with a fixed seed (20261223) and committed before any work on them.
 
-**No longer held back in full.** The held-back score, 13 of 28 fixed or explained and 3 wrong, was
-taken before any rule was written for them. Since then 6, 14, 22, 69, 72, 84 and 97 have had rules or fixes that
-cover them, so a higher score on this set now doesn't show how unbotch does on a problem it hasn't
-seen. A new set will be drawn for that.
+**No longer held back in full.** The held-back score, 10 of 28 fixed or explained and 3 wrong, was
+taken on 2026-12-23, before any rule was written for them. Since then 6, 9, 14, 22, 44, 69, 72, 84, 86 and
+97 have had rules or fixes that cover them, so a higher score on this set now doesn't show how unbotch
+does on a problem it hasn't seen. A new set will be drawn for that.
 
+**The scores, by release.** Fixed or explained, from the `break` job in CI, on Windows. Of the first 100, 10 can't
+be scored there: they need a browser, the network or another Node.js, or don't fail on that machine.
+Problems 101 to 130 were added later and aren't in this table; 0.10.0 explains all 30.
+
+| Version | Rules written for them (62) | Held back (28) |
+|---|---|---|
+| First scoring, 2026-12-23 | 51, wrong 1 | **10, wrong 3** |
+| 0.6.0 | 51, wrong 1 | 11, wrong 3 |
+| 0.7.0 | 52, wrong 1 | 12, wrong 3 |
+| 0.8.0 | 60, wrong 1 | 14, wrong 3 |
+| 0.9.0 | 61, wrong 0 | 18, wrong 0 |
+| 0.10.0 | 61, wrong 0 | 20, wrong 0 |
+
+Only the 10 is a score on problems it hadn't seen.
 **What "explained" means.** The answer had at least one word a right answer needs. It's a check a
 program can make, not a person's judgement. Most problems replay the error text, which tests that
 unbotch recognises it, not that it checks the machine well.

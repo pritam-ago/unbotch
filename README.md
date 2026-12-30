@@ -233,9 +233,9 @@ an error, it shows the first error line, and what changed since the program last
 worked (packages, tool versions, .env names, commits), as facts, not a guess.
 
 How often is it right? On [100 common setup problems](docs/problems.md): of 62 its
-rules were written for, it fixed or explained 59, and was wrong once. Of 28 held
-back, scored before any rule was written for them, it fixed or explained only 13,
-and was wrong 3 times. Three of those have rules now, so that set no longer shows
+rules were written for, 0.10.0 fixes or explains 61, and is wrong on none. 28 were held
+back and scored before any rule was written for them: it fixed or explained only 10,
+and was wrong 3 times. Ten of those get a better answer now, so that set no longer shows
 how it does on problems it hasn't seen. Some problems were caused for real; most
 replay the real error text, and "explained" means the answer had a word a right
 answer needs, not that a person judged it.
@@ -252,11 +252,11 @@ answer needs, not that a person judged it.
   you can do. A command it suggests that could replace one carries a warning
   saying what would be lost. When it ends, it stops what it started and nothing
   else.
-- Run C, C++ or Deno parts with `unbotch up`, or a language that isn't in the table above.
+- Run Deno parts with `unbotch up`, or a language that isn't in the table above.
 - Always read a project right: on 30 public projects it had never seen, its plan
   was fully right for 13. With 30 projects, the true rate could be anywhere from
-  27% to 61%. On 36 harder ones (larger, or in Ruby, PHP and
-  .NET) it was fully right for 6, before the fixes that followed.
+  27% to 61%. On 36 harder ones (10 larger, 10 in Ruby and PHP, 10 in
+  .NET, 6 mixed) it was fully right for 6, before the fixes that followed.
 - Notice a wrong answer, or recognise every error. It never edits your code.
 
 ## How it works
