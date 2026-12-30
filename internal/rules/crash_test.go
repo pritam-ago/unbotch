@@ -105,6 +105,7 @@ func TestRealCauseStillFound(t *testing.T) {
 	}{
 		{"in the crash", "node:events:497\n      throw er; // Unhandled 'error' event\n      ^\n\nError: connect ECONNREFUSED 127.0.0.1:19\n    at x (node:net:1:1)\n\nNode.js v22.1.0\n", "couldn't connect to 127.0.0.1:19", false},
 		{"npm adds lines after it", "/app/a.js:1\nx\n^\n\nError: connect ECONNREFUSED 127.0.0.1:19\n\nNode.js v22.1.0\nnpm error Lifecycle script `start` failed\nnpm error code 1\n", "couldn't connect to 127.0.0.1:19", false},
+		{"nodemon adds a line after it", "node:internal/process/promises:394\n      triggerUncaughtException(err, true);\n      ^\n\nAggregateError [ECONNREFUSED]: \n    at x (node:net:1:1) {\n  [errors]: [\n    Error: connect ECONNREFUSED ::1:19\n    Error: connect ECONNREFUSED 127.0.0.1:19\n  ]\n}\n\nNode.js v24.0.0\n[nodemon] app crashed - waiting for file changes before starting...\n", "couldn't connect to ::1:19", false},
 		{"it ends itself on it", "starting\nDB_ADDR_X is not set\n", "DB_ADDR_X isn't set", false},
 		{"another error after it", "DB_ADDR_X is not set\nError: startup failed\n", "DB_ADDR_X isn't set", true},
 	} {

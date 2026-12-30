@@ -2,7 +2,9 @@ package run
 
 import (
 	"net"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -75,9 +77,14 @@ func TestOwnPorts(t *testing.T) {
 	p := l.Addr().(*net.TCPAddr).Port
 	l.Close()
 	other := testkit.Busy(t) // this test process listens here: it isn't part of the program's tree
-	grand := "import socket,sys,time\ns=socket.socket()\ns.bind(('127.0.0.1',int(sys.argv[1])))\ns.listen()\ntime.sleep(30)\n"
-	c := testkit.StartPy(t, "import subprocess,sys\nsubprocess.run([sys.executable,'-c',sys.argv[1],sys.argv[2]])\n", grand, strconv.Itoa(p))
-	for i := 0; i < 100 && !checks.Listening("127.0.0.1:"+strconv.Itoa(p)); i++ {
+	ready := filepath.Join(t.TempDir(), "ready")
+	// It holds the port twice, and on IPv6 too where there is one: that is still one port.
+	grand := "import socket,sys,time\ns=socket.socket()\ns.bind(('127.0.0.1',int(sys.argv[1])))\ns.listen()\nd=s.dup()\ntry:\n v=socket.socket(socket.AF_INET6)\n v.bind(('::1',int(sys.argv[1])))\n v.listen()\nexcept OSError:\n pass\nopen(sys.argv[2],'w').close()\ntime.sleep(30)\n"
+	c := testkit.StartPy(t, "import subprocess,sys\nsubprocess.run([sys.executable,'-c',*sys.argv[1:]])\n", grand, strconv.Itoa(p), ready)
+	for i := 0; i < 100; i++ {
+		if _, err := os.Stat(ready); err == nil {
+			break
+		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	if got := ownPorts(c.Process.Pid); len(got) != 1 || got[0] != p {

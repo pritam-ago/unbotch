@@ -7,6 +7,11 @@ What changed in each release of unbotch. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `--json` lists a port once when the server holds it for both IPv4 and IPv6.
+- A crash under nodemon is told as the known cause, not as a likely one.
+
 ### Docs and website
 
 - The website is at [unbotch.dev](https://unbotch.dev/). Links to the old address go to the new one.

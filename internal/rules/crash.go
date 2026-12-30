@@ -22,7 +22,7 @@ var (
 	goHead    = regexp.MustCompile(`(?m)^(?:panic: |fatal error: )`)
 	javaHead  = regexp.MustCompile(`(?m)^Exception in thread "[^"]*" `)
 	rustHead  = regexp.MustCompile(`(?m)^thread '[^']*'(?: \(\d+\))? panicked at `)
-	wrapperRe = regexp.MustCompile(`^(?:npm (?:error|ERR!|notice)|error Command failed|info Visit |\s*ELIFECYCLE|make: \*\*\*|exit status \d+|error: script ".*" exited)`)
+	wrapperRe = regexp.MustCompile(`^(?:\[nodemon\] app crashed|npm (?:error|ERR!|notice)|error Command failed|info Visit |\s*ELIFECYCLE|make: \*\*\*|exit status \d+|error: script ".*" exited)`)
 )
 
 // carriesOn is a line whose own words say the program copes and goes on.

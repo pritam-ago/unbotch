@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -187,8 +187,8 @@ func ownPorts(root int) []int {
 			}
 		}
 	}
-	sort.Ints(ports)
-	return ports
+	slices.Sort(ports)
+	return slices.Compact(ports) // a server often holds its port twice, for IPv4 and IPv6
 }
 
 // netstatPorts reads `netstat -ano`. A listening socket has a foreign port of 0.
