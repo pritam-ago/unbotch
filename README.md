@@ -5,7 +5,7 @@ in one line and fixes the setup. No LLM inside, nothing sent anywhere.
 
 ![unbotch up on a project with no .env: it offers to create one, installs both parts, starts the server, then the client](docs/demo.gif)
 
-**[Website](https://pritam-ago.github.io/unbotch/)** · ![tests](https://github.com/pritam-ago/unbotch/actions/workflows/test.yml/badge.svg) · [![release](https://img.shields.io/github/v/release/pritam-ago/unbotch)](https://github.com/pritam-ago/unbotch/releases/latest)
+**[Website](https://unbotch.dev/)** · ![tests](https://github.com/pritam-ago/unbotch/actions/workflows/test.yml/badge.svg) · [![release](https://img.shields.io/github/v/release/pritam-ago/unbotch)](https://github.com/pritam-ago/unbotch/releases/latest)
 
 When something breaks, it checks before it says why. Here another program holds the port
 (real output, Windows):

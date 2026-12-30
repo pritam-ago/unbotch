@@ -21,6 +21,7 @@ What changed in each release of unbotch. The format follows
 
 ### Docs and website
 
+- The website is at [unbotch.dev](https://unbotch.dev/). Links to the old address go to the new one.
 - The home page lists languages and services in a table by kind.
 - The scores are the current ones, and say what they count. The held-back score is 10 of 28, from before
   any rule was written for those problems; the 13 of 28 shown before counted three that were

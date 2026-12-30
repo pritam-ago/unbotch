@@ -18,7 +18,7 @@ import (
 )
 
 // SiteErrors is where the error pages are.
-const SiteErrors = "https://pritam-ago.github.io/unbotch/errors/"
+const SiteErrors = "https://unbotch.dev/errors/"
 
 type page struct {
 	n          int

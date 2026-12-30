@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://pritam-ago.github.io/unbotch/sitemap.xml
+Sitemap: https://unbotch.dev/sitemap.xml

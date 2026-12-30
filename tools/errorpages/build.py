@@ -13,7 +13,7 @@ from covers import READS, STARTS
 import docs
 
 repo = sys.argv[1]
-BASE = "https://pritam-ago.github.io/unbotch/"
+BASE = "https://unbotch.dev/"
 FIXED = {n for n, e in E.items() if e["does"].startswith("Fixes it")}
 # Which break-test cases cause the failure for real; the rest replay its error text.
 REAL = {int(m.group(1)) for m in re.finditer(r"\{n: (\d+), real: true", open(os.path.join(repo, "break_test.go"), encoding="utf-8").read())}

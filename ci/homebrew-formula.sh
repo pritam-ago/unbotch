@@ -21,7 +21,7 @@ cat <<RUBY
 # Written by unbotch's release workflow (ci/homebrew-formula.sh). Edits here are overwritten.
 class Unbotch < Formula
   desc "Runs your project; when it fails, finds why, checks your machine, fixes the setup"
-  homepage "https://pritam-ago.github.io/unbotch/"
+  homepage "https://unbotch.dev/"
   version "${tag#v}"
   license "MIT"
 

@@ -162,7 +162,7 @@ error text and say where it came from (tool and version).
 ### 6. Its page on the site
 
 Every problem in [docs/problems.md](docs/problems.md) that unbotch fixes or explains has
-a page under [site/errors/](https://pritam-ago.github.io/unbotch/errors/), so people who
+a page under [site/errors/](https://unbotch.dev/errors/), so people who
 search the error text find the fix. If your rule makes a problem score `FIXED` or
 `EXPLAINED` in the break test, add its entry to `tools/errorpages/errors.py`: the cause,
 the fix by hand, and what unbotch does, in plain words. Say only what the score shows.

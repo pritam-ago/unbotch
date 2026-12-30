@@ -73,7 +73,7 @@ jobs:
           | Linux (most PCs) | [linux-amd64]($b-linux-amd64.tar.gz) |
           | Linux on ARM | [linux-arm64]($b-linux-arm64.tar.gz) |
 
-          It's a terminal tool, so don't double-click it. Unpack the download, open a terminal in that folder and run \`.\\unbotch -v\` on Windows, or \`./unbotch -v\` on Mac and Linux. If macOS blocks it, go to System Settings › Privacy & Security, click Open Anyway, then run it again. Full steps, and how to put it on your PATH: [Install](https://pritam-ago.github.io/unbotch/#install).
+          It's a terminal tool, so don't double-click it. Unpack the download, open a terminal in that folder and run \`.\\unbotch -v\` on Windows, or \`./unbotch -v\` on Mac and Linux. If macOS blocks it, go to System Settings › Privacy & Security, click Open Anyway, then run it again. Full steps, and how to put it on your PATH: [Install](https://unbotch.dev/#install).
 
           EOF
           if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then cat "docs/releases/$GITHUB_REF_NAME.md" >> notes.md; echo >> notes.md; fi
