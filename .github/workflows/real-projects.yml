@@ -7,6 +7,9 @@ on:
       list:
         description: "The project list: repository and commit, one per line"
         default: ci/real-projects.txt
+      script:
+        description: "ci/try-project.sh scores unbotch up; ci/try-wide.sh looks for errors it doesn't know"
+        default: ci/try-project.sh
 permissions:
   contents: read
 jobs:
@@ -29,6 +32,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 14 # leaves room for the tests and the site, which share the account's 20
       matrix:
         project: ${{ fromJSON(needs.list.outputs.projects) }}
     steps:
@@ -46,7 +50,8 @@ jobs:
       - name: unbotch up, answering yes
         env:
           PROJECT: ${{ matrix.project }}
-        run: bash ci/try-project.sh
+          SCRIPT: ${{ inputs.script }}
+        run: bash "$SCRIPT"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
