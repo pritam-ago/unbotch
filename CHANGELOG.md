@@ -15,6 +15,7 @@ What changed in each release of unbotch. The format follows
 ### Docs and website
 
 - The website is at [unbotch.dev](https://unbotch.dev/). Links to the old address go to the new one.
+- The home page shows the newest version, and the scores include 0.11.0's.
 
 ## [0.11.0] - 2026-12-30
 

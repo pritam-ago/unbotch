@@ -319,6 +319,11 @@ page = open(home, encoding="utf-8").read()
 page = put(page, "errors-chart", chart)
 page = put(page, "errors-count", f"<!-- errors-count:start -->{len(E)}<!-- errors-count:end -->")
 page = put(page, "covers", "<!-- covers:start -->\n" + covers("Reads errors from", READS) + covers("Starts for you", STARTS) + "<!-- covers:end -->")
+for name in ("version", "footer-version"):
+    page = put(page, name, f"<!-- {name}:start -->v{VERSION}<!-- {name}:end -->")
+# The line above the title says what the newest release brings, so it's written by hand for each one.
+if f'<p class="rel"><a href="releases/"><b>v{VERSION}</b>' not in page:
+    sys.exit(f"site/index.html: the line above the title isn't about {VERSION}. Say what's new in it.")
 with open(home, "w", encoding="utf-8") as f:
     f.write(docs.new_tab(page))
 

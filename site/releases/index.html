@@ -46,7 +46,7 @@
 <h3 id="v0-11-0-fixed">Fixed</h3>
 <ul><li><code>unbotch report</code> takes out a password in an address with no user name, like <code>redis://:password@host</code>, and the values of C and C++ variables it reads with gdb.</li></ul>
 <p>The rules are the same as in 0.10.0, and so are <a href="https://github.com/pritam-ago/unbotch/blob/main/docs/problems.md" target="_blank" rel="noopener">the scores</a>.</p>
-<details class="full"><summary>Every change in 0.11.0 <span>8</span></summary>
+<details class="full"><summary>Every change in 0.11.0 <span>7</span></summary>
 <p>unbotch for coding agents: the diagnosis as JSON, and a skill file that tells an agent when to ask for it.</p>
 <h3 id="v0-11-0-all-added">Added</h3>
 <ul><li><code>unbotch --json &lt;command&gt;</code> runs a command, applies no fix, and prints the cause, the line, what was checked and the fixes as JSON instead of the program&#x27;s output, with secrets taken out. A server that comes up is stopped and reported as listening. <code>unbotch explain</code> has <code>--json</code> too.</li><li>A skill for coding agents, <a href="https://github.com/pritam-ago/unbotch/blob/main/skills/unbotch/SKILL.md" target="_blank" rel="noopener">skills/unbotch/SKILL.md</a>: one file that tells Claude Code, Cursor and others to ask unbotch when a command fails.</li></ul>
@@ -55,7 +55,7 @@
 <h3 id="v0-11-0-all-fixed">Fixed</h3>
 <ul><li><code>unbotch report</code> takes out a password in an address with no user name, like <code>redis://:password@host</code>, and the values of C and C++ variables it reads with gdb.</li></ul>
 <h3 id="v0-11-0-all-docs-and-website">Docs and website</h3>
-<ul><li>The website is at <a href="https://unbotch.dev/">unbotch.dev</a>. Links to the old address go to the new one.</li><li>The home page lists languages and services in a table by kind.</li><li>The scores are the current ones, and say what they count. The held-back score is 10 of 28, from before any rule was written for those problems; the 13 of 28 shown before counted three that were answered only after later changes. On the 62 problems with rules, 0.10.0 gets 61. <a href="../problems/">docs/problems.md</a> has the scores of each release.</li><li>The home page counts all 111 errors, and 34 services: a compose file isn&#x27;t one. The README no longer says <code>unbotch up</code> can&#x27;t run C and C++, which it does since 0.10.0.</li></ul>
+<ul><li>The home page lists languages and services in a table by kind.</li><li>The scores are the current ones, and say what they count. The held-back score is 10 of 28, from before any rule was written for those problems; the 13 of 28 shown before counted three that were answered only after later changes. On the 62 problems with rules, 0.10.0 gets 61. <a href="../problems/">docs/problems.md</a> has the scores of each release.</li><li>The home page counts all 111 errors, and 34 services: a compose file isn&#x27;t one. The README no longer says <code>unbotch up</code> can&#x27;t run C and C++, which it does since 0.10.0.</li></ul>
 </details>
 </section>
 <section class="release" aria-labelledby="v0-10-0">

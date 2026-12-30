@@ -245,7 +245,7 @@ an error, it shows the first error line, and what changed since the program last
 worked (packages, tool versions, .env names, commits), as facts, not a guess.
 
 How often is it right? On [100 common setup problems](docs/problems.md): of 62 its
-rules were written for, 0.10.0 fixes or explains 61, and is wrong on none. 28 were held
+rules were written for, 0.11.0 fixes or explains 61, and is wrong on none. 28 were held
 back and scored before any rule was written for them: it fixed or explained only 10,
 and was wrong 3 times. Ten of those get a better answer now, so that set no longer shows
 how it does on problems it hasn't seen. Some problems were caused for real; most

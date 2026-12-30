@@ -27,7 +27,7 @@ does on a problem it hasn't seen. A new set will be drawn for that.
 
 **The scores, by release.** Fixed or explained, from the `break` job in CI, on Windows. Of the first 100, 10 can't
 be scored there: they need a browser, the network or another Node.js, or don't fail on that machine.
-Problems 101 to 130 were added later and aren't in this table; 0.10.0 explains all 30.
+Problems 101 to 130 were added later and aren't in this table; 0.11.0 explains all 30.
 
 | Version | Rules written for them (62) | Held back (28) |
 |---|---|---|
@@ -37,6 +37,7 @@ Problems 101 to 130 were added later and aren't in this table; 0.10.0 explains a
 | 0.8.0 | 60, wrong 1 | 14, wrong 3 |
 | 0.9.0 | 61, wrong 0 | 18, wrong 0 |
 | 0.10.0 | 61, wrong 0 | 20, wrong 0 |
+| 0.11.0 | 61, wrong 0 | 20, wrong 0 |
 
 Only the 10 is a score on problems it hadn't seen.
 
