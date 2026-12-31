@@ -109,7 +109,7 @@ button { font: inherit; cursor: pointer; }
 
 /* Footer */
 .foot { background: var(--term); color: var(--t-dim); font-size: 15px; }
-.foot .w { display: flex; flex-wrap: wrap; gap: 4px 26px; padding-top: 26px; padding-bottom: 26px; }
+.foot .w { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-top: 26px; padding-bottom: 26px; }
 .foot a { color: var(--t-ink); padding: 6px 0; }
 .foot span { padding: 6px 0; }
 .foot a:hover { color: var(--t-err); }
