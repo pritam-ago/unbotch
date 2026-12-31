@@ -26,7 +26,7 @@
 <meta name="twitter:image" content="https://unbotch.dev/og-2026-12-30.png">
 <link rel="preload" href="fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <header class="w top">
@@ -51,6 +51,7 @@
   </div>
   <figure class="hero-r panel" aria-labelledby="score-h">
     <figcaption><b id="score-h">How often it was right</b><span>out of each set, higher is better</span></figcaption>
+    <p class="plain">Fixes or explains <b>61 of the 62</b> setup problems it was built for. Of 28 it had never seen, it got <b>10</b>.</p>
     <table class="chart">
       <tr><th scope="row">Setup problems its rules were written for<small>fixed or explained by 0.11.0 · never wrong</small></th><td><div class="bar"><i style="width:98.4%"></i></div></td><td class="v"><b>61</b> of 62</td></tr>
       <tr><th scope="row">Held back, scored before any rule for them<small>fixed or explained · wrong 3 times</small></th><td><div class="bar"><i style="width:35.7%"></i></div></td><td class="v"><b>10</b> of 28</td></tr>
@@ -195,7 +196,7 @@ At app/settings.py:4: DATABASE_URL = os.environ["DATABASE_URL"]
     </div>
   </article>
 
-  <h3 class="pair-h" id="no-project">With nothing to run. <span>Two commands that need no project.</span></h3>
+  <h3 class="pair-h" id="no-project">No project? <span>These two commands still work.</span></h3>
   <div class="pair">
     <article class="card" id="doctor">
       <div class="row-l">
