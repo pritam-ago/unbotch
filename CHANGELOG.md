@@ -16,6 +16,7 @@ What changed in each release of unbotch. The format follows
 
 - The website is at [unbotch.dev](https://unbotch.dev/). Links to the old address go to the new one.
 - The home page shows the newest version, and the scores include 0.11.0's.
+- The site's icon also comes as ICO and PNG, because Google's search results can't use the SVG one.
 
 ## [0.11.0] - 2026-12-30
 

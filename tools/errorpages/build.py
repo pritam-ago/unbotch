@@ -120,7 +120,9 @@ HEAD = """<!DOCTYPE html>
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{url}">
-<link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{up}favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="{up}favicon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="{up}favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="{up}apple-touch-icon.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e7e4df" media="(prefers-color-scheme: light)">
