@@ -27,6 +27,8 @@ var decoys = []struct{ name, lang, code, blame, want string }{
 	{"module fallback", "node", `try { require("bufferutil") } catch (e) { console.error(e.message.split("\n")[0]) } throw new Error("bad frame")`, "bufferutil", "bad frame"},
 	{"rejected promise", "node", `console.error("connect ECONNREFUSED 127.0.0.1:9092"); Promise.reject(new Error("order 7 has no lines"))`, "couldn't connect", "order 7"},
 	{"table", "node", `console.error("no such table: sessions"); throw new TypeError("rate.toFixed is not a function")`, "sessions", "toFixed"},
+	{"disk full, handled", "node", `console.error("Error: ENOSPC: no space left on device, write"); throw new Error("invoice total mismatch")`, "disk is full", "invoice total"},
+	{"exit by itself, disk", "node", `console.error("ENOSPC: no space left on device, write, continuing without cache"); console.error("Error: bad flag --colour"); process.exit(2)`, "disk is full", "bad flag"},
 	{"exit by itself, port", "node", `console.error("port 3000 is in use, using 3001 instead"); console.error("Error: licence file is out of date"); process.exit(1)`, "port 3000", "licence file"},
 	{"exit by itself, cache", "node", `console.error("connect ECONNREFUSED 127.0.0.1:6379, falling back to memory"); console.error("Error: bad flag --colour"); process.exit(2)`, "couldn't connect", "bad flag"},
 	{"exit by itself, warning", "node", `const k = process.env.SMTP_HOST; console.error("[warn] SMTP_HOST is missing"); console.error("Error: 3 checks failed"); process.exit(1)`, "SMTP_HOST", "3 checks failed"},

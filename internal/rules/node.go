@@ -127,7 +127,7 @@ func nodeRules(t *Target, r *Result) *checks.Diagnosis {
 		return d
 	}
 	if m := checks.Find(`(?m)^(?:Uncaught )?((?:\w*Error)(?: \[\w+\])?): (.+)$`, r.Out); m != nil {
-		if strings.Contains(m[2], "ENOENT") || strings.Contains(m[2], "EACCES") {
+		if strings.Contains(m[2], "ENOENT") || strings.Contains(m[2], "EACCES") || strings.Contains(m[2], "ENOSPC") {
 			return nil
 		}
 		// No rule knows it: say so, and repeat the program's own words rather than guess.

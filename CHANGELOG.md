@@ -11,6 +11,8 @@ What changed in each release of unbotch. The format follows
 
 - `--json` lists a port once when the server holds it for both IPv4 and IPv6.
 - A crash under nodemon is told as the known cause, not as a likely one.
+- Node's `ENOSPC: no space left on device` is told as a full disk, in a run and in
+  `unbotch explain`. The file watcher limit, which has the same code, is still told apart.
 
 ### Docs and website
 
