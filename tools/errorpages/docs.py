@@ -220,7 +220,47 @@ def section(text, heading):
 def systems(text):
     # The install steps name each system in bold, which reads well in a README. On a page of its
     # own each one is a heading, so the list at the side can follow them.
-    return re.sub(r"^\*\*(\w+)\*\*, with the (\S+?):$", r"## \1\n\nFrom the \2 file:", text, flags=re.M)
+    text = re.sub(r"^\*\*(\w+)\*\*, with the (\S+?):$", r"## \1\n\nFrom the \2 file:", text, flags=re.M)
+    text = re.sub(r"^\*\*To (check a download) by hand\*\*, r", r"## Check a download\n\nR", text, flags=re.M)
+    text = re.sub(r"^\*\*With Go (.+?)\*\*, one", r"## With Go\n\nWith Go \1, one", text, flags=re.M)
+    return re.sub(r"^Status: .*(?:\n.+)*", "", text, flags=re.M)  # the page's foot has the release
+
+
+# The downloads each system's block starts with. The names are the release's own.
+DOWNLOADS = dict(windows=("zip", [("Most PCs", "amd64"), ("ARM", "arm64")]),
+                 mac=("tar.gz", [("Apple chip", "arm64"), ("Intel", "amd64")]),
+                 linux=("tar.gz", [("Most PCs", "amd64"), ("ARM", "arm64")]))
+ICONS = {"mac": "apple", "with-go": "go"}
+
+
+def install(body):
+    # Each heading and what follows it becomes one outlined block: the downloads beside the name,
+    # the steps, then the commands in a black band with a Copy button.
+    def copy(what):
+        return f'<button type="button" class="copy" data-copy hidden>Copy<span class="vh"> {what}</span></button>'
+
+    parts, out = re.split(r'<h2 id="([^"]+)">(.*?)</h2>\n', body), []
+    for sid, name, rest in zip(parts[1::3], parts[2::3], parts[3::3]):
+        links = ""
+        if sid in DOWNLOADS:
+            ext, files = DOWNLOADS[sid]
+            goos = "darwin" if sid == "mac" else sid
+            links = '<div class="sys-dl">' + "".join(
+                f'<a data-dl="{goos}-{arch}" href="{REPO_URL}/releases/latest/download/unbotch-{goos}-{arch}.{ext}" aria-label="Download for {name}, {label}">{label}<small>{ext}</small></a>'
+                for label, arch in files) + "</div>"
+            rest = re.sub(r"^<p>From the .*?</p>\n", "", rest)
+        icon = ICONS.get(sid, sid)
+        svg = f'<svg aria-hidden="true"><use href="../icons.svg#{icon}"/></svg>' if links or sid in ICONS else ""
+        rest = re.sub(r'<p>((?:(?!</p>).)*)</p>\n<pre class="code" tabindex="0">(.*?)</pre>',
+                      lambda m: f'<div class="sys-cmd step"><p>{m.group(1)}</p>{copy("the command for " + name if links else "the Go command")}<pre tabindex="0">{m.group(2)}</pre></div>', rest, flags=re.S)
+        rest = re.sub(r"<p>((?:Windows may warn|If macOS blocks).*?)</p>", r'<p class="sys-warn">\1</p>', rest)
+        rest = rest.replace("<li>", "<li><span>").replace("</li>", "</span></li>")
+        rows = re.findall(r"<tr><td>(.*?)</td><td>(<code>.*?</code>)</td></tr>", rest)
+        if rows:
+            trs = "".join(f'<tr><th scope="row">{k}</th><td><pre tabindex="0">{c}</pre></td><td class="c">{copy("the command for " + k)}</td></tr>' for k, c in rows)
+            rest = re.sub(r'<div class="tbl">.*?</div>', lambda m: f'<table class="ways">{trs}</table>', rest, flags=re.S)
+        out.append(f'<section class="sys" aria-labelledby="{sid}">\n<header><h2 id="{sid}">{svg}{name}</h2>{links}</header>\n{rest.strip()}\n</section>')
+    return "\n".join(out)
 
 
 def limits(body):
@@ -294,11 +334,11 @@ def nav_of(toc):
 def build(repo, head, foot, base, version):
     urls, index = [], []
 
-    def write(d, page):
+    def write(d, page, script=""):
         out = os.path.join(repo, "site", d["out"])
         os.makedirs(out, exist_ok=True)
         with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
-            f.write(new_tab(head.format(title=f"{d['title']} · unbotch", desc=esc(d["desc"]), url=f"{base}{d['out']}/", up="../", base=base) + page + foot.format(up="../")))
+            f.write(new_tab(head.format(title=f"{d['title']} · unbotch", desc=esc(d["desc"]), url=f"{base}{d['out']}/", up="../", base=base) + page + foot.format(up="../").replace("</body>", script + "</body>")))
         urls.append(f"{base}{d['out']}/")
 
     for d in DOCS:
@@ -310,10 +350,13 @@ def build(repo, head, foot, base, version):
         if d["out"] == "install":
             text = systems(text)
         body, toc = md(text, d["src"], rows_ids=d["out"] == "problems")
+        words = body  # what search reads, without the buttons
         if d["out"] == "limits":
-            body = limits(body)
+            words = body = limits(body)
+        if d["out"] == "install":
+            body = install(body)
         if d["out"] == "problems":
-            body = re.sub(r"<td>(FIX|EXPLAIN|CAN&#x27;T SEE)</td>", lambda m: f'<td><span class="tag{" fix" if m.group(1) == "FIX" else ""}">{m.group(1)}</span></td>', body)
+            words = body = re.sub(r"<td>(FIX|EXPLAIN|CAN&#x27;T SEE)</td>", lambda m: f'<td><span class="tag{" fix" if m.group(1) == "FIX" else ""}">{m.group(1)}</span></td>', body)
         src_url = f"{REPO_URL}/blob/main/{d['src']}"
         if "section" in d:
             src_url = REPO_URL + "#" + slug(d["section"].lstrip("# "))
@@ -331,8 +374,8 @@ def build(repo, head, foot, base, version):
 {body}
   </div>
 {side}</article>
-""")
-        index += entries("docs", d.get("find", d["title"]), d["out"] + "/", body)
+""", '<script src="../sections.js?v=13"></script>\n' if d["out"] == "install" else "")
+        index += entries("docs", d.get("find", d["title"]), d["out"] + "/", words)
 
     toc, arts, found = releases(repo, version)
     d = dict(out="releases", title="Release notes", desc="What changed in each release of unbotch, newest first, with every change listed.")

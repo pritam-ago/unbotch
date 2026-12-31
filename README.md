@@ -165,11 +165,16 @@ To run it from any folder:
 
     sudo mv unbotch /usr/local/bin/
 
-To check a binary download by hand, compare its hash with the line in the
-release's `SHA256SUMS`: run `sha256sum <file>` on Linux, `shasum -a 256 <file>`
-on macOS, or `Get-FileHash <file> -Algorithm SHA256` in PowerShell on Windows.
+**To check a download by hand**, run this in the folder with the download, then compare the hash it prints with the file's
+line in [SHA256SUMS](https://github.com/pritam-ago/unbotch/releases/latest/download/SHA256SUMS). Capital letters don't matter.
 
-Or with Go 1.22+:
+| System | Command |
+| --- | --- |
+| Windows (PowerShell) | `Get-FileHash unbotch-*.zip` |
+| Mac | `shasum -a 256 unbotch-*.tar.gz` |
+| Linux | `sha256sum unbotch-*.tar.gz` |
+
+**With Go 1.22 or newer**, one command builds and installs it:
 
     go install github.com/pritam-ago/unbotch@latest
 

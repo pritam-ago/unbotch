@@ -23,7 +23,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://unbotch.dev/og-2026-12-30.png">
 <link rel="preload" href="../fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../style.css?v=16">
+<link rel="stylesheet" href="../style.css?v=17">
 </head>
 <body>
 <header class="w top">
@@ -36,30 +36,35 @@
     <p class="kicker"><a href="../">unbotch</a> · from <a href="https://github.com/pritam-ago/unbotch#steps-for-each-system" target="_blank" rel="noopener">README.md</a></p>
     <h1>Steps for each system</h1>
   </header>
-  <nav class="toc" aria-label="On this page"><span class="lab">on this page</span><a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a></nav>
+  <nav class="toc" aria-label="On this page"><span class="lab">on this page</span><a href="#windows">Windows</a><a href="#mac">Mac</a><a href="#linux">Linux</a><a href="#check-a-download">Check a download</a><a href="#with-go">With Go</a></nav>
   <div class="doc-b">
-<h2 id="windows">Windows</h2>
-<p>From the .zip file:</p>
-<ol><li>Right-click the .zip and choose <strong>Extract All</strong>.</li><li>Open the new folder, then the <code>unbotch-v0.11.0-windows-amd64</code> folder inside it (<code>arm64</code> on ARM). Right-click an empty spot there and choose <strong>Open in Terminal</strong>.</li><li>Run <code>.\unbotch -v</code>. It answers <code>unbotch 0.11.0</code>.</li></ol>
-<p>To run it from any folder, paste this in the same terminal, then open a new one and run <code>unbotch -v</code>:</p>
-<pre class="code" tabindex="0"><code>mkdir ~\bin -Force; move unbotch.exe ~\bin
-[Environment]::SetEnvironmentVariable(&#x27;Path&#x27;, [Environment]::GetEnvironmentVariable(&#x27;Path&#x27;, &#x27;User&#x27;) + &quot;;$HOME\bin&quot;, &#x27;User&#x27;)</code></pre>
-<p>Windows may warn you, because the file isn&#x27;t signed.</p>
-<h2 id="mac">Mac</h2>
-<p>From the .tar.gz file:</p>
-<ol><li>Double-click the .tar.gz in Downloads. That only unpacks it (Safari may have done it already).</li><li>Open <strong>Terminal</strong>, type <code>cd</code> and a space, drag the new folder into the window and press Return.</li><li>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.11.0</code>.</li></ol>
-<p>If macOS blocks it, because the file isn&#x27;t signed: click Done. Open System Settings › Privacy &amp; Security, scroll down to Security and click <strong>Open Anyway</strong> (it&#x27;s there for about an hour), then enter your login password. Run <code>./unbotch -v</code> again and click <strong>Open</strong>.</p>
-<p>To run it from any folder:</p>
-<pre class="code" tabindex="0"><code>sudo mkdir -p /usr/local/bin &amp;&amp; sudo mv unbotch /usr/local/bin/</code></pre>
-<h2 id="linux">Linux</h2>
-<p>From the .tar.gz file:</p>
-<ol><li>Right-click the .tar.gz and choose <strong>Extract Here</strong>, or run <code>tar -xzf unbotch-*.tar.gz</code>.</li><li>Open a terminal in the new folder, or <code>cd</code> into it.</li><li>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.11.0</code>.</li></ol>
-<p>To run it from any folder:</p>
-<pre class="code" tabindex="0"><code>sudo mv unbotch /usr/local/bin/</code></pre>
-<p>To check a binary download by hand, compare its hash with the line in the release&#x27;s <code>SHA256SUMS</code>: run <code>sha256sum &lt;file&gt;</code> on Linux, <code>shasum -a 256 &lt;file&gt;</code> on macOS, or <code>Get-FileHash &lt;file&gt; -Algorithm SHA256</code> in PowerShell on Windows.</p>
-<p>Or with Go 1.22+:</p>
-<pre class="code" tabindex="0"><code>go install github.com/pritam-ago/unbotch@latest</code></pre>
-<p>Status: early. The latest release is 0.11.0: <a href="../releases/">release notes and checksums</a>.</p>
+<section class="sys" aria-labelledby="windows">
+<header><h2 id="windows"><svg aria-hidden="true"><use href="../icons.svg#windows"/></svg>Windows</h2><div class="sys-dl"><a data-dl="windows-amd64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-windows-amd64.zip" aria-label="Download for Windows, Most PCs">Most PCs<small>zip</small></a><a data-dl="windows-arm64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-windows-arm64.zip" aria-label="Download for Windows, ARM">ARM<small>zip</small></a></div></header>
+<ol><li><span>Right-click the .zip and choose <strong>Extract All</strong>.</span></li><li><span>Open the new folder, then the <code>unbotch-v0.11.0-windows-amd64</code> folder inside it (<code>arm64</code> on ARM). Right-click an empty spot there and choose <strong>Open in Terminal</strong>.</span></li><li><span>Run <code>.\unbotch -v</code>. It answers <code>unbotch 0.11.0</code>.</span></li></ol>
+<div class="sys-cmd step"><p>To run it from any folder, paste this in the same terminal, then open a new one and run <code>unbotch -v</code>:</p><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the command for Windows</span></button><pre tabindex="0"><code>mkdir ~\bin -Force; move unbotch.exe ~\bin
+[Environment]::SetEnvironmentVariable(&#x27;Path&#x27;, [Environment]::GetEnvironmentVariable(&#x27;Path&#x27;, &#x27;User&#x27;) + &quot;;$HOME\bin&quot;, &#x27;User&#x27;)</code></pre></div>
+<p class="sys-warn">Windows may warn you, because the file isn&#x27;t signed.</p>
+</section>
+<section class="sys" aria-labelledby="mac">
+<header><h2 id="mac"><svg aria-hidden="true"><use href="../icons.svg#apple"/></svg>Mac</h2><div class="sys-dl"><a data-dl="darwin-arm64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-darwin-arm64.tar.gz" aria-label="Download for Mac, Apple chip">Apple chip<small>tar.gz</small></a><a data-dl="darwin-amd64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-darwin-amd64.tar.gz" aria-label="Download for Mac, Intel">Intel<small>tar.gz</small></a></div></header>
+<ol><li><span>Double-click the .tar.gz in Downloads. That only unpacks it (Safari may have done it already).</span></li><li><span>Open <strong>Terminal</strong>, type <code>cd</code> and a space, drag the new folder into the window and press Return.</span></li><li><span>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.11.0</code>.</span></li></ol>
+<p class="sys-warn">If macOS blocks it, because the file isn&#x27;t signed: click Done. Open System Settings › Privacy &amp; Security, scroll down to Security and click <strong>Open Anyway</strong> (it&#x27;s there for about an hour), then enter your login password. Run <code>./unbotch -v</code> again and click <strong>Open</strong>.</p>
+<div class="sys-cmd step"><p>To run it from any folder:</p><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the command for Mac</span></button><pre tabindex="0"><code>sudo mkdir -p /usr/local/bin &amp;&amp; sudo mv unbotch /usr/local/bin/</code></pre></div>
+</section>
+<section class="sys" aria-labelledby="linux">
+<header><h2 id="linux"><svg aria-hidden="true"><use href="../icons.svg#linux"/></svg>Linux</h2><div class="sys-dl"><a data-dl="linux-amd64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-linux-amd64.tar.gz" aria-label="Download for Linux, Most PCs">Most PCs<small>tar.gz</small></a><a data-dl="linux-arm64" href="https://github.com/pritam-ago/unbotch/releases/latest/download/unbotch-linux-arm64.tar.gz" aria-label="Download for Linux, ARM">ARM<small>tar.gz</small></a></div></header>
+<ol><li><span>Right-click the .tar.gz and choose <strong>Extract Here</strong>, or run <code>tar -xzf unbotch-*.tar.gz</code>.</span></li><li><span>Open a terminal in the new folder, or <code>cd</code> into it.</span></li><li><span>Run <code>./unbotch -v</code>. It answers <code>unbotch 0.11.0</code>.</span></li></ol>
+<div class="sys-cmd step"><p>To run it from any folder:</p><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the command for Linux</span></button><pre tabindex="0"><code>sudo mv unbotch /usr/local/bin/</code></pre></div>
+</section>
+<section class="sys" aria-labelledby="check-a-download">
+<header><h2 id="check-a-download">Check a download</h2></header>
+<p>Run this in the folder with the download, then compare the hash it prints with the file&#x27;s line in <a href="https://github.com/pritam-ago/unbotch/releases/latest/download/SHA256SUMS">SHA256SUMS</a>. Capital letters don&#x27;t matter.</p>
+<table class="ways"><tr><th scope="row">Windows (PowerShell)</th><td><pre tabindex="0"><code>Get-FileHash unbotch-*.zip</code></pre></td><td class="c"><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the command for Windows (PowerShell)</span></button></td></tr><tr><th scope="row">Mac</th><td><pre tabindex="0"><code>shasum -a 256 unbotch-*.tar.gz</code></pre></td><td class="c"><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the command for Mac</span></button></td></tr><tr><th scope="row">Linux</th><td><pre tabindex="0"><code>sha256sum unbotch-*.tar.gz</code></pre></td><td class="c"><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the command for Linux</span></button></td></tr></table>
+</section>
+<section class="sys" aria-labelledby="with-go">
+<header><h2 id="with-go"><svg aria-hidden="true"><use href="../icons.svg#go"/></svg>With Go</h2></header>
+<div class="sys-cmd step"><p>With Go 1.22 or newer, one command builds and installs it:</p><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the Go command</span></button><pre tabindex="0"><code>go install github.com/pritam-ago/unbotch@latest</code></pre></div>
+</section>
   </div>
 </article>
 </main>
@@ -75,5 +80,6 @@
   </div>
 </footer>
 <script src="../site.js?v=1" data-up="../"></script>
+<script src="../sections.js?v=13"></script>
 </body>
 </html>

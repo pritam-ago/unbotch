@@ -738,3 +738,49 @@ a[target="_blank"]::after { content: "\2009\2197"; content: "\2009\2197" / " (op
   .doc.has-toc .toc .lab { padding: 8px 14px; }
   .doc.has-toc .toc a { padding: 5px 10px 5px 14px; font-size: 13.5px; line-height: 1.3; }
 }
+
+/* ---------- Install steps: one outlined block for each system ---------- */
+.sys { border: 1px solid var(--line); }
+.sys + .sys { margin-top: 28px; }
+.sys > header { display: flex; justify-content: space-between; align-items: stretch; background: var(--paper); border-bottom: 1px solid var(--line); }
+.doc .sys h2 { display: flex; align-items: center; gap: 12px; margin: 0; padding: 16px 20px; font-size: 26px; scroll-margin-top: 28px; }
+.sys h2 svg { flex: none; width: 24px; height: 24px; fill: currentColor; }
+.sys-dl { display: flex; }
+.sys-dl a { display: flex; flex-direction: column; justify-content: center; min-width: 124px; padding: 8px 18px; border-left: 1px solid var(--line); font-weight: 600; font-size: 15px; line-height: 1.35; text-decoration: none; }
+.sys-dl a:hover { background: var(--bg); }
+.sys-dl small { font: 12.5px/1.4 var(--mono); color: var(--soft); }
+.sys-dl small::before { content: "\2193\00a0"; content: "\2193\00a0" / ""; color: var(--brick); }
+.sys-dl a.mine { box-shadow: inset 0 -3px var(--brick); }
+.sys-dl a.mine small::after { content: "\00a0\00b7 yours"; color: var(--brick); }
+.doc .sys ol { list-style: none; max-width: none; margin: 0; padding: 0; counter-reset: n; }
+.doc .sys ol li { counter-increment: n; display: grid; grid-template-columns: 52px minmax(0, 1fr); margin: 0; border-top: 1px solid var(--rule); }
+.doc .sys ol li:first-child { border-top: 0; }
+.doc .sys ol li::before { content: counter(n); padding-top: 14px; border-right: 1px solid var(--rule); font: 600 14px/26px var(--mono); color: var(--brick); text-align: center; }
+.sys li > span { padding: 13px 20px 14px; }
+.doc .sys p { max-width: none; margin: 0; }
+.sys-cmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 20px; background: var(--term); color: var(--t-ink); border-top: 1px solid var(--line); }
+.sys > header + .sys-cmd { border-top: 0; }
+.sys-cmd p { padding: 12px 0 12px 20px; font-size: 15px; color: #b9b4aa; }
+.sys-cmd p code { color: var(--t-ink); }
+.sys-cmd .copy { padding: 0 20px; color: #ef6a4f; }
+.sys-cmd pre { grid-column: 1 / -1; padding: 16px 20px 18px; border-top: 1px solid var(--t-rule); font-size: 14px; line-height: 1.65; }
+.doc .sys pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc .sys pre code { font-size: 1em; }
+@media (min-width: 981px) { .doc.has-toc:has(.sys) .toc { margin-top: 0; } }
+.doc .sys .sys-warn { padding: 14px 20px 15px; border-top: 1px solid var(--line); box-shadow: inset 4px 0 var(--brick); font-size: 16px; }
+.sys > header + p { padding: 14px 20px 15px; }
+.sys .ways { margin: 0; border: 0; border-top: 1px solid var(--line); }
+.sys .ways th, .sys .ways td { vertical-align: middle; padding-top: 8px; padding-bottom: 8px; }
+@media (max-width: 640px) {
+  .sys > header { display: block; }
+  .sys-dl { border-top: 1px solid var(--line); }
+  .sys-dl a { flex: 1; min-width: 0; padding: 9px 16px; }
+  .sys-dl a:first-child { border-left: 0; }
+  .doc .sys h2 { padding: 14px 16px; font-size: 24px; }
+  .doc .sys ol li { grid-template-columns: 40px minmax(0, 1fr); }
+  .sys li > span { padding: 12px 16px 13px; }
+  .sys-cmd p { padding-left: 16px; }
+  .sys-cmd .copy { padding: 0 16px; }
+  .sys-cmd pre { padding: 14px 16px 16px; font-size: 13px; }
+  .doc .sys .sys-warn, .sys > header + p { padding-left: 16px; padding-right: 16px; }
+}
