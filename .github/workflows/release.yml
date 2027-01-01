@@ -1,6 +1,7 @@
 name: release
 # On a version tag (v0.4.0), build unbotch for Windows, Linux and macOS, and publish the
-# archives with a SHA256SUMS file as a GitHub release. The tag must match `version` in main.go.
+# archives and install.sh with a SHA256SUMS file as a GitHub release. The tag must match
+# `version` in main.go.
 # A tag with a pre-release part (v0.6.0-beta.1) is published as a pre-release, never as latest
 # (ci/release-flags.sh). docs/releases/<tag>.md, if there is one, goes into the notes.
 on:
@@ -42,6 +43,7 @@ jobs:
           if [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             for f in dist/unbotch-"$GITHUB_REF_NAME"-*; do cp "$f" "dist/unbotch-${f#dist/unbotch-$GITHUB_REF_NAME-}"; done
           fi
+          cp install.sh dist/install.sh
           cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:

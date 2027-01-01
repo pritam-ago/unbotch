@@ -120,7 +120,9 @@ HEAD = """<!DOCTYPE html>
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <link rel="canonical" href="{url}">
-<link rel="icon" href="{up}favicon.svg" type="image/svg+xml">
+<link rel="icon" href="{up}favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="{up}favicon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="{up}favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="{up}apple-touch-icon.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e7e4df" media="(prefers-color-scheme: light)">
@@ -135,7 +137,7 @@ HEAD = """<!DOCTYPE html>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="{base}og-2026-12-30.png">
 <link rel="preload" href="{up}fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{up}style.css?v=15">
+<link rel="stylesheet" href="{up}style.css?v=18">
 </head>
 <body>
 <header class="w top">

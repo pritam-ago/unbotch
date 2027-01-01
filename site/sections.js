@@ -29,15 +29,21 @@
     tabs.parentNode.hidden = false;
     $$('[data-way]', tabs).forEach(function (b) { b.addEventListener('click', function () { pick(b.getAttribute('data-way')); }); });
   }
-  if (os === 'windows') pick('scoop');
+  if (heroCode && os === 'windows') pick('scoop');
   function mark(arch) { $$('[data-dl]').forEach(function (a) { a.classList.toggle('mine', a.getAttribute('data-dl') === os + '-' + arch); }); }
   if (os) mark(os === 'darwin' ? 'arm64' : 'amd64');
   if (os === 'windows' && uad && uad.getHighEntropyValues) uad.getHighEntropyValues(['architecture']).then(function (v) { if (v.architecture === 'arm') mark('arm64'); }, function () {});
 
   // ---------- copy ----------
   var msg = d.getElementById('copied');
+  if (!msg) { // the install page has no line of its own to say "Copied" to a screen reader
+    msg = d.createElement('p');
+    msg.className = 'vh';
+    msg.setAttribute('role', 'status');
+    d.body.append(msg);
+  }
   $$('[data-copy]').forEach(function (btn) {
-    var row = btn.closest('.cmd, tr, .step'), code = row.querySelector('code'), label = btn.firstChild, timer;
+    var row = btn.closest('.cmd, tr, .step'), code = row.querySelector('pre code'), label = btn.firstChild, timer;
     function text() { return $$('.ln', code).length ? $$('.ln', code).map(function (l) { return l.textContent; }).join('\n') : code.textContent; }
     function say(s) {
       label.nodeValue = s; msg.textContent = s;

@@ -7,7 +7,9 @@
 <title>unbotch: your project broke, it finds out why</title>
 <meta name="description" content="unbotch runs your project. When it fails, it works out why, checks the guess on your machine, fixes the setup and runs it again. No LLM inside.">
 <link rel="canonical" href="https://unbotch.dev/">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="favicon-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#e7e4df" media="(prefers-color-scheme: light)">
@@ -24,7 +26,7 @@
 <meta name="twitter:image" content="https://unbotch.dev/og-2026-12-30.png">
 <link rel="preload" href="fonts/schibsted-grotesk-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <header class="w top">
@@ -35,7 +37,7 @@
 <main>
 <section class="hero w" aria-labelledby="hero-h">
   <div class="hero-l">
-    <p class="rel"><a href="releases/"><b>v0.11.0</b> Answers as JSON, for coding agents and scripts →</a></p>
+    <p class="rel"><a href="releases/"><b>v0.11.1</b> The install script can be checked before it runs →</a></p>
     <h1 id="hero-h"><span>Your project broke.</span> <span>unbotch finds out <em>why.</em></span></h1>
     <p class="lede">It reads the error, checks your machine, fixes the setup and runs it again. No LLM inside, and nothing leaves your machine. For macOS, Linux and Windows.</p>
     <div class="get">
@@ -49,6 +51,7 @@
   </div>
   <figure class="hero-r panel" aria-labelledby="score-h">
     <figcaption><b id="score-h">How often it was right</b><span>out of each set, higher is better</span></figcaption>
+    <p class="plain">Fixes or explains <b>61 of the 62</b> setup problems it was built for. Of 28 it had never seen, it got <b>10</b>.</p>
     <table class="chart">
       <tr><th scope="row">Setup problems its rules were written for<small>fixed or explained by 0.11.0 · never wrong</small></th><td><div class="bar"><i style="width:98.4%"></i></div></td><td class="v"><b>61</b> of 62</td></tr>
       <tr><th scope="row">Held back, scored before any rule for them<small>fixed or explained · wrong 3 times</small></th><td><div class="bar"><i style="width:35.7%"></i></div></td><td class="v"><b>10</b> of 28</td></tr>
@@ -193,7 +196,7 @@ At app/settings.py:4: DATABASE_URL = os.environ["DATABASE_URL"]
     </div>
   </article>
 
-  <h3 class="pair-h" id="no-project">With nothing to run. <span>Two commands that need no project.</span></h3>
+  <h3 class="pair-h" id="no-project">No project? <span>These two commands still work.</span></h3>
   <div class="pair">
     <article class="card" id="doctor">
       <div class="row-l">
@@ -278,7 +281,7 @@ taken, but it's free on this machine now
 </section>
 
 <section class="sec w" id="install" aria-labelledby="install-h">
-  <div class="hrow"><h2 id="install-h">Install it.</h2><p class="hmeta"><span><!-- version:start -->v0.11.0<!-- version:end --></span><a href="releases/">Release notes</a><a href="https://github.com/pritam-ago/unbotch/releases/latest" target="_blank" rel="noopener">Checksums</a></p></div>
+  <div class="hrow"><h2 id="install-h">Install it.</h2><p class="hmeta"><span><!-- version:start -->v0.11.1<!-- version:end --></span><a href="releases/">Release notes</a><a href="https://github.com/pritam-ago/unbotch/releases/latest" target="_blank" rel="noopener">Checksums</a></p></div>
   <table class="ways">
     <tr><th scope="row">Homebrew<small>macOS, Linux</small></th><td><pre tabindex="0"><code>brew install pritam-ago/tap/unbotch</code></pre></td><td class="c"><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the Homebrew command</span></button></td></tr>
     <tr><th scope="row">Script<small>checks the checksum</small></th><td><pre tabindex="0"><code>curl -fsSL https://raw.githubusercontent.com/pritam-ago/unbotch/main/install.sh | sh</code></pre></td><td class="c"><button type="button" class="copy" data-copy hidden>Copy<span class="vh"> the install script command</span></button></td></tr>
@@ -425,7 +428,7 @@ start take names too.</pre>
 
 <footer class="foot">
   <div class="w">
-    <span>MIT licence · <!-- footer-version:start -->v0.11.0<!-- footer-version:end --></span>
+    <span>MIT licence · <!-- footer-version:start -->v0.11.1<!-- footer-version:end --></span>
     <span>Made by <a href="https://www.vikaspritam.dev" rel="author">Vikas Pritam (coldpacket)</a></span>
     <a href="errors/">Errors it knows</a>
     <a href="https://github.com/pritam-ago/unbotch/issues" target="_blank" rel="noopener">Report a missed error</a>
@@ -437,6 +440,6 @@ start take names too.</pre>
 </footer>
 <p class="vh" id="copied" aria-live="polite"></p>
 <script src="site.js?v=1" data-up=""></script>
-<script src="sections.js?v=12"></script>
+<script src="sections.js?v=13"></script>
 </body>
 </html>

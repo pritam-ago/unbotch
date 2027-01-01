@@ -16,15 +16,30 @@ What changed in each release of unbotch. The format follows
   files, and no longer starts npm to ask.
 - unbotch itself starts in about half the time.
 
+## [0.11.1] - 2027-01-01
+
+`install.sh` can be checked before it runs, and three answers are better.
+
+### Added
+
+- Each release has `install.sh` as a download, and `SHA256SUMS` covers it. The README shows how to
+  check the script before running it.
+
 ### Fixed
 
 - `--json` lists a port once when the server holds it for both IPv4 and IPv6.
 - A crash under nodemon is told as the known cause, not as a likely one.
+- Node's `ENOSPC: no space left on device` is told as a full disk, in a run and in
+  `unbotch explain`. The file watcher limit, which has the same code, is still told apart.
 
 ### Docs and website
 
 - The website is at [unbotch.dev](https://unbotch.dev/). Links to the old address go to the new one.
 - The home page shows the newest version, and the scores include 0.11.0's.
+- The site's icon also comes as ICO and PNG, because Google's search results can't use the SVG one.
+- The install steps page has one block for each system, with its downloads, steps and commands to
+  copy, and commands that check a download and run as pasted.
+- The home page says how often unbotch is right in one plain line above the score table.
 
 ## [0.11.0] - 2026-12-30
 
@@ -553,7 +568,8 @@ The first public release.
 - `unbotch up`: starts every part of a project, in order.
 - Windows support: questions in a real console, working colours, Ctrl+C with npm.
 
-[Unreleased]: https://github.com/pritam-ago/unbotch/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/pritam-ago/unbotch/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/pritam-ago/unbotch/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/pritam-ago/unbotch/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/pritam-ago/unbotch/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/pritam-ago/unbotch/compare/v0.8.0...v0.9.0

@@ -295,7 +295,7 @@ command in turn, so the rules for `npm ci` still apply.
 no fix, like `-n`, and prints one JSON object on standard output. The program's own output isn't printed.
 
     {
-      "unbotch": "0.11.0",
+      "unbotch": "0.11.1",
       "command": "node app.js",
       "result": "failed",
       "exit": 1,

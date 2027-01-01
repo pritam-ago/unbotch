@@ -99,6 +99,18 @@ checksum; add `-s -- --global` after `sh` for `/usr/local/bin`):
 
     curl -fsSL https://raw.githubusercontent.com/pritam-ago/unbotch/main/install.sh | sh
 
+To check `install.sh` itself before running it, download it and `SHA256SUMS` from the
+latest release, verify the checksum, then run it. This catches a corrupted download, not a
+tampered release, since the checksums are in the same release:
+
+    curl -fsSLO https://github.com/pritam-ago/unbotch/releases/latest/download/install.sh
+    curl -fsSLO https://github.com/pritam-ago/unbotch/releases/latest/download/SHA256SUMS
+    grep ' install.sh$' SHA256SUMS | sha256sum -c - && sh install.sh
+
+On macOS, where `sha256sum` is usually not installed:
+
+    grep ' install.sh$' SHA256SUMS | shasum -a 256 -c - && sh install.sh
+
 Or, on any system, no Go needed, pick the file for your computer:
 
 | Your computer | Download |
@@ -119,8 +131,8 @@ may block it. The steps for each system are below.
 **Windows**, with the .zip:
 
 1. Right-click the .zip and choose **Extract All**.
-2. Open the new folder, then the `unbotch-v0.11.0-windows-amd64` folder inside it (`arm64` on ARM). Right-click an empty spot there and choose **Open in Terminal**.
-3. Run `.\unbotch -v`. It answers `unbotch 0.11.0`.
+2. Open the new folder, then the `unbotch-v0.11.1-windows-amd64` folder inside it (`arm64` on ARM). Right-click an empty spot there and choose **Open in Terminal**.
+3. Run `.\unbotch -v`. It answers `unbotch 0.11.1`.
 
 To run it from any folder, paste this in the same terminal, then open a new one and run `unbotch -v`:
 
@@ -133,7 +145,7 @@ Windows may warn you, because the file isn't signed.
 
 1. Double-click the .tar.gz in Downloads. That only unpacks it (Safari may have done it already).
 2. Open **Terminal**, type `cd` and a space, drag the new folder into the window and press Return.
-3. Run `./unbotch -v`. It answers `unbotch 0.11.0`.
+3. Run `./unbotch -v`. It answers `unbotch 0.11.1`.
 
 If macOS blocks it, because the file isn't signed: click Done. Open System Settings › Privacy &
 Security, scroll down to Security and click **Open Anyway** (it's there for about an hour), then
@@ -147,17 +159,26 @@ To run it from any folder:
 
 1. Right-click the .tar.gz and choose **Extract Here**, or run `tar -xzf unbotch-*.tar.gz`.
 2. Open a terminal in the new folder, or `cd` into it.
-3. Run `./unbotch -v`. It answers `unbotch 0.11.0`.
+3. Run `./unbotch -v`. It answers `unbotch 0.11.1`.
 
 To run it from any folder:
 
     sudo mv unbotch /usr/local/bin/
 
-Or with Go 1.22+:
+**To check a download by hand**, run this in the folder with the download, then compare the hash it prints with the file's
+line in [SHA256SUMS](https://github.com/pritam-ago/unbotch/releases/latest/download/SHA256SUMS). Capital letters don't matter.
+
+| System | Command |
+| --- | --- |
+| Windows (PowerShell) | `Get-FileHash unbotch-*.zip` |
+| Mac | `shasum -a 256 unbotch-*.tar.gz` |
+| Linux | `sha256sum unbotch-*.tar.gz` |
+
+**With Go 1.22 or newer**, one command builds and installs it:
 
     go install github.com/pritam-ago/unbotch@latest
 
-Status: early. The latest release is 0.11.0: [release notes and checksums](https://github.com/pritam-ago/unbotch/releases/latest).
+Status: early. The latest release is 0.11.1: [release notes and checksums](https://github.com/pritam-ago/unbotch/releases/latest).
 
 ## Main commands
 
