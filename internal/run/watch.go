@@ -48,7 +48,7 @@ func watch(t *rules.Target, pid int, buf *checks.Tail, done <-chan struct{}, w i
 					fmt.Fprintln(w, term.Yellow("hint: ")+h)
 				}
 			}
-			// Each new error line on its own, so a second error doesn't hide behind the first.
+			// Each new error on its own, so a second error doesn't hide behind the first.
 			for _, win := range triggerWindows(b, from) {
 				if d := liveDiagnosis(t, win); d != nil && !said[d.Cause] {
 					said[d.Cause] = true
@@ -112,27 +112,53 @@ func expectedPort(t *rules.Target) int {
 	return 0
 }
 
-// triggerWindows gives, for each line from from on that liveTrigger matches, that line with
-// the 30 lines before it (a stack trace often comes first) and the 5 after (where a program
-// often says what to do). Other error lines are left out of each window, so each error is
+// triggerWindows gives, for each error from from on, the line that liveTrigger matches with the
+// 30 lines before it (a stack trace often comes first) and the 5 after (where a program often
+// says what to do). Lines of other errors are left out of each window, so each error is
 // explained on its own.
 func triggerWindows(b []byte, from int) []string {
 	lines := strings.Split(string(b), "\n")
 	first := strings.Count(string(b[:from]), "\n")
+	starts, last := errorStarts(lines)
 	var wins []string
 	for i := first; i < len(lines); i++ {
-		if !liveTrigger.MatchString(lines[i]) {
+		if starts[i] != i {
 			continue
 		}
 		var w []string
-		for j := max(0, i-30); j < min(len(lines), i+6); j++ {
-			if j == i || !liveTrigger.MatchString(lines[j]) {
+		for j := max(0, i-30); j < min(len(lines), max(i+6, last[i]+1)); j++ {
+			if starts[j] == -1 || starts[j] == i {
 				w = append(w, lines[j])
 			}
 		}
 		wins = append(wins, strings.Join(w, "\n"))
 	}
 	return wins
+}
+
+// errorStarts gives, for each line, the line where its error starts, or -1 when liveTrigger
+// doesn't match it; and for each start, the last such line. Node prints the fields and causes of
+// an error below it, indented between { and }, and several of them can match:
+// "code: 'ECONNREFUSED'" is no error of its own.
+func errorStarts(lines []string) (starts []int, last map[int]int) {
+	indent := func(l string) int { return len(l) - len(strings.TrimLeft(l, " \t")) }
+	starts, last = make([]int, len(lines)), map[int]int{}
+	start, fields := -1, false
+	for i, l := range lines {
+		starts[i] = -1
+		l = strings.TrimRight(l, " \t\r")
+		if start >= 0 && l != "" && indent(l) <= indent(lines[start]) {
+			start, fields = -1, false
+		}
+		if liveTrigger.MatchString(l) {
+			if start < 0 || !fields {
+				start, fields = i, false
+			}
+			starts[i], last[start] = start, i
+		}
+		fields = fields || start >= 0 && strings.HasSuffix(l, "{")
+	}
+	return starts, last
 }
 
 // linesBefore gives b from n lines before from, to the end.

@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,5 +100,57 @@ func TestEnvHint(t *testing.T) {
 	}
 	if h := envHint(&rules.Target{}, "log: started SMTP_HOST client\n", env); h != "" {
 		t.Errorf("no missing word: got %q", h)
+	}
+}
+
+// What Node 24 prints for one error that has several lines with ECONNREFUSED in them.
+var oneError = map[string]string{
+	"an address": "Error: connect ECONNREFUSED 127.0.0.1:47399\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {\n" +
+		"  errno: -111,\n  code: 'ECONNREFUSED',\n  syscall: 'connect',\n  address: '127.0.0.1',\n  port: 47399\n}\n",
+	"localhost, tried as ::1 and as 127.0.0.1": "AggregateError [ECONNREFUSED]: \n    at internalConnectMultiple (node:net:1492:18)\n    at afterConnectMultiple (node:net:2161:7) {\n" +
+		"  code: 'ECONNREFUSED',\n  [errors]: [\n    Error: connect ECONNREFUSED ::1:47399\n        at createConnectionError (node:net:2124:14)\n        at afterConnectMultiple (node:net:2154:16) {\n" +
+		"      errno: -111,\n      code: 'ECONNREFUSED',\n      syscall: 'connect',\n      address: '::1',\n      port: 47399\n    },\n" +
+		"    Error: connect ECONNREFUSED 127.0.0.1:47399\n        at createConnectionError (node:net:2124:14)\n        at afterConnectMultiple (node:net:2154:16) {\n" +
+		"      errno: -111,\n      code: 'ECONNREFUSED',\n      syscall: 'connect',\n      address: '127.0.0.1',\n      port: 47399\n    }\n  ]\n}\n",
+	"the cause of another one": "TypeError: fetch failed\n    at node:internal/deps/undici/undici:13631:23 {\n  [cause]: Error: connect ECONNREFUSED 127.0.0.1:47399\n" +
+		"      at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2083:16) {\n    errno: -111,\n    code: 'ECONNREFUSED',\n    syscall: 'connect',\n    address: '127.0.0.1',\n    port: 47399\n  }\n}\n",
+}
+
+func TestTriggerWindowsOnePerError(t *testing.T) {
+	for name, out := range oneError {
+		for _, nl := range []string{"\n", "\r\n"} {
+			text := strings.ReplaceAll("starting\n"+out+"still here\n", "\n", nl)
+			wins := triggerWindows([]byte(text), 0)
+			if len(wins) != 1 || !strings.Contains(wins[0], "ECONNREFUSED 127.0.0.1:47399") {
+				t.Errorf("%s: want one window, with the address: %q", name, wins)
+			}
+			// The same error again, after the watcher has seen the first, is a new one.
+			if again := triggerWindows([]byte(text+text), len(text)); len(again) != 1 {
+				t.Errorf("%s, again: want one window: %q", name, again)
+			}
+		}
+	}
+	// The fields of an error that the last look had already: nothing new to explain.
+	whole := oneError["an address"]
+	if wins := triggerWindows([]byte(whole), strings.Index(whole, "  code:")); len(wins) != 0 {
+		t.Errorf("the rest of a known error: want no window: %q", wins)
+	}
+}
+
+func TestTriggerWindowsSecondError(t *testing.T) {
+	first := oneError["an address"]
+	for name, second := range map[string]string{
+		"right after it":        strings.ReplaceAll(first, "47399", "47400"),
+		"indented, and no part": "  S3: connect ECONNREFUSED 127.0.0.1:47400\n",
+		"only its code":         "{\n  code: 'ECONNREFUSED',\n  port: 47400\n}\n",
+	} {
+		wins := triggerWindows([]byte(first+second), 0)
+		if len(wins) != 2 || strings.Contains(wins[0], "ECONNREFUSED 127.0.0.1:47400") || strings.Contains(wins[1], "ECONNREFUSED 127.0.0.1:47399") {
+			t.Errorf("%s: want a window for each error, without the other: %q", name, wins)
+		}
+	}
+	// No { opens it, so an indented line is no field.
+	if wins := triggerWindows([]byte("connect ECONNREFUSED 127.0.0.1:47399\n  connect ECONNREFUSED 127.0.0.1:47400\n"), 0); len(wins) != 2 {
+		t.Errorf("two plain lines: want two windows: %q", wins)
 	}
 }

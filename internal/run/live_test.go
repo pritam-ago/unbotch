@@ -80,6 +80,21 @@ func TestLiveOnce(t *testing.T) {
 	}
 }
 
+// Node prints one refused connection over several lines: it is still explained once.
+func TestLiveOneErrorOnce(t *testing.T) {
+	if !checks.Has("node") {
+		t.Skip("node not installed")
+	}
+	p := strconv.Itoa(testkit.FreePort(t))
+	for _, host := range []string{"127.0.0.1", "localhost"} {
+		app := "require('net').connect(" + p + ", '" + host + "').on('error', e => { console.error(e); setTimeout(() => process.exit(1), 3500) })\n"
+		out, _, _ := testkit.RunIn(t, testkit.Setup(t, map[string]string{"app.js": app}), "-n", "app.js")
+		if strings.Count(out, "While it runs:") != 1 || !strings.Contains(out, "couldn't connect to ") {
+			t.Errorf("%s: want one explanation, with the address:\n%s", host, out)
+		}
+	}
+}
+
 // With -y, a safe fix found while it runs stops our own program, applies the fix and starts it again.
 func TestLiveRestart(t *testing.T) {
 	if !checks.Has("node") {

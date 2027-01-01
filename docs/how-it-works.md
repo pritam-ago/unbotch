@@ -301,7 +301,7 @@ In reading order:
 
 ## 14. When it runs, and when no rule knows
 
-- **run/watch.go**: `triggerWindows` explains each new error line on its own, so a
+- **run/watch.go**: `triggerWindows` explains each new error on its own, so a
   second error isn't hidden behind the first.
 - **rules/advice.go**: `programSuggests` finds commands the program itself tells you to
   run, from tools a project uses only.
