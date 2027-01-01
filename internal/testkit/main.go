@@ -17,8 +17,9 @@ var (
 	kitGo   string
 )
 
-// Main runs a package's tests with no real Docker in reach. Every package that has tests
-// calls it from its TestMain; TestEveryPackageHidesDocker fails if one doesn't.
+// Main runs a package's tests with no real Docker in reach, and with a config folder of their
+// own, so none writes to the real one. Every package that has tests calls it from its TestMain;
+// TestEveryPackageHidesDocker fails if one doesn't.
 //
 // No test may reach a real Docker unless it was asked for in CI: a stand-in docker that always
 // fails comes first on PATH. Tests that need docker put the fake one in front of it. Real
@@ -30,6 +31,7 @@ func Main(m *testing.M) {
 	if kitDir, err = os.MkdirTemp("", "unbotch-test"); err != nil {
 		panic(err)
 	}
+	os.Setenv("UNBOTCH_CONFIG_DIR", filepath.Join(kitDir, "config"))
 	if kitRoot, err = os.Getwd(); err != nil {
 		panic(err)
 	}

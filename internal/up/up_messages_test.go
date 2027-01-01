@@ -39,6 +39,7 @@ func TestUpPortSlowToOpen(t *testing.T) {
 
 // unbotch up warns about remote hosts that don't answer, and starts the part anyway.
 func TestUpChecksRemoteHosts(t *testing.T) {
+	testkit.NoSuchHost(t)
 	root := testkit.Setup(t, map[string]string{"api/.env": "REDIS_URL=rediss://default:pw@no-such-host.invalid:6380\n"})
 	p := &plan.UpPart{Part: &plan.Part{Name: "api", Folder: "api", Run: "node a.js"}, Kind: "node", Dir: filepath.Join(root, "api"), Root: root}
 	var why string

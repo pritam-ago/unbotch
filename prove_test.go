@@ -46,9 +46,6 @@ func copyProject(t *testing.T, name string, vars map[string]string) string {
 		runmd = strings.Replace(runmd, m, "", 1)
 	}
 	os.WriteFile(filepath.Join(dst, "RUN.md"), []byte(runmd), 0o644)
-	if os.Getenv("UNBOTCH_CONFIG_DIR") == "" || !strings.HasPrefix(os.Getenv("UNBOTCH_CONFIG_DIR"), os.TempDir()) {
-		t.Setenv("UNBOTCH_CONFIG_DIR", t.TempDir())
-	}
 	if err := plan.Trust(dst, plan.TrustHash(dst, runmd)); err != nil {
 		t.Fatal(err)
 	}

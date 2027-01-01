@@ -204,7 +204,7 @@ func changesSince(then, now goodRun) []string {
 }
 
 // errorFirst finds the first line of output that reads as an error message, not code or a frame.
-var errorFirst = regexp.MustCompile(`(?m)^\s*(?:[\w.$]*(?:Error|Exception)\b|error\b|ERROR\b|panic:|fatal\b|FATAL\b|Traceback\b)[^\n]*`)
+var errorFirst = regexp.MustCompile(`(?m)^\s*(?:[\w.$]*(?:Error|Exception)\b|error\b|ERROR\b|panic:|fatal\b|FATAL\b)[^\n]*`)
 
 // diagnoseWithChanges is diagnose, plus, when no rule matches, the first error line and what
 // changed since the last run that worked: facts, not a guess at the cause.

@@ -102,6 +102,9 @@ func checkRule(t *testing.T, c ruleCase) {
 		os.Chdir(testkit.Setup(t, c.files))
 		defer os.Chdir(wd)
 	}
+	if strings.Contains(c.out, ".invalid") {
+		testkit.NoSuchHost(t)
+	}
 	cmd := map[string][]string{"node": {"npm", "start"}, "python": {"python", "app.py"}, "go": {"go", "run", "."}, "java": {"mvn", "compile"}}[c.lang]
 	d := Diagnose(&Target{Lang: c.lang, Cmd: cmd}, &Result{Exit: 1, Out: c.out})
 	all := d.Cause + "\n" + strings.Join(d.Checks, "\n") + "\n" + strings.Join(d.Advice, "\n")

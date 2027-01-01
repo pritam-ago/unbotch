@@ -89,9 +89,20 @@ func firstMatch(t *Target, r *Result) *checks.Diagnosis {
 				return test
 			}
 		}
+		if onlyRepeats(d) {
+			d.Cause, d.Echo = "the program stopped with its own error: "+d.Cause, true
+		}
 		return d
 	}
 	return saysMore(t, r)
+}
+
+// crashLine is a cause that is only the line a language prints for a crash.
+var crashLine = checks.Rx(`^(?:panic: |[\w:\\]*(?:Error|Exception)(?:: |$))`)
+
+// onlyRepeats says whether d is a crash's own line and nothing more: no rule knew the error.
+func onlyRepeats(d *checks.Diagnosis) bool {
+	return crashLine.MatchString(d.Cause) && len(d.Advice) == 0 && len(d.Fixes) == 0
 }
 
 // saysMore are the rules for what test runners, type checkers, bundlers and settings checkers

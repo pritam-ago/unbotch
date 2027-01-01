@@ -31,6 +31,9 @@ func TestPatterns(t *testing.T) {
 		{"a real ENOTFOUND", "Error: getaddrinfo ENOTFOUND db.unbotch-patterns.invalid\n", "", "didn't answer"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			if strings.Contains(c.out, ".invalid") {
+				testkit.NoSuchHost(t)
+			}
 			d := Diagnose(&Target{Lang: "node"}, &Result{Exit: 1, Out: c.out})
 			text := d.Cause + "\n" + strings.Join(append(d.Checks, d.Advice...), "\n")
 			if c.want != "" && !strings.Contains(text, c.want) {

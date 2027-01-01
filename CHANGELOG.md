@@ -16,6 +16,12 @@ What changed in each release of unbotch. The format follows
   files, and no longer starts npm to ask.
 - unbotch itself starts in about half the time.
 
+### Fixed
+
+- A crash that no rule knows is told as unknown in Python, Go, Java, Rust, Ruby, PHP and .NET too,
+  as it was in Node. `unbotch explain` no longer repeats it as what it means, and `--json` no longer
+  says `known`.
+
 ## [0.11.1] - 2027-01-01
 
 `install.sh` can be checked before it runs, and three answers are better.

@@ -21,6 +21,7 @@ func TestRemoteState(t *testing.T) {
 			t.Errorf("%v: %q, want %q", err, got, want)
 		}
 	}
+	testkit.NoSuchHost(t)
 	if s := remoteState("no-such-host.invalid", 6379); s != "the name doesn't exist" {
 		t.Errorf("an .invalid name: %q", s)
 	}

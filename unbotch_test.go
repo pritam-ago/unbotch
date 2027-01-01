@@ -56,7 +56,8 @@ var cases = []tcase{
 	{"go nil pointer", "go", map[string]string{"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\ntype T struct{ n int }\n\nfunc main() {\n\tvar t *T\n\tprintln(t.n)\n}\n"}, "", 1, []string{"nil pointer", "main.go:7"}, nil},
 	{"go missing import", "go", map[string]string{"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {\n\tfmt.Println(1)\n}\n"}, "", 1, []string{`add this import: "fmt"`, "main.go:4"}, nil},
 	{"go deadlock", "go", map[string]string{"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nfunc main() {\n\tc := make(chan int)\n\tc <- 1\n}\n"}, "", 1, []string{"deadlock", "chan send", "main.go:5"}, nil},
-	{"go map race", "go", map[string]string{"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nimport \"time\"\n\nfunc main() {\n\tm := map[int]int{}\n\tfor g := 0; g < 8; g++ {\n\t\tgo func() {\n\t\t\tfor i := 0; ; i++ {\n\t\t\t\tm[i%9] = i\n\t\t\t}\n\t\t}()\n\t}\n\ttime.Sleep(3 * time.Second)\n}\n"}, "", 1, []string{"same map at once", "race detector points at main.go:10", "sync.Mutex"}, nil},
+	// The map never grows: growing it while others write can crash the program before Go sees the race.
+	{"go map race", "go", map[string]string{"go.mod": "module x\n\ngo 1.22\n", "main.go": "package main\n\nimport \"time\"\n\nfunc main() {\n\tm := map[int]int{0: 0}\n\tfor g := 0; g < 8; g++ {\n\t\tgo func() {\n\t\t\tfor i := 0; ; i++ {\n\t\t\t\tm[0] = i\n\t\t\t}\n\t\t}()\n\t}\n\ttime.Sleep(3 * time.Second)\n}\n"}, "", 1, []string{"same map at once", "race detector points at main.go:10", "sync.Mutex"}, nil},
 	{"java null", "java", map[string]string{"Main.java": "public class Main {\n  static String s;\n  public static void main(String[] a) {\n    System.out.println(s.length());\n  }\n}\n"}, "Main.java", 1, []string{"is null", "Main.java:4"}, nil},
 	{"java bounds", "java", map[string]string{"Main.java": "public class Main {\n  public static void main(String[] a) {\n    int[] x = new int[3];\n    for (int i = 0; i <= x.length; i++) x[i] = i;\n  }\n}\n"}, "Main.java", 1, []string{"past the end", "Main.java:4"}, nil},
 	{"java missing import", "java", map[string]string{"Main.java": "public class Main {\n  public static void main(String[] a) {\n    List<String> x = null;\n  }\n}\n"}, "Main.java", 1, []string{"import java.util.List;", "Main.java:3"}, nil},
@@ -102,8 +103,10 @@ func TestCases(t *testing.T) {
 			dir := testkit.Setup(t, c.files)
 			if c.name == "go map race" {
 				// What's tested is the line the race detector points at, which needs its build of
-				// the standard library. Built here, untimed, so a cold cache can't decide the result;
-				// a rerun that runs out of time is TestRaceRerunTooSlow's.
+				// the standard library. Built here, untimed, so a cold cache can't decide the result,
+				// and the rerun gets time enough for a busy machine; one that runs out of time is
+				// TestRaceRerunTooSlow's.
+				t.Setenv("UNBOTCH_RACE_LIMIT", "3m")
 				b := exec.Command("go", "build", "-race", "-o", filepath.Join(t.TempDir(), "race.exe"), ".")
 				b.Dir = dir
 				if out, err := b.CombinedOutput(); err != nil {
