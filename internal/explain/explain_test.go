@@ -60,6 +60,45 @@ func TestExplainUnknown(t *testing.T) {
 	}
 }
 
+// A crash's own line, repeated, is not an explanation: every language must say it's unknown.
+func TestExplainRepeatedCrashIsUnknown(t *testing.T) {
+	testkit.InDir(t, t.TempDir())
+	for lang, text := range map[string]string{
+		"python":          "Traceback (most recent call last):\n  File \"/app/pay.py\", line 3, in <module>\n    pay()\nValueError: invoice mismatch\n",
+		"python, library": "torch.cuda.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB\n",
+		"node":            "Error: invoice mismatch\n    at Object.<anonymous> (/app/pay.js:1:7)\n\nNode.js v22.24.0\n",
+		"go":              "panic: invoice mismatch\n\ngoroutine 1 [running]:\nmain.main()\n\t/app/main.go:5 +0x1\nexit status 2\n",
+		"java":            "Exception in thread \"main\" java.lang.IllegalStateException: invoice mismatch\n\tat Main.main(Main.java:5)\n",
+		"java, no words":  "Exception in thread \"main\" java.lang.IllegalStateException\n\tat Main.main(Main.java:5)\n",
+		"rust":            "thread 'main' panicked at src/main.rs:2:5:\ninvoice mismatch\n",
+		"ruby":            "pay.rb:3:in `pay': invoice mismatch (Shop::PayError)\n\tfrom pay.rb:5:in `<main>'\n",
+		"php":             "PHP Fatal error:  Uncaught App\\PayException: invoice mismatch in /app/pay.php:3\nStack trace:\n#0 {main}\n  thrown in /app/pay.php on line 3\n",
+		"dotnet":          "Unhandled exception. System.InvalidOperationException: invoice mismatch\n   at Program.Main() in /app/Program.cs:line 5\n",
+	} {
+		r := Explain(text)
+		if j := ToJSON(r); j.Known || j.Diagnosis != nil {
+			t.Errorf("%s: a repeated error is marked known: %+v", lang, j.Diagnosis)
+		}
+	}
+}
+
+// The same kinds of crash, when a rule does say what they mean.
+func TestExplainKnownCrashStaysKnown(t *testing.T) {
+	testkit.InDir(t, t.TempDir())
+	for text, want := range map[string]string{
+		"KeyError: 'name'\n": "a key that isn't there",
+		"UnboundLocalError: cannot access local variable 'x' where it is not associated with a value\n":           "UnboundLocalError",
+		"panic: assignment to entry in nil map\n\ngoroutine 1 [running]:\nmain.main()\n\t/app/main.go:5 +0x1\n":   "never created",
+		"Exception in thread \"main\" java.lang.StackOverflowError\n\tat Main.f(Main.java:5)\n":                   "keeps calling itself",
+		"TypeError: items.map is not a function\n    at Object.<anonymous> (/app/a.js:1:7)\n\nNode.js v22.24.0\n": "isn't a function, but the code calls it",
+	} {
+		r := Explain(text)
+		if j := ToJSON(r); !j.Known || j.Diagnosis == nil || j.Diagnosis.Confidence != "known" || !strings.Contains(j.Diagnosis.Cause, want) {
+			t.Errorf("%q: %+v", text, j.Diagnosis)
+		}
+	}
+}
+
 // Which task failed is worth saying, though its own error is further up.
 func TestExplainNamesTheTask(t *testing.T) {
 	testkit.InDir(t, t.TempDir())

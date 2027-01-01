@@ -39,6 +39,7 @@ func TestJSONRun(t *testing.T) {
 		"refused.py":  fmt.Sprintf("import socket\nprint('noise')\nsocket.create_connection(('127.0.0.1', %d))\n", free),
 		"server.py":   fmt.Sprintf("import socket,time\ns=socket.socket()\ns.bind(('127.0.0.1',%d))\ns.listen()\nprint('up')\ntime.sleep(60)\n", free),
 		"unknown.py":  "import sys\nprint('key hunter2hunter2 for refused', file=sys.stderr)\nprint('Unexpected token something', file=sys.stderr)\nsys.exit(3)\n",
+		"own.py":      "raise ValueError('invoice mismatch')\n",
 		"variable.py": "password = 'opensesame99'\nd = {}\nd['x']\n",
 	})
 
@@ -79,6 +80,11 @@ func TestJSONRun(t *testing.T) {
 	}
 	if strings.Contains(raw, "hunter2") || !strings.Contains(raw, "for refused") {
 		t.Errorf("a secret from .env must go, and a plain setting stay:\n%s", raw)
+	}
+
+	r, raw, code = runJSON(t, dir, "own.py")
+	if code != 1 || r.Diagnosis == nil || r.Diagnosis.Confidence != "unknown" || r.Diagnosis.File != "own.py" || r.Diagnosis.Line != 1 || !strings.Contains(r.Output, "invoice mismatch") || !strings.Contains(raw, "first error line: ValueError: invoice mismatch") {
+		t.Errorf("a program's own error, only repeated, is unknown and keeps its line: exit %d\n%s", code, raw)
 	}
 
 	if _, raw, _ = runJSON(t, dir, "variable.py"); strings.Contains(raw, "opensesame99") {
