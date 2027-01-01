@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -99,7 +98,7 @@ func firstMatch(t *Target, r *Result) *checks.Diagnosis {
 }
 
 // crashLine is a cause that is only the line a language prints for a crash.
-var crashLine = regexp.MustCompile(`^(?:panic: |[\w:\\]*(?:Error|Exception)(?:: |$))`)
+var crashLine = checks.Rx(`^(?:panic: |[\w:\\]*(?:Error|Exception)(?:: |$))`)
 
 // onlyRepeats says whether d is a crash's own line and nothing more: no rule knew the error.
 func onlyRepeats(d *checks.Diagnosis) bool {
@@ -151,7 +150,7 @@ func Where(t *Target, r *Result) (string, int) {
 	}
 	for _, l := range langs {
 		for _, p := range pats[l] {
-			ms := regexp.MustCompile(p.re).FindAllStringSubmatch(r.Out, -1)
+			ms := checks.Pat(p.re).FindAllStringSubmatch(r.Out, -1)
 			for i := range ms {
 				m := ms[i]
 				if p.last {
@@ -162,7 +161,7 @@ func Where(t *Target, r *Result) (string, int) {
 					f = checks.FindFile(f)
 				}
 				if runtime.GOOS == "windows" {
-					f = regexp.MustCompile(`^/([A-Za-z]:)`).ReplaceAllString(f, "$1")
+					f = checks.Pat(`^/([A-Za-z]:)`).ReplaceAllString(f, "$1")
 				}
 				if checks.UserFile(f) {
 					n, _ := strconv.Atoi(m[2])
@@ -250,11 +249,11 @@ var commonTools = []string{"npm", "npx", "node", "yarn", "pnpm", "bun", "python"
 	"javac", "mvn", "gradle", "cargo", "deno", "uvicorn", "flask", "git", "docker"}
 
 // ReadsPort matches code that reads the PORT variable.
-var ReadsPort = regexp.MustCompile(`process\.env\.PORT\b|process\.env\[["']PORT["']\]|(?:Getenv|LookupEnv|getenv|environ\.get|get)\(\s*["']PORT["']|environ\[["']PORT["']\]|` +
+var ReadsPort = checks.Rx(`process\.env\.PORT\b|process\.env\[["']PORT["']\]|(?:Getenv|LookupEnv|getenv|environ\.get|get)\(\s*["']PORT["']|environ\[["']PORT["']\]|` +
 	`\b(?i:(?:get|lookup|must|read|load|default)\w*env|env)\w*\(\s*["']PORT["']|\benv(?:config)?:"PORT[",]`)
 
 func portRule(t *Target, r *Result) *checks.Diagnosis {
-	if !regexp.MustCompile(`(?i)EADDRINUSE|address already in use|already running on port \d+|port \d+ (?:(is|was) )?(already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|\bEACCES\b.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated|Failed to create server socket \(|A server is already running on port`).MatchString(r.Out) {
+	if !checks.Pat(`(?i)EADDRINUSE|address already in use|already running on port \d+|port \d+ (?:(is|was) )?(already )?in use|only one usage of each socket|forbidden by its access permissions|WinError 100(48|13)|\bEACCES\b.*:\d+|listen tcp.*(bind|permission)|BindException|port is already allocated|Failed to create server socket \(|A server is already running on port`).MatchString(r.Out) {
 		return nil
 	}
 	port := 0
@@ -266,7 +265,7 @@ func portRule(t *Target, r *Result) *checks.Diagnosis {
 		}
 	}
 	if port == 0 { // Python and Java don't say which port: read it from the source
-		if _, _, m := checks.GrepLang(regexp.MustCompile(`(?i)(?:port\s*[=:]\s*|ServerSocket\(\s*|bind\(\(\s*["'][^"']*["']\s*,\s*|listen\(\s*)(\d{2,5})\b`), t.Lang); m != nil {
+		if _, _, m := checks.GrepLang(checks.Pat(`(?i)(?:port\s*[=:]\s*|ServerSocket\(\s*|bind\(\(\s*["'][^"']*["']\s*,\s*|listen\(\s*)(\d{2,5})\b`), t.Lang); m != nil {
 			port, _ = strconv.Atoi(m[1])
 		}
 	}
@@ -342,10 +341,10 @@ func (t *Target) HasEnv(k string) bool {
 	return ok
 }
 
-var EnvName = regexp.MustCompile(`\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b[A-Z]{4,}\b`)
+var EnvName = checks.Rx(`\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|\b[A-Z]{4,}\b`)
 
 // MissingHint marks a line that says something is missing. watch uses it too.
-var MissingHint = regexp.MustCompile(`(?i)not set|\bunset\b|isn't set|missing|required|undefined|must be|is empty|not configured|not found|not defined|no such`)
+var MissingHint = checks.Rx(`(?i)not set|\bunset\b|isn't set|missing|required|undefined|must be|is empty|not configured|not found|not defined|no such`)
 
 func envRule(t *Target, r *Result) *checks.Diagnosis {
 	if r.building {
@@ -353,7 +352,7 @@ func envRule(t *Target, r *Result) *checks.Diagnosis {
 	}
 	name := ""
 	// Python: KeyError coming from os.environ
-	if m := checks.Find(`KeyError: '(\w+)'`, r.Out); m != nil && regexp.MustCompile(`\benviron\b`).MatchString(r.Out) {
+	if m := checks.Find(`KeyError: '(\w+)'`, r.Out); m != nil && checks.Pat(`\benviron\b`).MatchString(r.Out) {
 		name = m[1]
 	}
 	env := checks.ParseEnvFile(".env")
@@ -389,7 +388,7 @@ func envRule(t *Target, r *Result) *checks.Diagnosis {
 func missingEnv(t *Target, name string) *checks.Diagnosis {
 	env := checks.ParseEnvFile(".env")
 	d := &checks.Diagnosis{Cause: "the environment variable " + name + " isn't set"}
-	if f, n, _ := checks.Grep(regexp.MustCompile(`["'.]` + name + `\b`)); f != "" {
+	if f, n, _ := checks.Grep(checks.Pat(`["'.]` + name + `\b`)); f != "" {
 		d.File, d.Line = f, n
 	}
 	if v, ok := env[name]; ok && v != "" {
@@ -440,7 +439,7 @@ func missingEnv(t *Target, name string) *checks.Diagnosis {
 func (r *Result) usedInCode(name string) bool {
 	used, ok := r.inCode[name]
 	if !ok {
-		f, _, _ := checks.Grep(regexp.MustCompile(`(?:env\.|env\[["']|[Ee]nv\(["']|environ\.get\(["']|environ\[["'])` + name + `\b`))
+		f, _, _ := checks.Grep(checks.Pat(`(?:env\.|env\[["']|[Ee]nv\(["']|environ\.get\(["']|environ\[["'])` + name + `\b`))
 		used = f != ""
 		if r.inCode != nil {
 			r.inCode[name] = used
@@ -453,7 +452,7 @@ var portServices = map[string]string{"5432": "PostgreSQL", "3306": "MySQL", "637
 	"5672": "RabbitMQ", "9092": "Kafka", "9200": "Elasticsearch", "11434": "Ollama", "2375": "Docker"}
 
 func refused(t *Target, r *Result) *checks.Diagnosis {
-	if !regexp.MustCompile(`(?i)ECONNREFUSED|connection refused|actively refused|WinError 10061|Can't create a connection to host`).MatchString(r.Out) {
+	if !checks.Pat(`(?i)ECONNREFUSED|connection refused|actively refused|WinError 10061|Can't create a connection to host`).MatchString(r.Out) {
 		return nil
 	}
 	m := checks.Find(`(?i)(?:ECONNREFUSED|refused|dial tcp|connect(?:ion)? to|host)[^\n]*?((?:\d{1,3}\.){3}\d{1,3}|localhost|\[?::1\]?):(\d{2,5})`, r.Out)
@@ -592,7 +591,7 @@ func wrongFolder(name string) *checks.Diagnosis {
 
 // watchLimitText is Linux's cap on watched files (inotify) as Node, chokidar, webpack and Python's
 // watchdog report it. Node says ENOSPC, the same code as a full disk, so it must be read first.
-var watchLimitText = regexp.MustCompile(`System limit for number of file watchers reached|inotify watch limit reached|ENOSPC\b[^\n]*\bwatch '|\bwatch \S+ ENOSPC\b`)
+var watchLimitText = checks.Rx(`System limit for number of file watchers reached|inotify watch limit reached|ENOSPC\b[^\n]*\bwatch '|\bwatch \S+ ENOSPC\b`)
 
 // watchLimit: a dev server that watches a big project runs out of Linux's file watchers. Node's
 // watchers (chokidar, used by Vite and nodemon, and webpack's watchpack, used by Next.js) can poll
@@ -606,7 +605,7 @@ func watchLimit(t *Target, r *Result) *checks.Diagnosis {
 		d.Check("this machine allows %s watched files per user (fs.inotify.max_user_watches)", strings.TrimSpace(string(b)))
 	}
 	raise := "sudo sysctl fs.inotify.max_user_watches=524288, and to keep it after a restart: echo fs.inotify.max_user_watches=524288 | sudo tee /etc/sysctl.d/40-max-user-watches.conf"
-	if t.Lang == "node" || regexp.MustCompile(`chokidar|[Ww]atchpack|FSWatcher|node:internal/fs/watchers`).MatchString(r.Out) {
+	if t.Lang == "node" || checks.Pat(`chokidar|[Ww]atchpack|FSWatcher|node:internal/fs/watchers`).MatchString(r.Out) {
 		d.Fixes = []checks.Fix{{Desc: "run with CHOKIDAR_USEPOLLING=true and WATCHPACK_POLLING=true, so the file watchers poll for changes instead (a little more CPU)",
 			Safe: true, Keep: "raise the limit: " + raise,
 			Apply: func() error {
@@ -626,9 +625,9 @@ func system(t *Target, r *Result) *checks.Diagnosis {
 		return d
 	}
 	switch {
-	case regexp.MustCompile(`(?i)\bENOSPC\b|no space left|not enough space on the disk`).MatchString(r.Out):
+	case checks.Pat(`(?i)\bENOSPC\b|no space left|not enough space on the disk`).MatchString(r.Out):
 		return &checks.Diagnosis{Cause: "the disk is full", Advice: []string{"free some space, then run it again"}}
-	case regexp.MustCompile(`(?i)permission denied|\bEACCES\b|\bEPERM\b|access is denied|WinError 5\b`).MatchString(r.Out):
+	case checks.Pat(`(?i)permission denied|\bEACCES\b|\bEPERM\b|access is denied|WinError 5\b`).MatchString(r.Out):
 		d := &checks.Diagnosis{Cause: "the system refused access to a file"}
 		if m := checks.Find(`(?i)(?:EACCES|EPERM)[^\n']*'([^']+)'|Permission denied: '([^']+)'|(?:open|mkdir|create|remove|chmod|stat) ([^\n:]+): permission`, r.Out); m != nil {
 			f := m[1] + m[2] + m[3]

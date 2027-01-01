@@ -14,6 +14,10 @@ func ReadLines(file string) []string {
 	if err != nil {
 		return nil
 	}
+	return splitLines(b)
+}
+
+func splitLines(b []byte) []string {
 	return strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 }
 
@@ -52,7 +56,7 @@ func RelPath(f string) string {
 	return rel
 }
 
-func Find(re, s string) []string { return regexp.MustCompile(re).FindStringSubmatch(s) }
+func Find(re, s string) []string { return Pat(re).FindStringSubmatch(s) }
 
 var skipDirs = map[string]bool{"node_modules": true, ".git": true, ".venv": true, "venv": true, "env": true,
 	"target": true, "build": true, "dist": true, "__pycache__": true, "vendor": true, ".next": true}
@@ -109,9 +113,11 @@ var srcExt = map[string]bool{".py": true, ".js": true, ".mjs": true, ".cjs": tru
 	".cs": true, ".ex": true, ".exs": true, ".dart": true, ".kt": true, ".scala": true, ".swift": true, ".zig": true, ".hs": true, ".clj": true, ".pl": true, ".pm": true, ".lua": true, ".R": true, ".r": true}
 
 // Grep returns the first file:line in the project's source matching re.
-func Grep(re *regexp.Regexp) (string, int, []string) { return GrepLang(re, "") }
+func Grep(re *Re) (string, int, []string) { return GrepLang(re, "") }
 
-func GrepLang(re *regexp.Regexp, lang string) (string, int, []string) {
+// GrepLang is Grep in one language's files. A big project has thousands, and hardly any can match:
+// a file without the pattern's words is skipped whole, before it's cut into lines.
+func GrepLang(re *Re, lang string) (string, int, []string) {
 	var file string
 	var line int
 	var sub []string
@@ -122,7 +128,11 @@ func GrepLang(re *regexp.Regexp, lang string) (string, int, []string) {
 		if st, err := os.Stat(p); err != nil || st.Size() > 1<<20 {
 			return true
 		}
-		for i, l := range ReadLines(p) {
+		b, err := os.ReadFile(p)
+		if err != nil || !re.InFile(b) {
+			return true
+		}
+		for i, l := range splitLines(b) {
 			if m := re.FindStringSubmatch(l); m != nil {
 				file, line, sub = p, i+1, m
 				return false

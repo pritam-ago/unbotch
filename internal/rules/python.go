@@ -3,7 +3,6 @@ package rules
 import (
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -22,14 +21,14 @@ var pipName = map[string]string{"cv2": "opencv-python", "PIL": "Pillow", "yaml":
 	"win32api": "pywin32", "win32con": "pywin32", "win32gui": "pywin32", "win32com": "pywin32", "pythoncom": "pywin32", "pywintypes": "pywin32"}
 
 func norm(s string) string {
-	return regexp.MustCompile(`[-_.]+`).ReplaceAllString(strings.ToLower(s), "-")
+	return checks.Pat(`[-_.]+`).ReplaceAllString(strings.ToLower(s), "-")
 }
 
 func declaredPy(pkg string) string {
 	fs, _ := filepath.Glob("requirements*.txt")
 	for _, f := range append(fs, "pyproject.toml") {
 		for _, l := range checks.ReadLines(f) {
-			for _, m := range regexp.MustCompile(`[A-Za-z0-9][\w.\-]*`).FindAllString(strings.SplitN(l, "#", 2)[0], -1) {
+			for _, m := range checks.Pat(`[A-Za-z0-9][\w.\-]*`).FindAllString(strings.SplitN(l, "#", 2)[0], -1) {
 				if norm(m) == norm(pkg) {
 					return f
 				}
@@ -71,7 +70,7 @@ func (t *Target) pipInstall(args ...string) error {
 }
 
 // jsFrames is Node's version line or its stack: the SyntaxError beside it is JavaScript's.
-var jsFrames = regexp.MustCompile(`(?m)^Node\.js v|^\s+at .*\(?(?:node:|file://|\S+\.[cm]?[jt]sx?:\d+)`)
+var jsFrames = checks.Rx(`(?m)^Node\.js v|^\s+at .*\(?(?:node:|file://|\S+\.[cm]?[jt]sx?:\d+)`)
 
 func pythonRules(t *Target, r *Result) *checks.Diagnosis {
 	if m := checks.Find(`partially initialized module '([\w.]+)'`, r.Out); m != nil {
@@ -159,7 +158,7 @@ func pythonRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	ms := regexp.MustCompile(`(?m)^(?:[\w.]+\.)?(\w+(?:Error|Exception|Interrupt|Iteration)): ?(.*)$`).FindAllStringSubmatch(r.Out, -1)
+	ms := checks.Pat(`(?m)^(?:[\w.]+\.)?(\w+(?:Error|Exception|Interrupt|Iteration)): ?(.*)$`).FindAllStringSubmatch(r.Out, -1)
 	if ms == nil {
 		return nil
 	}
@@ -218,7 +217,7 @@ func pythonMore(t *Target, r *Result) *checks.Diagnosis {
 	if strings.Contains(r.Out, "No module named 'distutils'") {
 		return noDistutils(t, r)
 	}
-	if regexp.MustCompile(`Microsoft Visual C\+\+ [\d.]+ or greater is required|error: command '[\w./-]*(?:gcc|cc|clang)' failed`).MatchString(r.Out) {
+	if checks.Pat(`Microsoft Visual C\+\+ [\d.]+ or greater is required|error: command '[\w./-]*(?:gcc|cc|clang)' failed`).MatchString(r.Out) {
 		pkg := "a package"
 		if m := checks.Find(`Failed building wheel for (\S+)|Failed to build (\S+)`, r.Out); m != nil {
 			pkg = m[1] + m[2]

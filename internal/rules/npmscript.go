@@ -10,13 +10,13 @@ import (
 )
 
 // npmScriptLine is how npm shows the script it runs: "> name@1.0.0 dev" then "> the command".
-var npmScriptLine = regexp.MustCompile(`(?m)^> .+@\S+ ([\w:.-]+)\r?\n> (.+)$`)
+var npmScriptLine = checks.Rx(`(?m)^> .+@\S+ ([\w:.-]+)\r?\n> (.+)$`)
 
 // shNotFound is a shell saying a command isn't there: dash, bash, zsh.
-var shNotFound = regexp.MustCompile(`(?m)^(?:/bin/)?(?:sh|bash|zsh)(?:: \d+| -c)?: (?:line \d+: )?([\w@./-]+): (?:not found|command not found)\s*$`)
+var shNotFound = checks.Rx(`(?m)^(?:/bin/)?(?:sh|bash|zsh)(?:: \d+| -c)?: (?:line \d+: )?([\w@./-]+): (?:not found|command not found)\s*$`)
 
 // shOpenQuote is a shell finding a quote that isn't closed.
-var shOpenQuote = regexp.MustCompile("(?m)Syntax error: Unterminated quoted string|unexpected EOF while looking for matching [`'\"]")
+var shOpenQuote = checks.Rx("(?m)Syntax error: Unterminated quoted string|unexpected EOF while looking for matching [`'\"]")
 
 // toolPackage is the npm package that gives a command, where the names differ.
 var toolPackage = map[string]string{"tsc": "typescript", "ts-node-dev": "ts-node-dev", "react-scripts": "react-scripts",

@@ -26,7 +26,7 @@ func resolveRules(t *Target, r *Result) *checks.Diagnosis {
 }
 
 // Node's own modules, which no browser has.
-var browserCantResolve = regexp.MustCompile(`Module not found: (?:Error: )?Can't resolve '((?:node:)?(?:fs|fs/promises|path|child_process|net|tls|dns|os|crypto|zlib|http|https|stream|worker_threads|readline|module))'`)
+var browserCantResolve = checks.Rx(`Module not found: (?:Error: )?Can't resolve '((?:node:)?(?:fs|fs/promises|path|child_process|net|tls|dns|os|crypto|zlib|http|https|stream|worker_threads|readline|module))'`)
 
 func nodeModuleInBrowser(t *Target, r *Result) *checks.Diagnosis {
 	m := browserCantResolve.FindStringSubmatch(r.Out)
@@ -73,7 +73,7 @@ func importTrace(out string) []string {
 			}
 			continue
 		}
-		f := strings.TrimSpace(regexp.MustCompile(`\s*\[[^\]]*\]$`).ReplaceAllString(l, ""))
+		f := strings.TrimSpace(checks.Pat(`\s*\[[^\]]*\]$`).ReplaceAllString(l, ""))
 		if !strings.HasPrefix(f, "./") && !strings.HasPrefix(f, "../") {
 			break
 		}
@@ -96,7 +96,7 @@ func usesClient(f string) bool {
 	return false
 }
 
-var aliasImport = regexp.MustCompile(`Module not found: (?:Error: )?Can't resolve '((@|~)/[^']*)'`)
+var aliasImport = checks.Rx(`Module not found: (?:Error: )?Can't resolve '((@|~)/[^']*)'`)
 
 func aliasNotSetUp(t *Target, r *Result) *checks.Diagnosis {
 	m := aliasImport.FindStringSubmatch(r.Out)
@@ -142,7 +142,7 @@ func aliasNotSetUp(t *Target, r *Result) *checks.Diagnosis {
 	case cfg == "":
 		d.Check("there's no tsconfig.json or jsconfig.json %s, which is where the %s/ alias is usually set up", where, m[2])
 		name := "a jsconfig.json (or tsconfig.json)"
-		if f := failingFile.FindStringSubmatch(checks.Ansi.ReplaceAllString(r.Out, "")); f != nil && regexp.MustCompile(`\.tsx?$`).MatchString(f[1]) {
+		if f := failingFile.FindStringSubmatch(checks.Ansi.ReplaceAllString(r.Out, "")); f != nil && checks.Pat(`\.tsx?$`).MatchString(f[1]) {
 			name = path.Join(in, "tsconfig.json")
 		}
 		d.Advise(`add %s with: {"compilerOptions": {"paths": {"%s": ["%s"]}}}`, name, alias, base)
@@ -175,7 +175,7 @@ func aliasNotSetUp(t *Target, r *Result) *checks.Diagnosis {
 }
 
 // failingFile is the file a bundler names just above "Module not found".
-var failingFile = regexp.MustCompile(`\./([^\s:]+\.[jt]sx?)(?::\d+:\d+)?\s*\n[^\n]*Module not found`)
+var failingFile = checks.Rx(`\./([^\s:]+\.[jt]sx?)(?::\d+:\d+)?\s*\n[^\n]*Module not found`)
 
 // partFolder is the folder that a bundler's paths start from, when a script here started it in a
 // folder of its own, like client: the one that has the failing file. It's "" for this folder.
@@ -216,7 +216,7 @@ func ignoredAt(p string) string {
 			continue
 		}
 		rule, _, _ := strings.Cut(strings.TrimSpace(string(out)), "\t")
-		if m := regexp.MustCompile(`^(.*:\d+):(.*)$`).FindStringSubmatch(rule); m != nil {
+		if m := checks.Pat(`^(.*:\d+):(.*)$`).FindStringSubmatch(rule); m != nil {
 			return m[1] + " (" + m[2] + ")"
 		}
 	}
@@ -241,7 +241,7 @@ func withExt(p string) string {
 	return ""
 }
 
-var unconfiguredHost = regexp.MustCompile(`Invalid src prop \(([^)\s]+)\) on ` + "`next/image`" + `, hostname "([^"]+)" is not configured under images in your ` + "`(next\\.config\\.\\w+)`")
+var unconfiguredHost = checks.Rx(`Invalid src prop \(([^)\s]+)\) on ` + "`next/image`" + `, hostname "([^"]+)" is not configured under images in your ` + "`(next\\.config\\.\\w+)`")
 
 func nextImageHost(t *Target, r *Result) *checks.Diagnosis {
 	m := unconfiguredHost.FindStringSubmatch(r.Out)

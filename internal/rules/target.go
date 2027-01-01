@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -160,7 +159,7 @@ func (t *Target) progNames() []string {
 		if m := checks.Find(`(?m)^module\s+"?([^\s"]+)`, strings.Join(checks.ReadLines(filepath.Join(dir, "go.mod")), "\n")); m != nil {
 			p := strings.Split(m[1], "/")
 			last := p[len(p)-1]
-			if len(p) > 1 && regexp.MustCompile(`^v\d+$`).MatchString(last) {
+			if len(p) > 1 && checks.Pat(`^v\d+$`).MatchString(last) {
 				last = p[len(p)-2]
 			}
 			names = append(names, last)

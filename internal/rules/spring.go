@@ -74,7 +74,7 @@ func globs(dir, pat string) []string {
 	return m
 }
 
-var datasourceURL = regexp.MustCompile(`(?m)^\s*(?:spring\.datasource\.url\s*[=:]|url\s*:\s*\S*jdbc:)`)
+var datasourceURL = checks.Rx(`(?m)^\s*(?:spring\.datasource\.url\s*[=:]|url\s*:\s*\S*jdbc:)`)
 
 func hasDatasourceURL(f string) bool {
 	return datasourceURL.MatchString(strings.Join(checks.ReadLines(f), "\n"))

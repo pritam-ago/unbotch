@@ -3,7 +3,6 @@ package rules
 import (
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -12,9 +11,9 @@ import (
 
 var (
 	// src/a.ts(2,7): error TS2322: ... and, in a terminal, src/a.ts:2:58 - error TS2304: ...
-	tsError   = regexp.MustCompile(`(?m)([\w@./\\+\[\]()$-]+\.[cm]?tsx?)(?:\((\d+),\d+\):|:(\d+):\d+ -) error (TS\d+): (.+)$`)
-	mypyError = regexp.MustCompile(`(?m)^([^\s:]+\.pyi?):(\d+)(?::\d+)?: error: (.+?)(?:\s+\[([\w-]+)\])?$`)
-	tsModule  = regexp.MustCompile(`Cannot find module '([^']+)'`)
+	tsError   = checks.Rx(`(?m)([\w@./\\+\[\]()$-]+\.[cm]?tsx?)(?:\((\d+),\d+\):|:(\d+):\d+ -) error (TS\d+): (.+)$`)
+	mypyError = checks.Rx(`(?m)^([^\s:]+\.pyi?):(\d+)(?::\d+)?: error: (.+?)(?:\s+\[([\w-]+)\])?$`)
+	tsModule  = checks.Rx(`Cannot find module '([^']+)'`)
 )
 
 // typesFor are the packages whose types give a name TypeScript can't find.
@@ -27,7 +26,7 @@ func tsErrors(t *Target, r *Result) *checks.Diagnosis {
 	all := tsError.FindAllStringSubmatch(out, -1)
 	if all == nil {
 		ms := mypyError.FindAllStringSubmatch(out, -1)
-		if ms == nil || !regexp.MustCompile(`(?m)^Found \d+ errors? in \d+ file`).MatchString(out) {
+		if ms == nil || !checks.Pat(`(?m)^Found \d+ errors? in \d+ file`).MatchString(out) {
 			return nil
 		}
 		return typeErrors("mypy", len(ms), ms[0][1], ms[0][2], ms[0][3])
@@ -78,7 +77,7 @@ func tsErrors(t *Target, r *Result) *checks.Diagnosis {
 		return d
 	}
 	if code == "TS7016" {
-		if mod := regexp.MustCompile(`declaration file for module '([^']+)'`).FindStringSubmatch(msg); mod != nil && !strings.HasPrefix(mod[1], ".") {
+		if mod := checks.Pat(`declaration file for module '([^']+)'`).FindStringSubmatch(msg); mod != nil && !strings.HasPrefix(mod[1], ".") {
 			pkg := npmName(mod[1])
 			d := &checks.Diagnosis{Cause: "the package " + pkg + " has no types, and the project's settings want them"}
 			tsAt(d, file, line)
@@ -163,15 +162,15 @@ func addDev(pkg string) string {
 
 // Bundlers that can't find an import: webpack, Vite (Rollup and Rolldown), esbuild.
 var cantResolve = []struct {
-	re        *regexp.Regexp
+	re        *checks.Re
 	imp, from int // the groups that hold the import and the file it's in
 }{
-	{regexp.MustCompile(`\[UNRESOLVED_IMPORT\] Could not resolve '([^']+)' in (\S+)`), 1, 2},
-	{regexp.MustCompile(`Failed to resolve import "([^"]+)" from "([^"]+)"`), 1, 2},
-	{regexp.MustCompile(`Rollup failed to resolve import "([^"]+)" from "([^"]+)"`), 1, 2},
-	{regexp.MustCompile(`Could not resolve "([^"]+)"\s+([^\s:]+):\d+:\d+:`), 1, 2},
-	{regexp.MustCompile(`(?m)in (\S+\.\w+)(?: [\d:-]+)?\r?\nModule not found: Error: Can't resolve '([^']+)'`), 2, 1},
-	{regexp.MustCompile(`Module not found: (?:Error: )?Can't resolve '([^']+)'`), 1, 0},
+	{checks.Rx(`\[UNRESOLVED_IMPORT\] Could not resolve '([^']+)' in (\S+)`), 1, 2},
+	{checks.Rx(`Failed to resolve import "([^"]+)" from "([^"]+)"`), 1, 2},
+	{checks.Rx(`Rollup failed to resolve import "([^"]+)" from "([^"]+)"`), 1, 2},
+	{checks.Rx(`Could not resolve "([^"]+)"\s+([^\s:]+):\d+:\d+:`), 1, 2},
+	{checks.Rx(`(?m)in (\S+\.\w+)(?: [\d:-]+)?\r?\nModule not found: Error: Can't resolve '([^']+)'`), 2, 1},
+	{checks.Rx(`Module not found: (?:Error: )?Can't resolve '([^']+)'`), 1, 0},
 }
 
 // bundlerCantResolve explains an import no bundler rule before it knew: a package that isn't

@@ -31,7 +31,7 @@ func phpRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if regexp.MustCompile(`Failed opening required '[^'\n]*vendor[\\/]autoload\.php'`).MatchString(r.Out) {
+	if checks.Pat(`Failed opening required '[^'\n]*vendor[\\/]autoload\.php'`).MatchString(r.Out) {
 		d := &checks.Diagnosis{Cause: "the project's PHP packages aren't installed: vendor/autoload.php is missing"}
 		if checks.Exists("vendor/autoload.php") {
 			d.Check("this folder has vendor/autoload.php, so the path in the require line is wrong")
@@ -83,7 +83,7 @@ func phpRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if strings.Contains(r.Out, "could not find driver") && regexp.MustCompile(`PDOException|QueryException|\bPDO\b`).MatchString(r.Out) {
+	if strings.Contains(r.Out, "could not find driver") && checks.Pat(`PDOException|QueryException|\bPDO\b`).MatchString(r.Out) {
 		kind := ""
 		if m := checks.Find(`Connection: (\w+)`, r.Out); m != nil {
 			kind = m[1]
@@ -135,7 +135,7 @@ func phpRules(t *Target, r *Result) *checks.Diagnosis {
 
 // phpAt puts the line of the user's own code in d.
 func phpAt(d *checks.Diagnosis, out string) *checks.Diagnosis {
-	for _, m := range regexp.MustCompile(`(?m)(?: in |^#\d+ )([^\s()]+\.php)(?::|\()(\d+)`).FindAllStringSubmatch(out, -1) {
+	for _, m := range checks.Pat(`(?m)(?: in |^#\d+ )([^\s()]+\.php)(?::|\()(\d+)`).FindAllStringSubmatch(out, -1) {
 		if checks.UserFile(m[1]) {
 			d.File, d.Line = m[1], checks.Atoi(m[2])
 			break

@@ -3,7 +3,6 @@ package rules
 import (
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -289,7 +288,7 @@ func madeKey(t *Target, m []string, d *checks.Diagnosis) {
 
 // goneFromPython is what a C compiler says of code made for an older Python: parts of
 // Python's inside that later versions changed or dropped.
-var goneFromPython = regexp.MustCompile(`implicit declaration of function ['‘]_?Py\w+|(?:PyThreadState|PyLongObject|PyFrameObject|PyInterpreterState|_PyCFrame|struct _\w+)['’][^\n]* has no member|to function ['‘]_Py\w+|['‘]Py\w+['’] undeclared`)
+var goneFromPython = checks.Rx(`implicit declaration of function ['‘]_?Py\w+|(?:PyThreadState|PyLongObject|PyFrameObject|PyInterpreterState|_PyCFrame|struct _\w+)['’][^\n]* has no member|to function ['‘]_Py\w+|['‘]Py\w+['’] undeclared`)
 
 // tooOldForPython: a package has no ready-made file for this Python, and its source is from
 // before that Python came out.
@@ -299,7 +298,7 @@ func tooOldForPython(t *Target, r *Result) *checks.Diagnosis {
 	if m := checks.Find(`KeyError: '__version__'\n`, r.Out); m != nil && strings.Contains(r.Out, "Getting requirements to build wheel") {
 		// An old setup.py reads its version with exec() and locals(): gone since Python 3.13.
 		before := r.Out[:strings.Index(r.Out, "KeyError: '__version__'")]
-		if all := regexp.MustCompile(`(?m)^\s*Collecting ([\w.-]+)==([\w.]+)`).FindAllStringSubmatch(before, -1); len(all) > 0 {
+		if all := checks.Pat(`(?m)^\s*Collecting ([\w.-]+)==([\w.]+)`).FindAllStringSubmatch(before, -1); len(all) > 0 {
 			name = all[len(all)-1][1] + " " + all[len(all)-1][2]
 		}
 	} else if goneFromPython.MatchString(r.Out) {
@@ -324,4 +323,4 @@ func tooOldForPython(t *Target, r *Result) *checks.Diagnosis {
 
 // notRust are lines that begin with "error:" as the Rust compiler's do, but come from tools
 // that compile nothing: pip, uv, Bun, xcodebuild.
-var notRust = regexp.MustCompile(`^(?:script "|Script not found|subprocess-exited|Build failed$|Failed to spawn|The current Python platform|process exited with code)`)
+var notRust = checks.Rx(`^(?:script "|Script not found|subprocess-exited|Build failed$|Failed to spawn|The current Python platform|process exited with code)`)

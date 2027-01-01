@@ -16,14 +16,14 @@ import (
 // says is one error. The groups named f and l in re are the file and line it's at; say and try
 // use its groups as ${n}.
 type says struct {
-	re  *regexp.Regexp
+	re  *checks.Re
 	say string
 	try string
 	fix func(*Target, []string, *checks.Diagnosis) // adds what this machine or project shows
 }
 
 // frames find the lines of a crash in the user's own code, when the error itself has no place.
-var frames = map[string]*regexp.Regexp{
+var frames = map[string]*checks.Re{
 	"elixir":  rx(`(?m)^\s+(?:\(\w+ [\d.]+\) )?(\S+\.exs?):(\d+): `),
 	"dart":    rx(`(?m)^#\d+\s.*\((?:file://)?(/?[^():]+\.dart):(\d+):\d+\)`),
 	"zig":     rx(`(?m)^(\S+\.zig):(\d+):\d+: 0x`),
@@ -175,7 +175,7 @@ func (s says) read(t *Target, r *Result, lang string) *checks.Diagnosis {
 		return nil
 	}
 	fill := func(tpl string) string {
-		return strings.TrimSpace(string(s.re.ExpandString(nil, tpl, r.Out, i)))
+		return strings.TrimSpace(string(s.re.Regexp().ExpandString(nil, tpl, r.Out, i)))
 	}
 	say := fill(s.say)
 	if name, ok := strings.CutPrefix(say, "env:"); ok {
@@ -260,7 +260,7 @@ func fixPub(t *Target, m []string, d *checks.Diagnosis) {
 		d.Advise("if it's the package you want (look on pub.dev), add it: dart pub add %s", m[1])
 	default:
 		tool := "dart"
-		if regexp.MustCompile(`(?m)^\s+sdk:\s*flutter`).MatchString(b) {
+		if checks.Pat(`(?m)^\s+sdk:\s*flutter`).MatchString(b) {
 			tool = "flutter"
 		}
 		d.Check("pubspec.yaml lists it")

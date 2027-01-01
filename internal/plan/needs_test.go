@@ -215,3 +215,15 @@ func TestComposeDependsOnAfterPorts(t *testing.T) {
 		t.Errorf("cache depends on helperdb: %+v", svcs)
 	}
 }
+
+// A line passed over quickly must be one that gives no address when it's read in full.
+func TestLinesPassedOverHoldNoAddress(t *testing.T) {
+	for _, l := range []string{`const u = "redis://cache:6379"`, `x = 'localhost:5432'`, "`127.0.0.1:27017`", `{ Host: 'LocalHost', Port: 1025 }`, `{host:"127.0.0.1", port:6379}`} {
+		if !mayHoldAddress(l) {
+			t.Errorf("passed over %s", l)
+		}
+	}
+	if mayHoldAddress("const express = require('express')") {
+		t.Error("an ordinary line isn't passed over")
+	}
+}

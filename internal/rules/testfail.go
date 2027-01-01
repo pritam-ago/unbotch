@@ -3,7 +3,6 @@ package rules
 import (
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -15,13 +14,13 @@ import (
 
 // aRunner is how one test runner says how many failed, how many there were, and the first.
 type aRunner struct {
-	failed, total *regexp.Regexp // a number each
-	passed        *regexp.Regexp // when it only says how many passed
-	first         *regexp.Regexp // the groups together name the first failing test
-	at            *regexp.Regexp // file and line of the failure
+	failed, total *checks.Re // a number each
+	passed        *checks.Re // when it only says how many passed
+	first         *checks.Re // the groups together name the first failing test
+	at            *checks.Re // file and line of the failure
 }
 
-func rx(s string) *regexp.Regexp { return regexp.MustCompile(s) }
+func rx(s string) *checks.Re { return checks.Rx(s) }
 
 var testRunners = []aRunner{
 	{failed: rx(`(?m)^\s*Tests\s+(\d+) failed`), total: rx(`(?m)^\s*Tests\s+\d+ failed.*\((\d+)\)`), first: rx(`(?m)^ FAIL  (\S+ > .+)$`), at: rx(`(?m)^ ❯ (?:.* )?([^\s()]+\.[cm]?[jt]sx?):(\d+):\d+$`)},

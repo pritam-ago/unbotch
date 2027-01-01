@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/rules"
@@ -68,5 +69,16 @@ func TestNoRuleShowsWhatChanged(t *testing.T) {
 	d = diagnoseWithChanges(tg, &rules.Result{Exit: 1, Out: out}, tools)
 	if text := strings.Join(d.Checks, "\n"); strings.Contains(text, "since the last run") {
 		t.Errorf("no record, nothing to compare:\n%s", text)
+	}
+}
+
+// npm's version is read from its files. When that gives one, it's what npm itself says.
+func TestNpmVersionIsWhatNpmSays(t *testing.T) {
+	v := npmVersion()
+	if v == "" {
+		t.Skip("npm isn't here, or isn't where it's usually installed")
+	}
+	if out, err := checks.Quiet(time.Minute, nil, "npm", "--version"); err != nil || strings.TrimSpace(out) != v {
+		t.Errorf("read %s, but npm says %q (%v)", v, strings.TrimSpace(out), err)
 	}
 }

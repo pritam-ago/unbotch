@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -124,7 +123,7 @@ func composeNoFile(t *Target, r *Result) *checks.Diagnosis {
 	return d
 }
 
-var nameTaken = regexp.MustCompile(`Conflict\. The container name "/([^"]+)" is already in use by container "([0-9a-f]{12})[0-9a-f]*"`)
+var nameTaken = checks.Rx(`Conflict\. The container name "/([^"]+)" is already in use by container "([0-9a-f]{12})[0-9a-f]*"`)
 
 func containerNameTaken(t *Target, r *Result) *checks.Diagnosis {
 	m := nameTaken.FindStringSubmatch(r.Out)

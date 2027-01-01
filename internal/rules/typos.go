@@ -2,7 +2,6 @@ package rules
 
 import (
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
@@ -131,7 +130,7 @@ func reqTypo(pkg string) (file, name string, line int) {
 }
 
 // reqName is the package name at the start of a requirements line.
-var reqName = regexp.MustCompile(`^\s*([A-Za-z0-9][\w.\-]*)`)
+var reqName = checks.Rx(`^\s*([A-Za-z0-9][\w.\-]*)`)
 
 // lookalikes lists the names a project asks to install that are a letter off a popular
 // package, as "expresss (express?)": in package.json for npm, in requirements files for pip.

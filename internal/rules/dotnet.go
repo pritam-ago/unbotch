@@ -3,7 +3,6 @@ package rules
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 
@@ -11,15 +10,15 @@ import (
 )
 
 var (
-	csError     = regexp.MustCompile(`(?m)^\s*((?:[A-Za-z]:)?[^\s(:][^(:\n]*\.(?:cs|fs|cshtml|razor))\((\d+),\d+(?:,\d+,\d+)?\): error ((?:CS|FS|RZ)\d+): (.+?)(?: \[[^\]\n]*\])?\s*$`)
-	dotnetCrash = regexp.MustCompile(`(?m)^Unhandled exception\. ([\w.]+?)(?: \(0x[0-9A-Fa-f]+\))?: (.*)$`)
-	dotnetFrame = regexp.MustCompile(`(?m)^\s+at .+ in (.+?):line (\d+)\s*$`)
+	csError     = checks.Rx(`(?m)^\s*((?:[A-Za-z]:)?[^\s(:][^(:\n]*\.(?:cs|fs|cshtml|razor))\((\d+),\d+(?:,\d+,\d+)?\): error ((?:CS|FS|RZ)\d+): (.+?)(?: \[[^\]\n]*\])?\s*$`)
+	dotnetCrash = checks.Rx(`(?m)^Unhandled exception\. ([\w.]+?)(?: \(0x[0-9A-Fa-f]+\))?: (.*)$`)
+	dotnetFrame = checks.Rx(`(?m)^\s+at .+ in (.+?):line (\d+)\s*$`)
 )
 
 func dotnetRules(t *Target, r *Result) *checks.Diagnosis {
 	if m := checks.Find(`Requested SDK version: (\S+)\s+global\.json file: ([^\r\n]+)`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "global.json asks for the .NET SDK " + m[1] + ", which isn't installed"}
-		if have := regexp.MustCompile(`(?m)^(\d+\.\d+\.\d+\S*) \[`).FindAllStringSubmatch(r.Out, -1); len(have) > 0 {
+		if have := checks.Pat(`(?m)^(\d+\.\d+\.\d+\S*) \[`).FindAllStringSubmatch(r.Out, -1); len(have) > 0 {
 			var vs []string
 			for _, h := range have {
 				vs = append(vs, h[1])
@@ -41,7 +40,7 @@ func dotnetRules(t *Target, r *Result) *checks.Diagnosis {
 			what = "the ASP.NET Core " + m[2] + " runtime"
 		}
 		d := &checks.Diagnosis{Cause: "the program was built for " + what + ", which isn't installed"}
-		if h := regexp.MustCompile(`(?m)^\s+(\d+\.\d+\.\d+\S*) at \[`).FindAllStringSubmatch(r.Out, -1); len(h) > 0 {
+		if h := checks.Pat(`(?m)^\s+(\d+\.\d+\.\d+\S*) at \[`).FindAllStringSubmatch(r.Out, -1); len(h) > 0 {
 			d.Check("the newest one it found is %s", h[len(h)-1][1])
 		}
 		d.Advise("install %s from https://dotnet.microsoft.com/download/dotnet/%s.0", what, m[2])
@@ -177,7 +176,7 @@ func dotnetProjects(dir string) []string {
 		fs, _ := filepath.Glob(filepath.Join(dir, glob))
 		for _, f := range fs {
 			b, _ := os.ReadFile(f)
-			if s := string(b); regexp.MustCompile(`Sdk="Microsoft\.NET\.Sdk\.(?:Web|Worker|BlazorWebAssembly)|<OutputType>\s*(?:Win)?Exe`).MatchString(s) {
+			if s := string(b); checks.Pat(`Sdk="Microsoft\.NET\.Sdk\.(?:Web|Worker|BlazorWebAssembly)|<OutputType>\s*(?:Win)?Exe`).MatchString(s) {
 				out = append(out, filepath.ToSlash(filepath.Dir(f)))
 			}
 		}

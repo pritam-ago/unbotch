@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
@@ -13,7 +12,7 @@ import (
 	"github.com/pritam-ago/unbotch/internal/services"
 )
 
-var pullAccessDenied = regexp.MustCompile(`(?i)pull access denied for ([^\s,]+)`)
+var pullAccessDenied = checks.Rx(`(?i)pull access denied for ([^\s,]+)`)
 
 func dockerRules(t *Target, r *Result) *checks.Diagnosis {
 	if m := pullAccessDenied.FindStringSubmatch(r.Out); m != nil {
@@ -26,7 +25,7 @@ func dockerRules(t *Target, r *Result) *checks.Diagnosis {
 			d.Advise("build it locally first with `docker compose build` (or `docker compose up --build`)")
 			return d
 		}
-		if regexp.MustCompile(`^(?:docker\.io/)?minio/(?:minio|mc)$`).MatchString(image) {
+		if checks.Pat(`^(?:docker\.io/)?minio/(?:minio|mc)$`).MatchString(image) {
 			d := &checks.Diagnosis{Cause: image + " is gone from Docker Hub, so the login Docker suggests won't help"}
 			d.Advise("use another S3 server's image in the compose file, like versity/versitygw, with its own settings")
 			d.Advise("or, when the compose file isn't yours to change: start S3 storage another way, on the port the app expects")
@@ -42,7 +41,7 @@ func dockerRules(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("check the image name and tag for a typo; if it is private, run `%s` first (unbotch never logs in for you)", login)
 		return d
 	}
-	if regexp.MustCompile(`Cannot connect to the Docker daemon|pipe[/\\]docker\w*Engine|docker daemon is not running`).MatchString(r.Out) {
+	if checks.Pat(`Cannot connect to the Docker daemon|pipe[/\\]docker\w*Engine|docker daemon is not running`).MatchString(r.Out) {
 		why := services.DockerDown()
 		if why == "" {
 			d := &checks.Diagnosis{Cause: "the error says Docker wasn't answering, but it answers now"}

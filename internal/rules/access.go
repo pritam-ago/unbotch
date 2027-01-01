@@ -1,17 +1,16 @@
 package rules
 
 import (
-	"regexp"
 	"strconv"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 )
 
 var (
-	dockerRefused = regexp.MustCompile(`(?i)permission denied[^\n]*docker(?:\.sock| daemon socket)|docker\.sock[^\n]*permission denied|EACCES[^\n]*docker\.sock`)
-	sshRefused    = regexp.MustCompile(`(?m)(?:[\w.-]+@)([\w.-]+): Permission denied \([^)\n]*publickey`)
-	portRefused   = regexp.MustCompile(`(?i)listen EACCES[^\n]*?:(\d+)\s*(?:\n|$)|listen tcp[46]? [^\n]*?:(\d+): bind: (?:permission denied|An attempt was made to access a socket)`)
-	portForbidden = regexp.MustCompile(`(?i)An attempt was made to access a socket in a way forbidden|WinError 10013\b`)
+	dockerRefused = checks.Rx(`(?i)permission denied[^\n]*docker(?:\.sock| daemon socket)|docker\.sock[^\n]*permission denied|EACCES[^\n]*docker\.sock`)
+	sshRefused    = checks.Rx(`(?m)(?:[\w.-]+@)([\w.-]+): Permission denied \([^)\n]*publickey`)
+	portRefused   = checks.Rx(`(?i)listen EACCES[^\n]*?:(\d+)\s*(?:\n|$)|listen tcp[46]? [^\n]*?:(\d+): bind: (?:permission denied|An attempt was made to access a socket)`)
+	portForbidden = checks.Rx(`(?i)An attempt was made to access a socket in a way forbidden|WinError 10013\b`)
 )
 
 // accessRefused explains the refusals that aren't about a file: Docker's socket, a git server and a port.

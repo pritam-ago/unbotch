@@ -82,13 +82,13 @@ func cRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if m := regexp.MustCompile(`(?m)^((?:[A-Za-z]:)?[^\s:]+):(\d+):\d+: error: (.+)$`).FindAllStringSubmatch(r.Out, -1); m != nil {
+	if m := checks.Pat(`(?m)^((?:[A-Za-z]:)?[^\s:]+):(\d+):\d+: error: (.+)$`).FindAllStringSubmatch(r.Out, -1); m != nil {
 		d := &checks.Diagnosis{Cause: "it doesn't compile: " + m[0][3], File: m[0][1], Line: checks.Atoi(m[0][2])}
 		if len(m) > 1 {
 			d.Cause += fmt.Sprintf(" (first of %d errors)", len(m))
 			d.Advise("fix this one first. The others are often caused by it")
 		}
-		for _, w := range regexp.MustCompile(`['‘]([\w:]+)`).FindAllStringSubmatch(m[0][3], -1) {
+		for _, w := range checks.Pat(`['‘]([\w:]+)`).FindAllStringSubmatch(m[0][3], -1) {
 			if h := cHeader[strings.TrimPrefix(w[1], "std::")]; h != "" && !strings.Contains(strings.Join(checks.ReadLines(d.File), "\n"), "<"+h+">") {
 				d.Advise("add this at the top: #include <%s>", h)
 				break
@@ -137,7 +137,7 @@ func crashed(t *Target, r *Result) *checks.Diagnosis {
 			if e := memBug[m[1]]; e != "" && (d.File == "" || m[1] != "SEGV") {
 				d.Cause = e
 			}
-			for _, f := range regexp.MustCompile(`#\d+ 0x\w+ in \S+ (\S+?):(\d+)`).FindAllStringSubmatch(out, -1) {
+			for _, f := range checks.Pat(`#\d+ 0x\w+ in \S+ (\S+?):(\d+)`).FindAllStringSubmatch(out, -1) {
 				if checks.UserFile(f[1]) {
 					d.File, d.Line = f[1], checks.Atoi(f[2])
 					break
@@ -159,11 +159,11 @@ func crashed(t *Target, r *Result) *checks.Diagnosis {
 		bin, bad := t.Compile([]string{"-O0"})
 		if bad == nil {
 			out, _ := checks.Quiet(20*time.Second, t.Env, "gdb", append([]string{"-batch", "-ex", "run", "-ex", "bt", "-ex", "info locals", "--args", bin}, t.Args...)...)
-			for _, m := range regexp.MustCompile(`(?m)^#\d+ .* at (.+?):(\d+)$`).FindAllStringSubmatch(out, -1) {
+			for _, m := range checks.Pat(`(?m)^#\d+ .* at (.+?):(\d+)$`).FindAllStringSubmatch(out, -1) {
 				if checks.UserFile(m[1]) {
 					d.File, d.Line = m[1], checks.Atoi(m[2])
 					d.Check("ran it under gdb to find the line")
-					for _, l := range regexp.MustCompile(`(?m)^(\w+) = (.{1,80})$`).FindAllStringSubmatch(out, 6) {
+					for _, l := range checks.Pat(`(?m)^(\w+) = (.{1,80})$`).FindAllStringSubmatch(out, 6) {
 						d.CheckValue(l[1], "a variable", l[2])
 					}
 					return d

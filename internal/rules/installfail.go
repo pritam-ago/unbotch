@@ -20,30 +20,30 @@ type installFailure struct {
 }
 
 var (
-	yarnEngine    = regexp.MustCompile(`The engine "node" is incompatible with this module\. Expected version "([^"]+)"\. Got "([^"]+)"`)
-	npmEngineReq  = regexp.MustCompile(`notsup Required: \{"node":"([^"]+)"`)
-	npmEngineGot  = regexp.MustCompile(`notsup Actual: +\{.*"node":"([^"]+)"`)
-	pnpmEngineReq = regexp.MustCompile(`Expected version: (\S+)`)
-	pnpmEngineGot = regexp.MustCompile(`(?m)^Got: (\S+)`)
-	peerFrom      = regexp.MustCompile(`peer (\S+?)@"([^"]+)" from (\S+)`)
-	conflicting   = regexp.MustCompile(`Conflicting peer dependency: (\S+)`)
-	notInRegistry = regexp.MustCompile(`404 Not Found - GET https?://\S+?/((?:@[\w.-]+/)?[\w.-]+) `)
-	noVersion     = regexp.MustCompile(`No matching version found for ((?:@[\w.-]+/)?[\w.-]+)@(\S+?)\.?\s`)
+	yarnEngine    = checks.Rx(`The engine "node" is incompatible with this module\. Expected version "([^"]+)"\. Got "([^"]+)"`)
+	npmEngineReq  = checks.Rx(`notsup Required: \{"node":"([^"]+)"`)
+	npmEngineGot  = checks.Rx(`notsup Actual: +\{.*"node":"([^"]+)"`)
+	pnpmEngineReq = checks.Rx(`Expected version: (\S+)`)
+	pnpmEngineGot = checks.Rx(`(?m)^Got: (\S+)`)
+	peerFrom      = checks.Rx(`peer (\S+?)@"([^"]+)" from (\S+)`)
+	conflicting   = checks.Rx(`Conflicting peer dependency: (\S+)`)
+	notInRegistry = checks.Rx(`404 Not Found - GET https?://\S+?/((?:@[\w.-]+/)?[\w.-]+) `)
+	noVersion     = checks.Rx(`No matching version found for ((?:@[\w.-]+/)?[\w.-]+)@(\S+?)\.?\s`)
 )
 
 // npmText is out without npm's "npm ERR! " or "npm error " in front of each line.
 func npmText(out string) string {
-	return regexp.MustCompile(`(?m)^npm (?:ERR!|error) ?`).ReplaceAllString(out, "")
+	return checks.Pat(`(?m)^npm (?:ERR!|error) ?`).ReplaceAllString(out, "")
 }
 
-var foundPkg = regexp.MustCompile(`(?m)^Found: (\S+)`)
+var foundPkg = checks.Rx(`(?m)^Found: (\S+)`)
 
 // npmErrorText is npm's error lines only ("npm error ...", "npm ERR! ..."), without the prefix.
 // npm prints warning blocks with the same headings ("Found:", "Could not resolve dependency:")
 // before the error, so details are read from the error lines alone. Output with no npm error
 // lines (yarn, pnpm) is kept as it is.
 func npmErrorText(out string) string {
-	ms := regexp.MustCompile(`(?m)^npm (?:ERR!|error) ?(.*?)\r?$`).FindAllStringSubmatch(out, -1)
+	ms := checks.Pat(`(?m)^npm (?:ERR!|error) ?(.*?)\r?$`).FindAllStringSubmatch(out, -1)
 	if len(ms) == 0 {
 		return out
 	}
@@ -85,7 +85,7 @@ func peerPair(out string) (wanter, pkg, rng, has string, ok bool) {
 		case found != "" && pkgName(found) == m[1]:
 			return m[3], m[1], m[2], found, true
 		case found == "" && head == "Conflicting peer dependency:":
-			if h := regexp.MustCompile(`Conflicting peer dependency: (\S+)`).FindStringSubmatch(text[i:]); h != nil && pkgName(h[1]) == m[1] {
+			if h := checks.Pat(`Conflicting peer dependency: (\S+)`).FindStringSubmatch(text[i:]); h != nil && pkgName(h[1]) == m[1] {
 				return m[3], m[1], m[2], "", true
 			}
 		}
@@ -109,7 +109,7 @@ func nativePkg(out string) string {
 }
 
 // gypNode is the Node version node-gyp built for, from its own log.
-var gypNode = regexp.MustCompile(`gyp ERR! node -v v?(\d+(?:\.\d+)*)`)
+var gypNode = checks.Rx(`gyp ERR! node -v v?(\d+(?:\.\d+)*)`)
 
 // buildTools says which of what node-gyp needs isn't installed (Python, make, a C++ compiler),
 // and names what was found. On Windows the compiler comes with Visual Studio, which isn't on
@@ -143,13 +143,13 @@ func pnpmPeers(out string) []string {
 	var lines []string
 	owner := ""
 	for _, l := range strings.Split(out, "\n") {
-		if m := regexp.MustCompile(`[└├]─┬ (\S+) (\S+)`).FindStringSubmatch(l); m != nil {
+		if m := checks.Pat(`[└├]─┬ (\S+) (\S+)`).FindStringSubmatch(l); m != nil {
 			owner = m[1] + " " + m[2]
 			continue
 		}
-		if m := regexp.MustCompile(`✕ unmet peer (\S+?)@(\S+): found (\S+)`).FindStringSubmatch(l); m != nil && owner != "" {
+		if m := checks.Pat(`✕ unmet peer (\S+?)@(\S+): found (\S+)`).FindStringSubmatch(l); m != nil && owner != "" {
 			lines = append(lines, fmt.Sprintf("%s wants %s@%s, but the project has %s", owner, m[1], m[2], m[3]))
-		} else if m := regexp.MustCompile(`✕ missing peer (\S+?)@(\S+)`).FindStringSubmatch(l); m != nil && owner != "" {
+		} else if m := checks.Pat(`✕ missing peer (\S+?)@(\S+)`).FindStringSubmatch(l); m != nil && owner != "" {
 			lines = append(lines, fmt.Sprintf("%s wants %s@%s, and the project doesn't have it", owner, m[1], m[2]))
 		}
 	}
@@ -165,7 +165,7 @@ var nativeInstead = map[string]string{
 
 // withFlag is an install command with a flag added to each npm, yarn or pnpm install in it.
 func withFlag(cmd, flag string) string {
-	return regexp.MustCompile(`\b((?:npm|yarn|pnpm) (?:install|i|ci|add)\b[^&|;]*?)(\s*(?:&&|\|\||;|$))`).ReplaceAllString(cmd, "${1} "+flag+"${2}")
+	return checks.Pat(`\b((?:npm|yarn|pnpm) (?:install|i|ci|add)\b[^&|;]*?)(\s*(?:&&|\|\||;|$))`).ReplaceAllString(cmd, "${1} "+flag+"${2}")
 }
 
 func InstallWhy(out, cmd string) *installFailure {
@@ -286,7 +286,7 @@ func InstallWhy(out, cmd string) *installFailure {
 			f.Advice = []string{"fix the name in package.json to " + want + ". Don't keep a look-alike name you didn't mean: some are made to catch typos"}
 		}
 		return f
-	case regexp.MustCompile(`ENOTFOUND registry|EAI_AGAIN|ETIMEDOUT|ECONNRESET|network request to .* failed`).MatchString(out):
+	case checks.Pat(`ENOTFOUND registry|EAI_AGAIN|ETIMEDOUT|ECONNRESET|network request to .* failed`).MatchString(out):
 		return &installFailure{Cause: pm + " can't reach the package registry", Advice: []string{"check the network, and any proxy or registry setting in .npmrc"}}
 	case strings.Contains(out, "EACCES") || strings.Contains(out, "EPERM"):
 		return &installFailure{Cause: pm + " isn't allowed to write where it installs",
@@ -296,7 +296,7 @@ func InstallWhy(out, cmd string) *installFailure {
 }
 
 // installCommand is npm, yarn or pnpm installing packages.
-var installCommand = regexp.MustCompile(`^(?:npm (?:install|i|ci|add)|yarn(?: install| add)?|pnpm (?:install|i|add))(?:\s|$)`)
+var installCommand = checks.Rx(`^(?:npm (?:install|i|ci|add)|yarn(?: install| add)?|pnpm (?:install|i|add))(?:\s|$)`)
 
 // installRule: plain unbotch running an install that fails. It comes after the rules that
 // already explain npm's peer conflicts and engines, for what they don't cover.

@@ -1,7 +1,6 @@
 package rules
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
@@ -15,7 +14,7 @@ var adviceTools = map[string]bool{"docker": true, "docker-compose": true, "podma
 
 // A command in backticks, or quoted after run, try or use. The second half is a raw string so
 // that \b is a word boundary (in a "..." string it was a backspace, and never matched).
-var suggested = regexp.MustCompile("`([^`\n]{3,80})`|" + `(?i)\b(?:run|try|use|start it with|start one with)[: ]+['"]([^'"\n]{3,80})['"]`)
+var suggested = checks.Rx("`([^`\n]{3,80})`|" + `(?i)\b(?:run|try|use|start it with|start one with)[: ]+['"]([^'"\n]{3,80})['"]`)
 
 // programSuggests finds commands the program's own output tells you to run, like
 // "Is MongoDB running? `docker compose up -d` starts one locally."
@@ -23,7 +22,7 @@ func programSuggests(out string) []string {
 	var cmds []string
 	// nodemon's own lines say what it starts ("[nodemon] starting `npx tsx server.ts`"): that's
 	// the program's command line, not advice.
-	out = regexp.MustCompile(`(?m)^.*\[nodemon\].*$`).ReplaceAllString(out, "")
+	out = checks.Pat(`(?m)^.*\[nodemon\].*$`).ReplaceAllString(out, "")
 	for _, m := range suggested.FindAllStringSubmatch(out, -1) {
 		c := strings.TrimSpace(m[1] + m[2])
 		c = strings.TrimPrefix(c, "$ ")

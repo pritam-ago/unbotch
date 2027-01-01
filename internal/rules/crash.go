@@ -1,7 +1,6 @@
 package rules
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
@@ -13,27 +12,27 @@ import (
 // said before that.
 
 var (
-	nodeEnd = regexp.MustCompile(`(?m)^Node\.js v\d+`)
+	nodeEnd = checks.Rx(`(?m)^Node\.js v\d+`)
 	// nodeHead is the place Node prints above an uncaught error: "/app/a.js:3", the line, a caret.
-	nodeHead  = regexp.MustCompile(`(?m)^(?:node:[\w/]+|<[\w ]+>|file://\S.*|/.*|[A-Za-z]:[\\/].*):\d+\n(?:.*\n){1,3}?[ \t]*\^+[ \t]*$`)
-	pyHead    = regexp.MustCompile(`(?m)^Traceback \(most recent call last\):`)
-	pyChain   = regexp.MustCompile(`(?:During handling of the above exception, another exception occurred|The above exception was the direct cause of the following exception):\s*$`)
-	pyLast    = regexp.MustCompile(`(?m)^[A-Za-z_][\w.]*(?:: .*)?$`)
-	goHead    = regexp.MustCompile(`(?m)^(?:panic: |fatal error: )`)
-	javaHead  = regexp.MustCompile(`(?m)^Exception in thread "[^"]*" `)
-	rustHead  = regexp.MustCompile(`(?m)^thread '[^']*'(?: \(\d+\))? panicked at `)
-	wrapperRe = regexp.MustCompile(`^(?:\[nodemon\] app crashed|npm (?:error|ERR!|notice)|error Command failed|info Visit |\s*ELIFECYCLE|make: \*\*\*|exit status \d+|error: script ".*" exited)`)
+	nodeHead  = checks.Rx(`(?m)^(?:node:[\w/]+|<[\w ]+>|file://\S.*|/.*|[A-Za-z]:[\\/].*):\d+\n(?:.*\n){1,3}?[ \t]*\^+[ \t]*$`)
+	pyHead    = checks.Rx(`(?m)^Traceback \(most recent call last\):`)
+	pyChain   = checks.Rx(`(?:During handling of the above exception, another exception occurred|The above exception was the direct cause of the following exception):\s*$`)
+	pyLast    = checks.Rx(`(?m)^[A-Za-z_][\w.]*(?:: .*)?$`)
+	goHead    = checks.Rx(`(?m)^(?:panic: |fatal error: )`)
+	javaHead  = checks.Rx(`(?m)^Exception in thread "[^"]*" `)
+	rustHead  = checks.Rx(`(?m)^thread '[^']*'(?: \(\d+\))? panicked at `)
+	wrapperRe = checks.Rx(`^(?:\[nodemon\] app crashed|npm (?:error|ERR!|notice)|error Command failed|info Visit |\s*ELIFECYCLE|make: \*\*\*|exit status \d+|error: script ".*" exited)`)
 )
 
 // carriesOn is a line whose own words say the program copes and goes on.
-var carriesOn = regexp.MustCompile(`(?i)\bcontinuing (?:without|anyway|with)\b|\b(?:falling|fall) back\b|\busing (?:port )?\S+ instead\b|\btrying (?:another|the next)\b|\b(?:reporting|tracking|telemetry|analytics|metrics|cache|caching|emails?) (?:is |are |will be )?(?:disabled|turned off|off)\b|\bthis is optional\b|\(optional\)`)
+var carriesOn = checks.Rx(`(?i)\bcontinuing (?:without|anyway|with)\b|\b(?:falling|fall) back\b|\busing (?:port )?\S+ instead\b|\btrying (?:another|the next)\b|\b(?:reporting|tracking|telemetry|analytics|metrics|cache|caching|emails?) (?:is |are |will be )?(?:disabled|turned off|off)\b|\bthis is optional\b|\(optional\)`)
 
 // warned is a line logged as a warning. Tools like npm and pip have rules that read theirs.
-var warned = regexp.MustCompile(`(?i)^(?:\S+[ \t]+){0,2}\[?warn(?:ing)?\]?\b`)
-var toolWarned = regexp.MustCompile(`(?i)^(?:npm|pnpm|yarn|pip|docker)\b`)
+var warned = checks.Rx(`(?i)^(?:\S+[ \t]+){0,2}\[?warn(?:ing)?\]?\b`)
+var toolWarned = checks.Rx(`(?i)^(?:npm|pnpm|yarn|pip|docker)\b`)
 
 // errorLine is a line that begins like an error message.
-var errorLine = regexp.MustCompile(`^\s*(?:Uncaught )?(?:[\w.$]*(?:Error|Exception)\b|error\b|ERROR\b|panic:|fatal\b|FATAL\b)`)
+var errorLine = checks.Rx(`^\s*(?:Uncaught )?(?:[\w.$]*(?:Error|Exception)\b|error\b|ERROR\b|panic:|fatal\b|FATAL\b)`)
 
 // ending cuts out into what the program stopped on and what it said before. sure: last is the
 // crash itself, printed by the language as it died. last is "" when the output doesn't tell.
@@ -93,7 +92,7 @@ func crashStart(r *Result) int {
 	return -1
 }
 
-func lastIndex(re *regexp.Regexp, s string) int {
+func lastIndex(re *checks.Re, s string) int {
 	if all := re.FindAllStringIndex(s, -1); all != nil {
 		return all[len(all)-1][0]
 	}
@@ -144,7 +143,7 @@ func withoutSource(out string) string {
 	})
 }
 
-var childFailed = regexp.MustCompile(`(?m)^Error: Command failed: `)
+var childFailed = checks.Rx(`(?m)^Error: Command failed: `)
 
 func known(d *checks.Diagnosis) bool { return d != nil && !d.Echo }
 

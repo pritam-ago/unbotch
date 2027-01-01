@@ -438,6 +438,9 @@ func sourceAddresses(dir string, found func(file string, line int, n Need)) {
 			return nil
 		}
 		for i, l := range checks.ReadLines(p) {
+			if !mayHoldAddress(l) {
+				continue
+			}
 			var ns []Need
 			for _, m := range quoted.FindAllStringSubmatch(l, -1) {
 				ns = append(ns, addressesIn(m[1], l[:strings.Index(l, m[1])])...)
@@ -452,6 +455,12 @@ func sourceAddresses(dir string, found func(file string, line int, n Need)) {
 		}
 		return nil
 	})
+}
+
+// mayHoldAddress is false for a line without a word that quoted or hostPortPair needs. Nearly every
+// line of a big project is one, and saying so is much quicker than reading it with those patterns.
+func mayHoldAddress(l string) bool {
+	return strings.Contains(l, "://") || strings.Contains(l, "127.0.0.1") || strings.Contains(strings.ToLower(l), "localhost")
 }
 
 // otherProgram: sub has a program of its own in another language, like a Python project's

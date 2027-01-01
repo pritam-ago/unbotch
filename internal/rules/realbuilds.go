@@ -3,7 +3,6 @@ package rules
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 
@@ -86,7 +85,7 @@ func mavenRoot() (pom, wrapper string) {
 	return pom, wrapper
 }
 
-var parentTag = regexp.MustCompile(`(?s)<parent>.*?</parent>`)
+var parentTag = checks.Rx(`(?s)<parent>.*?</parent>`)
 
 // isModule says whether a pom.xml under root's folder is for the artifact.
 func isModule(root, artifact string) bool {

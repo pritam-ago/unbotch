@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -61,7 +60,7 @@ func javaRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	if m := regexp.MustCompile(`(?m)^(?:\[ERROR\] )?((?:[A-Za-z]:)?[^\s:]+\.java):\[?(\d+)[^\n]*?(?:error: |\] )(.+)$`).FindAllStringSubmatch(r.Out, -1); m != nil {
+	if m := checks.Pat(`(?m)^(?:\[ERROR\] )?((?:[A-Za-z]:)?[^\s:]+\.java):\[?(\d+)[^\n]*?(?:error: |\] )(.+)$`).FindAllStringSubmatch(r.Out, -1); m != nil {
 		msg := m[0][3]
 		d := &checks.Diagnosis{Cause: "it doesn't compile: " + msg, File: m[0][1], Line: checks.Atoi(m[0][2])}
 		if s := checks.Find(`symbol:\s+(\w+) (\w+)`, r.Out); s != nil && msg == "cannot find symbol" {
@@ -74,7 +73,7 @@ func javaRules(t *Target, r *Result) *checks.Diagnosis {
 		}
 		return d
 	}
-	ms := regexp.MustCompile(`(?m)^(?:Exception in thread "[^"]*" |Caused by: )?((?:\w+\.)+(\w+(?:Exception|Error)))(?:: (.*))?$`).FindAllStringSubmatch(r.Out, -1)
+	ms := checks.Pat(`(?m)^(?:Exception in thread "[^"]*" |Caused by: )?((?:\w+\.)+(\w+(?:Exception|Error)))(?:: (.*))?$`).FindAllStringSubmatch(r.Out, -1)
 	if ms == nil {
 		return nil
 	}
@@ -110,7 +109,7 @@ func javaRules(t *Target, r *Result) *checks.Diagnosis {
 }
 
 func javaMore(t *Target, r *Result) *checks.Diagnosis {
-	if regexp.MustCompile(`JAVA_HOME is not set|JAVA_HOME environment variable is not defined correctly|JAVA_HOME is set to an invalid directory`).MatchString(r.Out) {
+	if checks.Pat(`JAVA_HOME is not set|JAVA_HOME environment variable is not defined correctly|JAVA_HOME is set to an invalid directory`).MatchString(r.Out) {
 		d := &checks.Diagnosis{Cause: "JAVA_HOME doesn't point at a Java installation"}
 		if home := javaHome(); home != "" {
 			d.Check("java on your PATH lives in %s", home)

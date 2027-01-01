@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -43,7 +45,11 @@ func toolVersions(lang string) func() map[string]string {
 		switch lang {
 		case "node", "":
 			get("node", "--version")
-			get("npm", "--version")
+			if v := npmVersion(); v != "" {
+				m["npm"] = v
+			} else {
+				get("npm", "--version")
+			}
 		case "go":
 			get("go", "version")
 		case "python":
@@ -51,6 +57,29 @@ func toolVersions(lang string) func() map[string]string {
 		}
 		return m
 	}
+}
+
+// npmVersion reads npm's version from its own package.json, or gives "" when it isn't where npm is
+// usually installed. Asking npm itself starts Node, a wait after every program that ran fine.
+func npmVersion() string {
+	bin, err := exec.LookPath("npm")
+	if err != nil {
+		return ""
+	}
+	var files []string
+	if runtime.GOOS == "windows" { // npm.cmd starts the npm that npm install -g npm put in AppData, if there is one
+		files = []string{filepath.Join(os.Getenv("APPDATA"), "npm", "node_modules", "npm", "package.json"),
+			filepath.Join(filepath.Dir(bin), "node_modules", "npm", "package.json")}
+	} else if real, err := filepath.EvalSymlinks(bin); err == nil { // .../npm/bin/npm-cli.js
+		files = []string{filepath.Join(filepath.Dir(filepath.Dir(real)), "package.json")}
+	}
+	for _, f := range files {
+		var p struct{ Name, Version string }
+		if b, err := os.ReadFile(f); err == nil && json.Unmarshal(b, &p) == nil && p.Name == "npm" {
+			return p.Version
+		}
+	}
+	return ""
 }
 
 func goodFile(t *rules.Target) string {

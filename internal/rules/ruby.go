@@ -10,7 +10,7 @@ import (
 )
 
 // rubyUncaught is how Ruby 3 ends on an exception: a.rb:1:in `a': message (NoMethodError).
-var rubyUncaught = regexp.MustCompile(`(?m)^(\S+?):(\d+):in [\x60'][^'\n]*': (.+?) \(([A-Z]\w*(?:::\w+)*)\)\s*$`)
+var rubyUncaught = checks.Rx(`(?m)^(\S+?):(\d+):in [\x60'][^'\n]*': (.+?) \(([A-Z]\w*(?:::\w+)*)\)\s*$`)
 
 func rubyRules(t *Target, r *Result) *checks.Diagnosis {
 	bundleInstall := checks.Fix{Desc: "install the project's gems (bundle install)", Does: checks.Installs,
@@ -28,7 +28,7 @@ func rubyRules(t *Target, r *Result) *checks.Diagnosis {
 	if m := checks.Find(`Your Ruby version is ([\d.]+)[^\n,]*, but your Gemfile specified ([^\n]+)`, r.Out); m != nil {
 		d := &checks.Diagnosis{Cause: "the project wants Ruby " + m[2] + ", and this is Ruby " + m[1]}
 		want := strings.TrimSpace(m[2])
-		if regexp.MustCompile(`^[\d.]+$`).MatchString(want) {
+		if checks.Pat(`^[\d.]+$`).MatchString(want) {
 			d.Advise("install that version beside this one and use it here: rbenv install %s && rbenv local %s (asdf, mise and rvm can too)", want, want)
 		} else {
 			d.Advise("use a Ruby that fits %s for this project: rbenv, asdf, mise and rvm can switch per project", want)
@@ -78,7 +78,7 @@ func rubyRules(t *Target, r *Result) *checks.Diagnosis {
 		return nil // the shared rules do these better
 	}
 	if !checks.UserFile(file) { // inside a gem: the first line of the user's own
-		for _, f := range regexp.MustCompile(`(?m)^\s+from (\S+?):(\d+):in `).FindAllStringSubmatch(r.Out, -1) {
+		for _, f := range checks.Pat(`(?m)^\s+from (\S+?):(\d+):in `).FindAllStringSubmatch(r.Out, -1) {
 			if checks.UserFile(f[1]) {
 				file, line = f[1], checks.Atoi(f[2])
 				break
@@ -100,7 +100,7 @@ func rubyRules(t *Target, r *Result) *checks.Diagnosis {
 		return d
 	}
 	switch {
-	case kind == "NoMethodError" && regexp.MustCompile(` for nil(?::NilClass)?$`).MatchString(msg):
+	case kind == "NoMethodError" && checks.Pat(` for nil(?::NilClass)?$`).MatchString(msg):
 		d.Cause = "something is nil where a real value was expected (" + msg + ")"
 		d.Advise("find where that value comes from. find_by and a missing hash key give nil")
 	case kind == "NameError":

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 
@@ -13,7 +12,7 @@ import (
 
 // envSampleName is a file that shows which settings a .env needs, without the real values:
 // .env.example, .env.sample, .env.template, .env.local.example, example.env, example-env.env ...
-var envSampleName = regexp.MustCompile(`(?i)^(?:\.env(?:\.[\w-]+)*\.(?:example|sample|template|dist|defaults|tpl)|(?:example|sample)[.-]env(?:\.env)?|env\.(?:example|sample))$`)
+var envSampleName = checks.Rx(`(?i)^(?:\.env(?:\.[\w-]+)*\.(?:example|sample|template|dist|defaults|tpl)|(?:example|sample)[.-]env(?:\.env)?|env\.(?:example|sample))$`)
 
 // envSample is a sample file and the .env it stands for, beside it.
 type envSample struct{ Sample, Target string }
@@ -49,7 +48,7 @@ func EnvSamplesNear(dir string) []envSample {
 // envTargetName is the .env a sample stands for: .env.local.example is for .env.local; every
 // other sample is for .env.
 func envTargetName(sample string) string {
-	if m := regexp.MustCompile(`(?i)^(\.env(?:\.[\w-]+)*)\.(?:example|sample|template|dist|defaults|tpl)$`).FindStringSubmatch(sample); m != nil {
+	if m := checks.Pat(`(?i)^(\.env(?:\.[\w-]+)*)\.(?:example|sample|template|dist|defaults|tpl)$`).FindStringSubmatch(sample); m != nil {
 		return m[1]
 	}
 	return ".env"
@@ -72,7 +71,7 @@ func createEnvFix(dir string, s envSample) checks.Fix {
 
 // envReads finds the names of the settings the code in dir reads: process.env.X, import.meta.env.X,
 // os.Getenv("X"), os.environ["X"]. Names only: it never reads a value.
-var envReads = regexp.MustCompile(`process\.env\.([A-Z_][A-Z0-9_]*)|process\.env\[['"]([A-Z_][A-Z0-9_]*)['"]\]|import\.meta\.env\.([A-Z_][A-Z0-9_]*)|os\.(?:Getenv|getenv)\(\s*["']([A-Z_][A-Z0-9_]*)["']|os\.environ(?:\.get)?[\[(]\s*["']([A-Z_][A-Z0-9_]*)["']`)
+var envReads = checks.Rx(`process\.env\.([A-Z_][A-Z0-9_]*)|process\.env\[['"]([A-Z_][A-Z0-9_]*)['"]\]|import\.meta\.env\.([A-Z_][A-Z0-9_]*)|os\.(?:Getenv|getenv)\(\s*["']([A-Z_][A-Z0-9_]*)["']|os\.environ(?:\.get)?[\[(]\s*["']([A-Z_][A-Z0-9_]*)["']`)
 
 func envNamesRead(dir string) []string {
 	seen := map[string]bool{}

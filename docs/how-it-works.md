@@ -136,6 +136,12 @@ Go idea: **regular expressions**. Most rules use `checks.Find(pattern, text)`, w
 returns the parts in `(...)` groups, or `nil`. Patterns are written in backticks
 (`` `like this` ``), Go's raw strings, so backslashes don't need doubling.
 
+Hundreds of patterns are asked about the same output, and one or two match. So a pattern here is a
+`checks.Re` (checks/re.go), not Go's own `regexp.Regexp`. It works out which words every match must
+have, looks for those first, and is only compiled when one is there. For a long output, `lowText` first
+notes which three letters in a row it has: a word with others can't be in it, so that rule is
+passed over without reading the output again. `Grep` does the same with your project's files.
+
 **crash.go** decides which part of the output the rules read first. A program can print a
 problem it copes with and then stop on another one. `ending` finds the crash Node, Python, Go,
 Java or Rust printed as the program died, and `findCause` asks the rules about that. What came

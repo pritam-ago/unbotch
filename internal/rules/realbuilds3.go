@@ -3,7 +3,6 @@ package rules
 import (
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
@@ -112,8 +111,8 @@ func pipClash(t *Target, r *Result) *checks.Diagnosis {
 	if i < 0 {
 		return nil
 	}
-	asked := regexp.MustCompile(`(?m)^\s+The user requested (([\w.-]+)\S*)`).FindAllStringSubmatch(r.Out[i:], -1)
-	wants := regexp.MustCompile(`(?m)^\s+(\S+ \S+) depends on (([\w.-]+)[^\n]*)`).FindAllStringSubmatch(r.Out[i:], -1)
+	asked := checks.Pat(`(?m)^\s+The user requested (([\w.-]+)\S*)`).FindAllStringSubmatch(r.Out[i:], -1)
+	wants := checks.Pat(`(?m)^\s+(\S+ \S+) depends on (([\w.-]+)[^\n]*)`).FindAllStringSubmatch(r.Out[i:], -1)
 	if len(wants) == 0 || len(asked)+len(wants) < 2 {
 		return nil
 	}
@@ -152,11 +151,11 @@ func pyo3TooOld(t *Target, r *Result) *checks.Diagnosis {
 }
 
 // bunError is how Bun prints a program's own uncaught error: no name, then where it was.
-var bunError = regexp.MustCompile(`(?m)^error: (.+)\n(?:(?:Expected|Received).*\n|\s*\n)*\s+at .*[\w)]`)
+var bunError = checks.Rx(`(?m)^error: (.+)\n(?:(?:Expected|Received).*\n|\s*\n)*\s+at .*[\w)]`)
 
 // notBuilt: the missing file is in a folder that builds fill, so the package was never built.
 func notBuilt(d *checks.Diagnosis, name string) bool {
-	m := regexp.MustCompile(`^(.*[^/\\])[/\\]((?:dist|build|out)[/\\].*\.[cm]?js)$`).FindStringSubmatch(name)
+	m := checks.Pat(`^(.*[^/\\])[/\\]((?:dist|build|out)[/\\].*\.[cm]?js)$`).FindStringSubmatch(name)
 	if m == nil || strings.HasPrefix(name, ".") || strings.Contains(name, "node_modules") {
 		return false
 	}
@@ -180,7 +179,7 @@ func taskFailed(t *Target, r *Result) *checks.Diagnosis {
 	}
 	if i := strings.Index(r.Out, "\nFailed tasks:"); i >= 0 {
 		var names []string
-		for _, l := range regexp.MustCompile(`(?m)^- (\S+:\S+)$`).FindAllStringSubmatch(r.Out[i:], -1) {
+		for _, l := range checks.Pat(`(?m)^- (\S+:\S+)$`).FindAllStringSubmatch(r.Out[i:], -1) {
 			names = append(names, l[1])
 		}
 		if len(names) == 0 {

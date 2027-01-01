@@ -2,7 +2,6 @@ package rules
 
 import (
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
@@ -48,7 +47,7 @@ func dbRules(t *Target, r *Result) *checks.Diagnosis {
 // dbURLVar names the .env variable that holds a database address, never its value.
 func dbURLVar() string {
 	for k, v := range checks.ParseEnvFile(".env") {
-		if strings.Contains(v, "://") && regexp.MustCompile(`(?i)DATABASE|DB|MONGO|POSTGRES|MYSQL|SQL`).MatchString(k) {
+		if strings.Contains(v, "://") && checks.Pat(`(?i)DATABASE|DB|MONGO|POSTGRES|MYSQL|SQL`).MatchString(k) {
 			return k
 		}
 	}

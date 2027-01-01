@@ -147,6 +147,7 @@ func grepWhere(root, dir string, depth int, exts []string, re *regexp.Regexp, ok
 	var line int
 	var sub []string
 	base := filepath.Join(root, dir)
+	quick := checks.Pat(re.String())
 	filepath.WalkDir(base, func(p string, e os.DirEntry, err error) error {
 		if err != nil || file != "" {
 			return filepath.SkipAll
@@ -165,6 +166,9 @@ func grepWhere(root, dir string, depth int, exts []string, re *regexp.Regexp, ok
 			return nil
 		}
 		b, _ := os.ReadFile(p)
+		if !quick.InFile(b) {
+			return nil
+		}
 		for i, l := range strings.Split(string(b), "\n") {
 			if m := re.FindStringSubmatch(l); m != nil && (ok == nil || ok(m)) {
 				r, _ := filepath.Rel(root, p)

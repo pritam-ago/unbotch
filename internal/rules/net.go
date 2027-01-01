@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"regexp"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
 	"github.com/pritam-ago/unbotch/internal/services"
@@ -40,7 +39,7 @@ func netRules(t *Target, r *Result) *checks.Diagnosis {
 		d.Advise("check the spelling, and that you're online (and on the VPN, if it's a company address)")
 		return d
 	}
-	if regexp.MustCompile(`SELF_SIGNED_CERT_IN_CHAIN|self[- ]signed certificate|unable to get local issuer certificate|UNABLE_TO_VERIFY_LEAF_SIGNATURE|CERTIFICATE_VERIFY_FAILED|certificate signed by unknown authority|PKIX path building failed`).MatchString(r.Out) {
+	if checks.Pat(`SELF_SIGNED_CERT_IN_CHAIN|self[- ]signed certificate|unable to get local issuer certificate|UNABLE_TO_VERIFY_LEAF_SIGNATURE|CERTIFICATE_VERIFY_FAILED|certificate signed by unknown authority|PKIX path building failed`).MatchString(r.Out) {
 		d := &checks.Diagnosis{Cause: "the server's HTTPS certificate isn't signed by an authority this program trusts"}
 		d.Check("a company proxy or antivirus that inspects HTTPS, or a server with its own certificate, does this")
 		d.Advise("get that root certificate and point the program at it: NODE_EXTRA_CA_CERTS (Node), REQUESTS_CA_BUNDLE or SSL_CERT_FILE (Python), SSL_CERT_FILE (Go on Linux), the JDK truststore (Java)")

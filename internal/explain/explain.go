@@ -33,7 +33,7 @@ type page struct {
 // way is one wording of a page's error, as regexps: exact, and with any number (nil without).
 type way struct {
 	n            int // its length, so the longest, most specific wording wins
-	match, loose *regexp.Regexp
+	match, loose *checks.Re
 }
 
 // Num is the problem's number in docs/problems.md.
@@ -46,11 +46,11 @@ func init() {
 	for i := range pages {
 		p := &pages[i]
 		for _, text := range append([]string{p.text}, p.also...) {
-			w := way{n: len(text), match: regexp.MustCompile("(?i)" + pattern(text, false))}
+			w := way{n: len(text), match: checks.Rx("(?i)" + pattern(text, false))}
 			// Numbers in a message are often a port or a time that changes ("port 3000", "10000ms").
 			// An address is the exception: 127.0.0.1:5432 and :6379 are different pages.
 			if regexp.MustCompile(`\d`).MatchString(text) && !strings.Contains(text, "ECONNREFUSED") {
-				w.loose = regexp.MustCompile("(?i)" + pattern(text, true))
+				w.loose = checks.Rx("(?i)" + pattern(text, true))
 			}
 			p.ways = append(p.ways, w)
 		}

@@ -7,6 +7,15 @@ What changed in each release of unbotch. The format follows
 
 ## [Unreleased]
 
+### Faster
+
+- Explaining an error in a big project: a refused connection in one with 3,000 source files took 6 s
+  and takes 0.2 s. Files that can't hold what a rule looks for are passed over whole.
+- Reading a long log: about 6 times faster at 1 MB, and more known errors no longer slow it down.
+- After a program that ran fine, unbotch is done about 0.06 s sooner on Linux: it reads npm's version from its
+  files, and no longer starts npm to ask.
+- unbotch itself starts in about half the time.
+
 ### Fixed
 
 - A crash that no rule knows is told as unknown in Python, Go, Java, Rust, Ruby, PHP and .NET too,

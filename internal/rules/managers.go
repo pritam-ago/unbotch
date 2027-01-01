@@ -3,7 +3,6 @@ package rules
 import (
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -164,10 +163,10 @@ func installPackages(what string) checks.Fix {
 }
 
 var (
-	yarnVersion = regexp.MustCompile(`"packageManager": "yarn@([\w.-]+)[^"]*"\. However the current global version of Yarn is ([\w.-]+?)\.?\s`)
-	npmProtocol = regexp.MustCompile(`Unsupported URL Type "(workspace|catalog):"`)
-	mustUse     = regexp.MustCompile(`(?i)must (?:be installed with|use) (pnpm|yarn|bun)\b`)
-	useManager  = regexp.MustCompile(`Use "(pnpm|yarn|bun|npm) install" for installation in this project`)
+	yarnVersion = checks.Rx(`"packageManager": "yarn@([\w.-]+)[^"]*"\. However the current global version of Yarn is ([\w.-]+?)\.?\s`)
+	npmProtocol = checks.Rx(`Unsupported URL Type "(workspace|catalog):"`)
+	mustUse     = checks.Rx(`(?i)must (?:be installed with|use) (pnpm|yarn|bun)\b`)
+	useManager  = checks.Rx(`Use "(pnpm|yarn|bun|npm) install" for installation in this project`)
 )
 
 // wrongManager explains a project installed with another package manager than the one it's

@@ -2,7 +2,6 @@ package rules
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
@@ -10,15 +9,15 @@ import (
 
 // Programs that check all their settings at the start, and the words each checker uses.
 var (
-	envalidMissing = regexp.MustCompile(`(?s)Missing environment variables:\n(.*?)\n\s*(?:=|\n)`)
-	zodPath        = regexp.MustCompile(`(?s)path['"]?: \[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\],\s*['"]?message['"]?: ['"][^'"\n]*(?:received undefined|received NaN|Required)`)
-	classValidator = regexp.MustCompile(`property ([A-Z][A-Z0-9_]*) has failed the following constraints`)
-	joiRequired    = regexp.MustCompile(`"([A-Z][A-Z0-9_]*)" is required`)
-	pydanticHead   = regexp.MustCompile(`\d+ validation errors? for \w*(?i:settings|config|env)\w*\n`)
-	pydanticField  = regexp.MustCompile(`(?m)^(\w+)\n  Field required`)
-	setThese       = regexp.MustCompile(`(?m)^(?:\w*(?i:error): )?(?:Please s|S)et ((?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?:, and |, | and ))+[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b`)
-	listedRequired = regexp.MustCompile(`(?m)^\s*[-*•] ([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+): (?i:required|missing|not set)\b`)
-	saysNotSet     = regexp.MustCompile(`\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b['"]? (?:is required|is not set|isn't set|must be set|is missing|environment variable (?:is|must|not))`)
+	envalidMissing = checks.Rx(`(?s)Missing environment variables:\n(.*?)\n\s*(?:=|\n)`)
+	zodPath        = checks.Rx(`(?s)path['"]?: \[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\],\s*['"]?message['"]?: ['"][^'"\n]*(?:received undefined|received NaN|Required)`)
+	classValidator = checks.Rx(`property ([A-Z][A-Z0-9_]*) has failed the following constraints`)
+	joiRequired    = checks.Rx(`"([A-Z][A-Z0-9_]*)" is required`)
+	pydanticHead   = checks.Rx(`\d+ validation errors? for \w*(?i:settings|config|env)\w*\n`)
+	pydanticField  = checks.Rx(`(?m)^(\w+)\n  Field required`)
+	setThese       = checks.Rx(`(?m)^(?:\w*(?i:error): )?(?:Please s|S)et ((?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?:, and |, | and ))+[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b`)
+	listedRequired = checks.Rx(`(?m)^\s*[-*•] ([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+): (?i:required|missing|not set)\b`)
+	saysNotSet     = checks.Rx(`\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b['"]? (?:is required|is not set|isn't set|must be set|is missing|environment variable (?:is|must|not))`)
 )
 
 // settingsRule explains a program that listed the settings it's missing.
@@ -36,7 +35,7 @@ func settingsRule(t *Target, r *Result) *checks.Diagnosis {
 		}
 	}
 	if m := envalidMissing.FindStringSubmatch(out + "\n\n"); m != nil {
-		add(regexp.MustCompile(`(?m)^\s+(\w+):`).FindAllStringSubmatch(m[1], -1))
+		add(checks.Pat(`(?m)^\s+(\w+):`).FindAllStringSubmatch(m[1], -1))
 	}
 	add(zodPath.FindAllStringSubmatch(out, -1))
 	add(classValidator.FindAllStringSubmatch(out, -1))
@@ -46,7 +45,7 @@ func settingsRule(t *Target, r *Result) *checks.Diagnosis {
 		add(pydanticField.FindAllStringSubmatch(out, -1))
 	}
 	if m := setThese.FindStringSubmatch(out); m != nil {
-		add(regexp.MustCompile(`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`).FindAllStringSubmatch(m[1], -1))
+		add(checks.Pat(`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`).FindAllStringSubmatch(m[1], -1))
 	}
 	if len(names) == 0 {
 		add(saysNotSet.FindAllStringSubmatch(out, -1))

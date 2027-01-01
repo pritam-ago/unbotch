@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/pritam-ago/unbotch/internal/checks"
@@ -14,12 +13,12 @@ import (
 // dbFailures are lines a program prints when it couldn't connect to its database, with why,
 // in a few words. The port answering doesn't mean the app works.
 var dbFailures = []struct {
-	re  *regexp.Regexp
+	re  *checks.Re
 	why string
 }{
-	{regexp.MustCompile("(?i)The `uri` parameter to `openUri\\(\\)` must be a string, got \"undefined\""), "its database address is undefined: the setting it reads isn't set"},
-	{regexp.MustCompile(`(?i)password authentication failed|Access denied for user|ER_ACCESS_DENIED_ERROR|MongoServerError: Authentication failed|\bP1000\b|WRONGPASS|NOAUTH Authentication required`), "its database refused the login"},
-	{regexp.MustCompile(`(?i)Mongo(?:ose)?ServerSelectionError|MongoNetworkError|buffering timed out after|Can't reach database server|\bP1001\b|Sequelize\w*Connection\w*Error|ECONNREFUSED [^\s]*:(?:27017|5432|3306|6379)\b`), "it can't reach its database"},
+	{checks.Rx("(?i)The `uri` parameter to `openUri\\(\\)` must be a string, got \"undefined\""), "its database address is undefined: the setting it reads isn't set"},
+	{checks.Rx(`(?i)password authentication failed|Access denied for user|ER_ACCESS_DENIED_ERROR|MongoServerError: Authentication failed|\bP1000\b|WRONGPASS|NOAUTH Authentication required`), "its database refused the login"},
+	{checks.Rx(`(?i)Mongo(?:ose)?ServerSelectionError|MongoNetworkError|buffering timed out after|Can't reach database server|\bP1001\b|Sequelize\w*Connection\w*Error|ECONNREFUSED [^\s]*:(?:27017|5432|3306|6379)\b`), "it can't reach its database"},
 }
 
 // DbWhy says why a line shows the database isn't connected, or "".
@@ -63,7 +62,7 @@ func mongooseUndefinedRule(t *Target, r *Result) *checks.Diagnosis {
 	return d
 }
 
-var connectSettingRe = regexp.MustCompile(`connect\(\s*process\.env(?:\.|\[['"])([A-Z_][A-Z0-9_]*)`)
+var connectSettingRe = checks.Rx(`connect\(\s*process\.env(?:\.|\[['"])([A-Z_][A-Z0-9_]*)`)
 
 // connectSetting is the setting the code passes to connect(...), like MONGO_URL, or "".
 func connectSetting(dir string) string {
@@ -81,7 +80,7 @@ func connectSetting(dir string) string {
 		switch filepath.Ext(p) {
 		case ".js", ".mjs", ".cjs", ".ts":
 			b, _ := os.ReadFile(p)
-			if m := connectSettingRe.FindSubmatch(b); m != nil {
+			if m := connectSettingRe.Regexp().FindSubmatch(b); m != nil {
 				name = string(m[1])
 			}
 		}
