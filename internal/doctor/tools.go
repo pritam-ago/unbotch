@@ -181,12 +181,12 @@ func pythonItems(m *Machine) []Item {
 	} else {
 		items = append(items, tool("venv", OK, "", "", "", ""))
 	}
-	return append(items, m.shadowedPythons(main, mainV)...)
+	return append(items, m.shadowedPythons(main, mainCmd, mainV)...)
 }
 
 // shadowedPythons finds other python3s further down PATH: the first one wins, which surprises
 // people who just installed a newer one.
-func (m *Machine) shadowedPythons(main, mainV string) []Item {
+func (m *Machine) shadowedPythons(main, cmd, mainV string) []Item {
 	name := m.exe("python3")
 	if m.OS == "windows" {
 		name = "python.exe"
@@ -213,7 +213,7 @@ func (m *Machine) shadowedPythons(main, mainV string) []Item {
 		return nil
 	}
 	return []Item{tool("Python", Warn, "", "", fmt.Sprintf("two Pythons: %s comes first on PATH, and there's also %s. pip and python may not be the same one", mainV+" at "+main, strings.Join(others, ", ")),
-		"use python -m pip, never bare pip, so packages go to the Python that runs your code; or a venv per project")}
+		"use "+cmd+" -m pip, never bare pip, so packages go to the Python that runs your code; or a venv per project")}
 }
 
 // minorOf is "3.12" for "3.12.4".

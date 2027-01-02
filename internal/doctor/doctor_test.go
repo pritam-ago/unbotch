@@ -171,6 +171,10 @@ func TestTwoPythonsOnPath(t *testing.T) {
 	if !strings.Contains(it.Detail, "3.13.1 at /usr/local/bin/python3 comes first") || !strings.Contains(it.Detail, "3.12.3 at /usr/bin/python3") {
 		t.Errorf("two pythons: %+v", it)
 	}
+	if !strings.HasPrefix(it.Fix, "use python3 -m pip") {
+		t.Errorf("the fix should name the command that runs the first Python: %s", it.Fix)
+	}
+
 }
 
 func TestWindowsStorePython(t *testing.T) {
