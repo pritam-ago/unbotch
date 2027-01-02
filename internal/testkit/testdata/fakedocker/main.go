@@ -5,6 +5,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -59,6 +60,10 @@ func main() {
 		os.Exit(99)
 	}
 	args := os.Args[1:]
+	if len(args) == 1 && args[0] == "hold" { // what a docker that never answers has started
+		time.Sleep(time.Minute)
+		return
+	}
 	logf("%s", strings.Join(args, " "))
 	if len(args) == 0 {
 		return
@@ -69,6 +74,19 @@ func main() {
 	}
 	switch args[0] {
 	case "info":
+		if exists("infohangs") || exists("infoleaves") { // a process that docker started in its own folder
+			c := exec.Command(os.Args[0], "hold")
+			c.Stdout, c.Stderr = os.Stdout, os.Stderr
+			if err := c.Start(); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(98)
+			}
+			wd, _ := os.Getwd()
+			write("held", strconv.Itoa(c.Process.Pid)+" "+wd)
+			if exists("infohangs") { // no answer
+				c.Wait()
+			}
+		}
 		if f := read("infofail"); f != "" { // Docker answers, but with an error unbotch must not guess about
 			fmt.Fprintln(os.Stderr, f)
 			os.Exit(1)

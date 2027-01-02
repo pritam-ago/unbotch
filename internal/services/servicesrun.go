@@ -157,12 +157,16 @@ func dockerLogs(id string) string {
 	return strings.TrimSpace(string(b))
 }
 
+// dockerAnswers is how long Docker may take to say that it runs. Docker Desktop can take a while
+// when it has just started, and sometimes never answers.
+var dockerAnswers = 30 * time.Second
+
 // DockerDown says why Docker isn't answering, plainly, or "" when it is.
 func DockerDown() string {
 	if !checks.Has("docker") {
 		return "Docker isn't installed, or isn't on your PATH"
 	}
-	out, err := docker(nil, "info", "--format", "{{.ServerVersion}}")
+	out, err := checks.DockerWithin(context.Background(), dockerAnswers, nil, "info", "--format", "{{.ServerVersion}}")
 	if err == nil {
 		return ""
 	}

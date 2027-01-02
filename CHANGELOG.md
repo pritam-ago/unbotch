@@ -37,6 +37,9 @@ What changed in each release of unbotch. The format follows
 - A crash under nodemon is told as the known cause, not as a likely one.
 - Node's `ENOSPC: no space left on device` is told as a full disk, in a run and in
   `unbotch explain`. The file watcher limit, which has the same code, is still told apart.
+- When Docker never answers, unbotch waits 30 seconds, not 5 minutes, and says that it didn't answer.
+  Nothing of that `docker` call is left running: on Windows it kept the project's folder from being
+  deleted.
 
 ### Docs and website
 

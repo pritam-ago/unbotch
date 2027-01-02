@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"os/exec"
 	"syscall"
 	"unsafe"
 )
@@ -30,6 +31,17 @@ func ProcTreeNames(root int) (map[int]bool, map[int]string) {
 		cs, ps := started(c), started(p)
 		return cs != 0 && ps != 0 && cs >= ps
 	}), names
+}
+
+// leftBy gives what c started and left running. Windows keeps a process's parent after that has
+// ended, so mark isn't needed; the PID is only c's while somebody holds a handle to it.
+func leftBy(c *exec.Cmd, _ string) map[int]bool {
+	if c.Process == nil {
+		return nil
+	}
+	left := ProcTree(c.Process.Pid)
+	delete(left, c.Process.Pid)
+	return left
 }
 
 func started(pid int) int64 {

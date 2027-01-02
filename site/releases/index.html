@@ -46,12 +46,12 @@
 <h3 id="v0-11-1-fixed">Fixed</h3>
 <ul><li>Node&#x27;s <code>ENOSPC: no space left on device</code> is told as a full disk. Linux&#x27;s file watcher limit, which has the same code, is still told apart.</li><li><code>--json</code> lists a port once when the server holds it for both IPv4 and IPv6.</li><li>A crash under nodemon is told as the known cause, not as a likely one.</li></ul>
 <p>The website is at <a href="https://unbotch.dev/">unbotch.dev</a> now.</p>
-<details class="full"><summary>Every change in 0.11.1 <span>9</span></summary>
+<details class="full"><summary>Every change in 0.11.1 <span>10</span></summary>
 <p><code>install.sh</code> can be checked before it runs, and three answers are better.</p>
 <h3 id="v0-11-1-all-added">Added</h3>
 <ul><li>Each release has <code>install.sh</code> as a download, and <code>SHA256SUMS</code> covers it. The README shows how to check the script before running it.</li></ul>
 <h3 id="v0-11-1-all-fixed">Fixed</h3>
-<ul><li><code>--json</code> lists a port once when the server holds it for both IPv4 and IPv6.</li><li>A crash under nodemon is told as the known cause, not as a likely one.</li><li>Node&#x27;s <code>ENOSPC: no space left on device</code> is told as a full disk, in a run and in <code>unbotch explain</code>. The file watcher limit, which has the same code, is still told apart.</li></ul>
+<ul><li><code>--json</code> lists a port once when the server holds it for both IPv4 and IPv6.</li><li>A crash under nodemon is told as the known cause, not as a likely one.</li><li>Node&#x27;s <code>ENOSPC: no space left on device</code> is told as a full disk, in a run and in <code>unbotch explain</code>. The file watcher limit, which has the same code, is still told apart.</li><li>When Docker never answers, unbotch waits 30 seconds, not 5 minutes, and says that it didn&#x27;t answer. Nothing of that <code>docker</code> call is left running: on Windows it kept the project&#x27;s folder from being deleted.</li></ul>
 <h3 id="v0-11-1-all-docs-and-website">Docs and website</h3>
 <ul><li>The website is at <a href="https://unbotch.dev/">unbotch.dev</a>. Links to the old address go to the new one.</li><li>The home page shows the newest version, and the scores include 0.11.0&#x27;s.</li><li>The site&#x27;s icon also comes as ICO and PNG, because Google&#x27;s search results can&#x27;t use the SVG one.</li><li>The install steps page has one block for each system, with its downloads, steps and commands to copy, and commands that check a download and run as pasted.</li><li>The home page says how often unbotch is right in one plain line above the score table.</li></ul>
 </details>

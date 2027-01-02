@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -79,15 +80,45 @@ func StopTree(root int) {
 	}
 }
 
+// DockerWithin runs docker and gives what it printed on stdout. At the limit it ends docker with
+// everything docker started: on Windows a process that is left keeps its folder from being deleted.
+// A docker that ends while something it started still holds its output has failed too.
 func DockerWithin(parent context.Context, limit time.Duration, env []string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	c := exec.CommandContext(ctx, "docker", args...)
-	c.Env = append(os.Environ(), env...)
+	mark := fmt.Sprintf("UNBOTCH_DOCKER_CALL=%d-%d", os.Getpid(), time.Now().UnixNano())
+	c.Env = append(append(os.Environ(), env...), mark)
+	if len(args) > 0 && args[0] != "compose" { // only Compose reads the project's folder
+		c.Dir = filepath.Dir(c.Path)
+	}
+	c.Cancel = func() error { StopTree(c.Process.Pid); return nil }
+	c.WaitDelay = time.Second
 	var stdout, stderr bytes.Buffer
 	c.Stdout, c.Stderr = &stdout, &stderr
-	if err := c.Run(); err != nil {
-		return strings.TrimSpace(stdout.String()), &DockerErr{err: err, Text: strings.TrimSpace(stderr.String() + "\n" + stdout.String())}
+	err := c.Start()
+	if err == nil {
+		if p, err := os.FindProcess(c.Process.Pid); err == nil { // on Windows this keeps the PID docker's own after it ended
+			defer p.Release()
+		}
+		err = c.Wait()
+	}
+	held := errors.Is(err, exec.ErrWaitDelay)
+	if held || ctx.Err() != nil {
+		for pid := range leftBy(c, mark) {
+			if p, err := os.FindProcess(pid); err == nil {
+				p.Kill()
+			}
+		}
+	}
+	if err != nil {
+		said := stderr.String() + "\n" + stdout.String()
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			said += fmt.Sprintf("\ndocker %s didn't answer within %s", args[0], limit)
+		} else if held {
+			said += fmt.Sprintf("\ndocker %s ended, but something it had started did not", args[0])
+		}
+		return strings.TrimSpace(stdout.String()), &DockerErr{err: err, Text: strings.TrimSpace(said)}
 	}
 	return strings.TrimSpace(stdout.String()), nil
 }
@@ -99,3 +130,4 @@ type DockerErr struct {
 }
 
 func (e *DockerErr) Error() string { return e.err.Error() }
+func (e *DockerErr) Unwrap() error { return e.err }

@@ -4,6 +4,7 @@ package checks
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -50,6 +51,31 @@ func ProcTreeNames(root int) (map[int]bool, map[int]string) {
 		}
 	}
 	return descendants(root, parent, nil), names
+}
+
+// leftBy gives what c started and left running. Once c has ended, its children have another
+// parent, so they're found by mark, a NAME=value that c had in its environment.
+func leftBy(_ *exec.Cmd, mark string) map[int]bool {
+	left := map[int]bool{}
+	if runtime.GOOS == "linux" {
+		envs, _ := filepath.Glob("/proc/[0-9]*/environ")
+		for _, f := range envs {
+			if b, _ := os.ReadFile(f); strings.Contains("\x00"+string(b), "\x00"+mark+"\x00") {
+				pid, _ := strconv.Atoi(filepath.Base(filepath.Dir(f)))
+				left[pid] = true
+			}
+		}
+		return left
+	}
+	out, _ := Quiet(5*time.Second, nil, "ps", "-A", "-E", "-ww", "-o", "pid=,command=") // -E adds the environment
+	for _, l := range strings.Split(out, "\n") {
+		if f := strings.Fields(l); len(f) > 1 && strings.Contains(l+" ", " "+mark+" ") {
+			if pid, _ := strconv.Atoi(f[0]); pid > 0 {
+				left[pid] = true
+			}
+		}
+	}
+	return left
 }
 
 // stillRunning tells whether any of pids is still running. A process that has ended but
