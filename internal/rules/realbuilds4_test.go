@@ -161,7 +161,8 @@ func TestRealBuilds4(t *testing.T) { runRealBuilds(t, realBuildCases4) }
 // uv, pip and Bun begin their lines with "error:" too, and none of them compiles anything.
 func TestErrorLinesThatAreNotRust(t *testing.T) {
 	testkit.InDir(t, testkit.Setup(t, map[string]string{"README.md": ""}))
-	for _, out := range []string{"error: script \"test\" exited with code 130\n", "error: Script not found \"db:seed\"\n", "error: subprocess-exited-with-error\n", "error: Build failed\n",
+	for _, out := range []string{"error: script \"test\" exited with code 130\n",
+		"error: externally-managed-environment\n", "error: src refspec main does not match any\n", "error: failed to push some refs to 'https://github.com/someone/shop'\n", "error: Script not found \"db:seed\"\n", "error: subprocess-exited-with-error\n", "error: Build failed\n",
 		"error: The current Python platform is not compatible with the lockfile's supported environments: `sys_platform == 'win32'`\n"} {
 		if d := Diagnose(&Target{}, &Result{Exit: 1, Out: out}); strings.Contains(d.Cause, "doesn't compile") {
 			t.Errorf("%q: %s", out, d.Cause)

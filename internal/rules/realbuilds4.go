@@ -322,5 +322,5 @@ func tooOldForPython(t *Target, r *Result) *checks.Diagnosis {
 }
 
 // notRust are lines that begin with "error:" as the Rust compiler's do, but come from tools
-// that compile nothing: pip, uv, Bun, xcodebuild.
-var notRust = checks.Rx(`^(?:script "|Script not found|subprocess-exited|Build failed$|Failed to spawn|The current Python platform|process exited with code)`)
+// that compile nothing: pip, uv, Bun, xcodebuild, git.
+var notRust = checks.Rx(`^(?:script "|Script not found|subprocess-exited|Build failed$|Failed to spawn|The current Python platform|process exited with code|externally-managed-environment|src refspec |failed to push some refs)`)
