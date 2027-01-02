@@ -75,7 +75,7 @@ func TestExplainCommand(t *testing.T) {
 
 // Beginner mode adds a line for each new word, and leaves the output alone without it.
 func TestLearnMode(t *testing.T) {
-	dir := testkit.Setup(t, map[string]string{"app.py": "import flask\n"})
+	dir := testkit.Setup(t, map[string]string{"app.py": "import unbotch_no_such_module\n"})
 	const busy = "Error: listen EADDRINUSE: address already in use 127.0.0.1:3000"
 	if out, _, _ := testkit.RunIn(t, dir, "explain", busy); strings.Contains(out, "New to these words?") {
 		t.Errorf("notes without --learn:\n%s", out)
